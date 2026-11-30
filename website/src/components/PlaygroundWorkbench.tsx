@@ -1084,7 +1084,7 @@ export function PlaygroundWorkbench(p: Props) {
                 <>
                   Local draft
                   <span className="pg-hide-narrow">
-                    &nbsp;· nothing is uploaded until you share
+                    · nothing is uploaded until you share
                   </span>
                 </>
               )}

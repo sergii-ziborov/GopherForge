@@ -711,7 +711,7 @@
   "src": "/images/news/interviewroom-screenshot.webp",
   "width": 1536,
   "height": 1024,
-  "alt": "GopherForge web Playground with the rate-limiter starter file open in the editor and failing test output in the lower panel."
+  "alt": "GopherForge web Playground with the rate-limiter starter file open in the editor, its test file in the file list and failing test output in the results panel."
  },
  "iterflow-detail": {
   "src": "/images/news/iterflow-detail.webp",
