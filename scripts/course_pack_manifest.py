@@ -13,7 +13,8 @@ labels={
  'security':('Secure Go services','Authorization, injection, XSS, CSRF, sessions, file and command safety, secrets, encryption, tokens and supply chain.'),
  'gamedev':('Game development in Go','Game loops, Ebitengine structure, input, physics, collisions, pathfinding, procedural worlds and multiplayer.'),
  'sqlite':('SQLite with Go','database/sql and drivers, pragmas and the pool, types and keys, transactions, WAL and locking, UPSERT, JSON, FTS5, query plans, migrations and a tested repository.'),
- 'kubernetes':('Kubernetes in practice','Cluster architecture and kubectl, workloads and rollouts, probes and resources, Services, DNS, Ingress and policies, config, storage and RBAC, autoscaling, failures and debugging, with labs in a simulated cluster.')}
+ 'kubernetes':('Kubernetes in practice','Cluster architecture and kubectl, workloads and rollouts, probes and resources, Services, DNS, Ingress and policies, config, storage and RBAC, autoscaling, failures and debugging, with labs in a simulated cluster.'),
+ 'drones':('Drones with Go','Drone software architecture, MAVLink and telemetry, coordinates and sensor noise, PID and cascaded control, complementary and Kalman filters, missions, geofences, failsafes, path planning, fleets and simulation tests, with flights you can replay.')}
 manifest=[]
 source_dir=Path(sys.argv[1]) if len(sys.argv)>1 else root/'build/Resources/CourseFixtures'
 fixtures=root/'build/Resources/CourseFixtures'

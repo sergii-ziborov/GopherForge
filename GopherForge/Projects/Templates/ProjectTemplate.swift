@@ -12,6 +12,7 @@ struct ProjectTemplate: Identifiable, Sendable {
         case web = "Web and APIs"
         case commandLine = "Command line"
         case data = "Data"
+        case robotics = "Robotics and simulation"
     }
 
     /// Where the template's third-party code comes from.
@@ -22,6 +23,8 @@ struct ProjectTemplate: Identifiable, Sendable {
         case bundledGin
         /// The bundled `gopherforge.app/sqlite` driver, backed by the system SQLite.
         case bundledSQLite
+        /// The bundled `gopherforge.app/drone` flight simulator.
+        case bundledDrone
         /// Upstream modules, downloaded on the first build.
         case modules([GoModule.Requirement], sum: String)
     }
@@ -41,6 +44,7 @@ struct ProjectTemplate: Identifiable, Sendable {
         case .none: nil
         case .bundledGin: "Offline: bundled Gin-compatible subset"
         case .bundledSQLite: "Offline: bundled SQLite driver, data kept with the project"
+        case .bundledDrone: "Offline: bundled flight simulator; Run replays the flight under Output"
         case let .modules(requirements, _):
             "Downloads " + requirements.filter { !$0.isIndirect }.map(\.path).joined(separator: ", ")
                 + " on first build"
@@ -66,6 +70,17 @@ struct ProjectTemplate: Identifiable, Sendable {
             materialised["go.mod"] = module.rendered()
             materialised["vendor/modules.txt"] = GoSQLiteVendor.modulesStanza
             materialised.merge(GoSQLiteVendor.vendorFiles) { _, vendored in vendored }
+        case .bundledDrone:
+            let module = GoModule(
+                modulePath: modulePath,
+                goVersion: GoModule.minimal(modulePath: modulePath).goVersion,
+                toolchain: nil,
+                requirements: [GoModule.Requirement(path: GoDroneVendor.modulePath, version: GoDroneVendor.version, isIndirect: false)],
+                replacements: []
+            )
+            materialised["go.mod"] = module.rendered()
+            materialised["vendor/modules.txt"] = GoDroneVendor.modulesStanza
+            materialised.merge(GoDroneVendor.vendorFiles) { _, vendored in vendored }
         case let .modules(requirements, sum):
             var module = GoModule.minimal(modulePath: modulePath)
             module = GoModule(
@@ -105,6 +120,7 @@ extension ProjectTemplate {
         ginAPI, httpAPI, chiAPI, staticSite,
         cobraCLI,
         sqliteApp,
+        droneFlight,
     ]
 
     static let commandLineTool = ProjectTemplate(

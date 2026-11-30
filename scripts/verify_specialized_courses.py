@@ -34,7 +34,7 @@ SEED_IMPORTS = ['github.com/gin-gonic/gin', 'github.com/gin-gonic/gin/binding', 
                 'github.com/ethereum/go-ethereum/params', 'golang.org/x/crypto/argon2', 'golang.org/x/crypto/bcrypt',
                 'golang.org/x/crypto/sha3', 'golang.org/x/crypto/hkdf', 'golang.org/x/crypto/chacha20poly1305',
                 'golang.org/x/time/rate', 'golang.org/x/sync/errgroup', 'golang.org/x/sync/singleflight',
-                'modernc.org/sqlite', 'modernc.org/sqlite/lib']
+                'modernc.org/sqlite', 'modernc.org/sqlite/lib', 'gopherforge.app/drone']
 
 UNITS = {
     'gin-foundations': 'gin', 'gin': 'gin', 'gin-project': 'gin', 'gin-data': 'gin', 'gin-edge': 'gin',
@@ -42,6 +42,7 @@ UNITS = {
     'security': 'security', 'security-web': 'security', 'security-operations': 'security',
     'gamedev-loop': 'gamedev', 'gamedev-systems': 'gamedev',
     'sqlite-foundations': 'sqlite', 'sqlite-data': 'sqlite', 'sqlite-project': 'sqlite',
+    'drones-foundations': 'drones', 'drones-control': 'drones', 'drones-missions': 'drones',
 }
 HOSTS = {"go.dev", "pkg.go.dev", "gin-gonic.com", "github.com", "redis.io", "www.postgresql.org",
          "opentelemetry.io", "geth.ethereum.org", "ethereum.org", "eips.ethereum.org", "www.rfc-editor.org",
@@ -49,7 +50,8 @@ HOSTS = {"go.dev", "pkg.go.dev", "gin-gonic.com", "github.com", "redis.io", "www
          "bitcoin.org", "developer.bitcoin.org", "docs.cosmos.network", "ebitengine.org", "gafferongames.com",
          "www.redblobgames.com", "gameprogrammingpatterns.com", "martinfowler.com", "grpc.io", "protobuf.dev",
          "www.cs.columbia.edu", "raft.github.io", "kubernetes.io", "learn.microsoft.com", "docs.github.com",
-         "sqlite.org", "www.sqlite.org", "gitlab.com"}
+         "sqlite.org", "www.sqlite.org", "gitlab.com",
+         "mavlink.io", "docs.px4.io", "ardupilot.org", "en.wikipedia.org", "www.faa.gov", "www.easa.europa.eu"}
 CYRILLIC = re.compile('[\\u0400-\\u04FF]')
 FIELDS = {'id', 'unitID', 'title', 'objective', 'introduction', 'conceptTag', 'sections', 'takeaway', 'references',
           'reviewPrompt', 'reviewAnswer', 'question', 'wrongAnswers', 'hint', 'nuance', 'designGuide'}
@@ -67,7 +69,7 @@ def check(lesson, stdout, taken):
     if missing: e.append(f'missing fields {sorted(missing)}')
     if extra: e.append(f'unknown fields {sorted(extra)}')
     if missing: return e
-    if not re.fullmatch(r'(gin|blockchain|security|gamedev|sqlite)\.[a-z0-9-]+', rid): e.append('id must be <gin|blockchain|security|gamedev|sqlite>.<kebab-slug>')
+    if not re.fullmatch(r'(gin|blockchain|security|gamedev|sqlite|drones)\.[a-z0-9-]+', rid): e.append('id must be <gin|blockchain|security|gamedev|sqlite|drones>.<kebab-slug>')
     if rid in taken: e.append('id already used by a lesson or interview guide')
     if lesson['conceptTag'] != rid: e.append('conceptTag must equal id')
     if lesson['unitID'] not in UNITS: e.append(f'unknown unitID {lesson["unitID"]}')
@@ -117,8 +119,10 @@ def check(lesson, stdout, taken):
 
 def prepare():
     corpus.mkdir(parents=True, exist_ok=True)
+    # The drone simulator is the app's own module, used from the repository.
     (corpus / 'go.mod').write_text('module example.com/gopherforge-specialized-courses\n\ngo 1.27.0\n\nrequire (\n' +
-                                   ''.join(f'\t{p} {v}\n' for p, v in PINNED) + ')\n')
+                                   ''.join(f'\t{p} {v}\n' for p, v in PINNED) + '\tgopherforge.app/drone v0.0.0-gopherforge\n)\n\n' +
+                                   f'replace gopherforge.app/drone => {root / "packages/drone"}\n')
     seed = corpus / 'seed'; seed.mkdir(exist_ok=True)
     (seed / 'main.go').write_text('package main\n\nimport (\n' + ''.join(f'\t_ "{p}"\n' for p in SEED_IMPORTS) + ')\n\nfunc main() {}\n')
     prep = env.copy(); prep['GOFLAGS'] = '-mod=mod'

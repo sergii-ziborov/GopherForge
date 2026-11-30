@@ -15,10 +15,14 @@ struct GoProgramArtifacts: Sendable, Equatable {
     }
 
     let images: [Image]
+    /// Flight recordings from the gopherforge.app/drone simulator
+    /// (`*.gfflight`), replayed as animations under Output.
+    var flights: [Image] = []
 
     static let empty = GoProgramArtifacts(images: [])
 
-    var isEmpty: Bool { images.isEmpty }
+    var isEmpty: Bool { images.isEmpty && flights.isEmpty }
+    static let maximumFlightBytes = 2 * 1024 * 1024
 
     /// Big enough for anything worth looking at on a phone, small enough that a
     /// runaway program cannot fill memory by writing one enormous file.
@@ -35,6 +39,14 @@ struct GoProgramArtifacts: Sendable, Equatable {
         }
 
         var images: [Image] = []
+        var flights: [Image] = []
+        for name in names.sorted() where (name as NSString).pathExtension.lowercased() == "gfflight" && flights.count < 3 {
+            let url = sandbox.appendingPathComponent(name)
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= maximumFlightBytes,
+               let data = try? Data(contentsOf: url) {
+                flights.append(Image(name: name, data: data))
+            }
+        }
         for name in names.sorted() where recognised.contains((name as NSString).pathExtension.lowercased()) {
             guard images.count < maximumImages else { break }
             let url = sandbox.appendingPathComponent(name)
@@ -46,6 +58,6 @@ struct GoProgramArtifacts: Sendable, Equatable {
             }
             images.append(Image(name: name, data: data))
         }
-        return GoProgramArtifacts(images: images)
+        return GoProgramArtifacts(images: images, flights: flights)
     }
 }

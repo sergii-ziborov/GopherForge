@@ -248,6 +248,7 @@ struct CourseDownloadCard: View {
         case "gamedev": "gamecontroller"
         case "sqlite": "cylinder.split.1x2"
         case "kubernetes": "server.rack"
+        case "drones": "airplane"
         default: "book.closed"
         }
     }
@@ -257,6 +258,7 @@ struct CourseDownloadCard: View {
         case "devops", "gin": GopherForgeTheme.aqua
         case "sqlite": GopherForgeTheme.deepBlue
         case "kubernetes": Color(hex: 0x326CE5)
+        case "drones": Color(hex: 0xE58A00)
         case "interview", "security": GopherForgeTheme.berry
         case "blockchain": Color(hex: 0xB07B00)
         case "gamedev": Color(hex: 0x6B4FA8)

@@ -33,6 +33,7 @@ final class ProjectTemplateGateTests: XCTestCase {
         "http-api": ["GET    /notes/2 200", "PUT    /notes   405"],
         "static-site": ["Why &lt;script&gt; tags are escaped"],
         "sqlite-app": ["This program has run 1 time(s)", "[x] 2. Try an UPSERT"],
+        "drone-flight": ["waypoint 4 (-20.0, -20.0, 12.0)", "LANDED", "flight recorded:"],
     ]
 
     func testEveryOfflineTemplateRunsAndPassesItsTests() async {

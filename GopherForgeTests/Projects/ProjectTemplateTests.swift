@@ -12,7 +12,7 @@ final class ProjectTemplateTests: XCTestCase {
             case .none:
                 XCTAssertTrue(requirements.isEmpty, "\(template.id) declares dependencies")
                 XCTAssertNil(template.dependencyNote)
-            case .bundledGin, .bundledSQLite:
+            case .bundledGin, .bundledSQLite, .bundledDrone:
                 let vendored = project.files["vendor/modules.txt"] ?? ""
                 for requirement in requirements {
                     XCTAssertTrue(vendored.contains(requirement.path), "\(template.id): \(requirement.path) not vendored")

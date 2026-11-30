@@ -93,7 +93,12 @@ struct OutputStreamView: View {
                 }
                 if let result {
                     ResultSummaryRow(result: result)
-                    if !result.artifacts.isEmpty {
+                    ForEach(result.artifacts.flights) { flight in
+                        if let recording = FlightRecording.decode(flight.data) {
+                            FlightReplayView(recording: recording, name: flight.name)
+                        }
+                    }
+                    if !result.artifacts.images.isEmpty {
                         DrawnImagesSection(images: result.artifacts.images)
                     }
                 }

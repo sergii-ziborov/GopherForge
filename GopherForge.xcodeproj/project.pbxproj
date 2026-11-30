@@ -176,6 +176,7 @@
 		5148F6853ECE04C379A3BEE2 /* PlaygroundCRDT.js in Resources */ = {isa = PBXBuildFile; fileRef = 87EA5B36DBA7DAF69D12BB72 /* PlaygroundCRDT.js */; };
 		5252A997C37759FEE0FDD034 /* ProjectArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EFEFC449087B51E7F1ACB8E /* ProjectArchive.swift */; };
 		535C386744F4C6083358AF94 /* ProjectDatabaseStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBA787650B54C942A4E87B97 /* ProjectDatabaseStore.swift */; };
+		535F7F1E1287BF8FC7CBB878 /* ProjectTemplateCatalogRobotics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49D0B6544C5377D2599B2482 /* ProjectTemplateCatalogRobotics.swift */; };
 		551EF6B456A937497E320192 /* GoPlanFailureReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F271D0803E96B81B54EF541 /* GoPlanFailureReader.swift */; };
 		55769DAA236AB782C51E9180 /* GoTestFunctionScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 279C0419FC4C38E5619CE2D7 /* GoTestFunctionScanner.swift */; };
 		55E625D5DDE44A2CC771CCC0 /* GoDiagnosticParserMoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6475173BE699C29DA269C079 /* GoDiagnosticParserMoreTests.swift */; };
@@ -290,6 +291,7 @@
 		8C884D23631815A0BECBFD9C /* CourseDownloads.json in Resources */ = {isa = PBXBuildFile; fileRef = B9037F9A38E9FB309716BB00 /* CourseDownloads.json */; };
 		8CB3A69EF1E5F6B7FB7F9EDC /* LessonHintCatalogMore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338011E88D8889A515A6A1E0 /* LessonHintCatalogMore.swift */; };
 		8D15ED89A715585A6251C502 /* QuizCatalogTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A48117D6CAF25E30C84C10 /* QuizCatalogTypes.swift */; };
+		8D16E1A82620D3EA5D444AA2 /* GoDroneVendor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D3C569EC685BDEEB57A900 /* GoDroneVendor.swift */; };
 		8D2D7BDEF1243AA975454FFB /* SyntaxCodeEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28663A9AD0AC39B40525E74F /* SyntaxCodeEditor.swift */; };
 		8DDFDB030B24826C2D73454F /* OfflineFrontendCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BBF027508246AFEE3493A4C /* OfflineFrontendCommand.swift */; };
 		902A4ADC722BC174BEF3C45D /* LessonHintCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C3987E99D274363DC18576 /* LessonHintCatalogTests.swift */; };
@@ -335,6 +337,7 @@
 		A75758F2D8675D12D8AAB6CD /* ProjectFileRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A8269989A8E67FEE33AE7F /* ProjectFileRow.swift */; };
 		A82359212BB5C21ABE7EB84E /* GoArtifactCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE8A4336C38D232976637216 /* GoArtifactCache.swift */; };
 		A85FB611A2EFAF53701E8240 /* LessonAttempt.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF48525D99A51682AA2C054 /* LessonAttempt.swift */; };
+		A8D016E3BCFD31B921FC0248 /* FlightReplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C50BE9AF2907B302A080B27 /* FlightReplayView.swift */; };
 		A93F57742BCAB238A3AFAE9B /* LearnFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 271C25BE41FB7AE2407FF88B /* LearnFlowUITests.swift */; };
 		AA4320921904C9E47BF6E49F /* GoExampleProjectGinShop.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4B4120FB04D00C1832BD11D /* GoExampleProjectGinShop.swift */; };
 		AAD48308D255CDF8419F1DD4 /* ProjectFileTreeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B04341041BD45407C2294899 /* ProjectFileTreeView.swift */; };
@@ -593,6 +596,7 @@
 		15510F0AB45F62725A9F070D /* TestResultListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestResultListView.swift; sourceTree = "<group>"; };
 		166AC5424FB453A52EE3B628 /* ReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewView.swift; sourceTree = "<group>"; };
 		1683A53A7165A829178F49F5 /* DatabaseBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseBrowserView.swift; sourceTree = "<group>"; };
+		17D3C569EC685BDEEB57A900 /* GoDroneVendor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoDroneVendor.swift; sourceTree = "<group>"; };
 		17D63153279EAE706B877DE5 /* ConcurrencyScenarioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConcurrencyScenarioView.swift; sourceTree = "<group>"; };
 		184396A957BEAFC36B663AC0 /* MistakeReviewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MistakeReviewTests.swift; sourceTree = "<group>"; };
 		189E4BDA009F6C65F75E541B /* SpotTheBugRound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotTheBugRound.swift; sourceTree = "<group>"; };
@@ -661,6 +665,7 @@
 		2BEA8FAD199C61C2A8D8861F /* iphone-landscape-keyboard.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "iphone-landscape-keyboard.png"; sourceTree = "<group>"; };
 		2BFB1C12130B0419632ABBE9 /* root42-learn.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "root42-learn.png"; sourceTree = "<group>"; };
 		2C39BE38B5D97C5A13530B8D /* GameCenterServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenterServiceTests.swift; sourceTree = "<group>"; };
+		2C50BE9AF2907B302A080B27 /* FlightReplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightReplayView.swift; sourceTree = "<group>"; };
 		2D7BFEFC16019BDA8EF42CCD /* LessonPresentationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonPresentationUITests.swift; sourceTree = "<group>"; };
 		2D8A9DB51F5D7DCFCFC61644 /* AccessibilityID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityID.swift; sourceTree = "<group>"; };
 		2E374C3B2CEB62F87A13D90F /* WasmGoCompiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WasmGoCompiler.swift; sourceTree = "<group>"; };
@@ -733,6 +738,7 @@
 		48A7DF617B559E05EC12D45D /* 01-compiler.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "01-compiler.png"; sourceTree = "<group>"; };
 		490DB7DD663312515E944FA6 /* GoSourceHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoSourceHeader.swift; sourceTree = "<group>"; };
 		491D9CB6E55B864E4DDFAE94 /* OfflineFrontendTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineFrontendTests.swift; sourceTree = "<group>"; };
+		49D0B6544C5377D2599B2482 /* ProjectTemplateCatalogRobotics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectTemplateCatalogRobotics.swift; sourceTree = "<group>"; };
 		4ABD118D47AF0C30BC442B9C /* ThirdPartyNoticesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThirdPartyNoticesTests.swift; sourceTree = "<group>"; };
 		4C0AEA5F990C5BED8E26B8B7 /* root43-interview.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "root43-interview.png"; sourceTree = "<group>"; };
 		4C16B065B856EA5D1A013779 /* GoImportConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoImportConfigurationTests.swift; sourceTree = "<group>"; };
@@ -1863,6 +1869,7 @@
 			isa = PBXGroup;
 			children = (
 				8633A85AE7E269D986AA96CA /* DiagnosticListView.swift */,
+				2C50BE9AF2907B302A080B27 /* FlightReplayView.swift */,
 				F1BBDEE89405308677391C7F /* GoDebuggerPanel.swift */,
 				79732B19BD87F55DC83A2DEC /* IdiomFindingListView.swift */,
 				4F08EA9DE2C6D3C88995E63E /* OfflineFrontendWebView.swift */,
@@ -1920,6 +1927,7 @@
 				600561F6C58DA319CBEDB68C /* ProjectTemplate.swift */,
 				658596FE970DAEDB208E00BA /* ProjectTemplateCatalogAPIs.swift */,
 				C33F1215F4B46725C4D58815 /* ProjectTemplateCatalogData.swift */,
+				49D0B6544C5377D2599B2482 /* ProjectTemplateCatalogRobotics.swift */,
 				F8D2E0B1CCECFE10940F1DBB /* ProjectTemplateCatalogTools.swift */,
 				1E24B41AD21A74B9DAA3C9AF /* ProjectTemplateCatalogWeb.swift */,
 			);
@@ -2426,6 +2434,7 @@
 		B05AF3F3FE9CA8DAEC1D10C0 /* Examples */ = {
 			isa = PBXGroup;
 			children = (
+				17D3C569EC685BDEEB57A900 /* GoDroneVendor.swift */,
 				1ABF2533B4C8A4EB45E91B7C /* GoExample.swift */,
 				9DE48D90D23CCC8FEEDE8CD0 /* GoExampleDebugging.swift */,
 				0C926408E0282672C445B541 /* GoExampleGinReplay.swift */,
@@ -3333,6 +3342,7 @@
 				B3A51F718E93B77578DB08B8 /* EncryptedPlaygroundSession.swift in Sources */,
 				EDCE9A6149EE0293E6CE8980 /* ExampleLibraryView.swift in Sources */,
 				AB42EF541934B438780CA001 /* FilesDrawerGesture.swift in Sources */,
+				A8D016E3BCFD31B921FC0248 /* FlightReplayView.swift in Sources */,
 				33759D927B8390F51D6F278F /* GameCenterAvailability.swift in Sources */,
 				255B4E5770E0FA82BB8CAF93 /* GameCenterService.swift in Sources */,
 				F8E213C10911719BDF86F666 /* GitHubImportModel.swift in Sources */,
@@ -3358,6 +3368,7 @@
 				19B6025F00266EFE41BFC94B /* GoDependencyPreparer.swift in Sources */,
 				D161F209CBB5A2FB300607A5 /* GoDiagnostic.swift in Sources */,
 				75B95680EBA551A24ECE4888 /* GoDiagnosticParser.swift in Sources */,
+				8D16E1A82620D3EA5D444AA2 /* GoDroneVendor.swift in Sources */,
 				1EB6D44BEA7518794111E251 /* GoExample.swift in Sources */,
 				A63B05FA6B803D487D64F611 /* GoExampleDebugging.swift in Sources */,
 				0FFBFADFE5A01889D06A58F7 /* GoExampleGinReplay.swift in Sources */,
@@ -3532,6 +3543,7 @@
 				8302FE41EDFBF7AA4EF08060 /* ProjectTemplate.swift in Sources */,
 				3FFBC0AAABD07C81E736A688 /* ProjectTemplateCatalogAPIs.swift in Sources */,
 				0DAB5A97159EAF62457EB6F5 /* ProjectTemplateCatalogData.swift in Sources */,
+				535F7F1E1287BF8FC7CBB878 /* ProjectTemplateCatalogRobotics.swift in Sources */,
 				C1CA794183C4C5A4E9AB85B2 /* ProjectTemplateCatalogTools.swift in Sources */,
 				4EA31E0B4202907462C3459B /* ProjectTemplateCatalogWeb.swift in Sources */,
 				411F50500CEE54DE539EFFDA /* ProjectTemplateStyle.swift in Sources */,

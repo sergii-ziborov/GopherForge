@@ -47,6 +47,9 @@ enum CourseUnitStyle {
         case "k8s-networking": "network"
         case "k8s-config": "slider.horizontal.3"
         case "k8s-operations": "stethoscope"
+        case "drones-foundations": "airplane"
+        case "drones-control": "dial.medium"
+        case "drones-missions": "map"
         case "clean-code": "checkmark.seal"
         case "patterns-creational": "cube.box"
         case "patterns-structural": "square.stack.3d.up"
@@ -96,6 +99,9 @@ enum CourseUnitStyle {
         case "k8s-networking": GopherForgeTheme.aqua
         case "k8s-config": Color(hex: 0x6B4FA8)
         case "k8s-operations": Color(hex: 0x4E8F3E)
+        case "drones-foundations": Color(hex: 0xE58A00)
+        case "drones-control": GopherForgeTheme.deepBlue
+        case "drones-missions": Color(hex: 0x4E8F3E)
         case "clean-code": Color(hex: 0x4E8F3E)
         case "patterns-creational": GopherForgeTheme.deepBlue
         case "patterns-structural": Color(hex: 0x6B4FA8)

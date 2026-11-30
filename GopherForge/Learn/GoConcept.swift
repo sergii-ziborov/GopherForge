@@ -174,6 +174,12 @@ enum GoConcept {
         "sqlite.json-functions", "sqlite.window-ctes", "sqlite.query-plans",
         "sqlite.migrations-user-version", "sqlite.fts5-search", "sqlite.backups-maintenance",
         "sqlite.testing-temp-databases", "sqlite.notes-repository",
+        "drones.architecture", "drones.mavlink-frames", "drones.telemetry-streams", "drones.coordinates",
+        "drones.ground-station", "drones.telemetry-noise",
+        "drones.pid-altitude", "drones.cascaded-control", "drones.complementary-filter", "drones.kalman-filter",
+        "drones.loop-timing", "drones.motor-mixing", "drones.flight-modes",
+        "drones.waypoint-missions", "drones.geofencing", "drones.failsafes", "drones.path-planning",
+        "drones.fleets", "drones.simulation-testing",
     ]
 
     static let environmentLessonTags: Set<String> = [
