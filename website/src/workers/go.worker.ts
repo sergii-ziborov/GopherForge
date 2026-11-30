@@ -5,6 +5,8 @@ import {
   type PreparedModules,
 } from "../lib/go-modules";
 import { GoBrowser, sha256, type Asset, type GoMode } from "../lib/go-browser";
+import { GoSQLiteBridge } from "../lib/sqlite-bridge";
+import { loadSQLite } from "../lib/sqlite-engine";
 import manifest from "../lib/go-toolchain.json";
 const scope = self as unknown as {
   location: Location;
@@ -73,6 +75,17 @@ async function load(item: Asset) {
   return data;
 }
 const compiler = new GoBrowser(manifest, load, stage);
+/** Why a program cannot keep a database at `path`, or null. */
+function occupied(files: Record<string, string>, path: string) {
+  if (Object.hasOwn(files, path))
+    return `${path} is a source file in the project, not a database.`;
+  const names = Object.keys(files);
+  if (names.some((p) => p.startsWith(path + "/")))
+    return `${path} is a folder in the project.`;
+  if (names.some((p) => path.startsWith(p + "/")))
+    return `${path} would be inside the file ${names.find((p) => path.startsWith(p + "/"))}.`;
+  return null;
+}
 let busy = false,
   prepared: PreparedModules | null = null;
 scope.onmessage = async ({
@@ -84,6 +97,7 @@ scope.onmessage = async ({
     stdin: string;
     control?: SharedArrayBuffer;
     breakpoints?: Record<string, number[]>;
+    databases?: Record<string, Uint8Array>;
   };
 }) => {
   if (busy) return;
@@ -118,6 +132,10 @@ scope.onmessage = async ({
         breakpoints: data.breakpoints,
         onPlan: (points) => scope.postMessage({ type: "debug-plan", points }),
         onPause: (pause) => scope.postMessage({ type: "paused", pause }),
+        sqlite: async () =>
+          new GoSQLiteBridge(await loadSQLite(), data.databases ?? {}, (path) =>
+            occupied(data.files, path),
+          ),
       });
       scope.postMessage({ type: "result", result });
     }

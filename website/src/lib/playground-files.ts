@@ -212,26 +212,55 @@ export const starters = {
   },
 } as const;
 export type StarterKind = keyof typeof starters;
-export function exportSource(files: Record<string, string>) {
+/** A ZIP of the project; databases go in as the .db files they are. */
+export function exportSource(
+  files: Record<string, string>,
+  databases: Record<string, Uint8Array> = {},
+) {
   return zipSync(
-    Object.fromEntries(
-      Object.entries(validateSource(files)).map(([p, s]) => [p, strToU8(s)]),
-    ),
+    {
+      ...Object.fromEntries(
+        Object.entries(validateSource(files)).map(([p, s]) => [p, strToU8(s)]),
+      ),
+      ...databases,
+    },
     { level: 6 },
   );
 }
-export function importSource(bytes: Uint8Array, name: string) {
-  if (bytes.length > 2 * 1024 * 1024)
-    throw new Error("Choose a source archive under 2 MiB");
-  if (name.endsWith(".json"))
-    return validateSource(JSON.parse(strFromU8(bytes)));
+const sqliteMagic = "SQLite format 3\0";
+const isDatabaseEntry = (name: string, bytes: Uint8Array) =>
+  /\.(db|sqlite|sqlite3|db3)$/.test(name) ||
+  (bytes.length >= 100 &&
+    [...sqliteMagic].every((c, i) => bytes[i] === c.charCodeAt(0)));
+/**
+ * Reads a ZIP or JSON copy of a project. SQLite databases in a ZIP (up to 16,
+ * 32 MiB each) come back separately from the text source.
+ */
+export function importArchive(bytes: Uint8Array, name: string) {
+  if (name.endsWith(".json")) {
+    if (bytes.length > 2 * 1024 * 1024)
+      throw new Error("Choose a source copy under 2 MiB");
+    return {
+      files: validateSource(JSON.parse(strFromU8(bytes))),
+      databases: {} as Record<string, Uint8Array>,
+    };
+  }
   if (!name.endsWith(".zip"))
     throw new Error("Choose a ZIP or a GopherForge JSON source copy");
   let count = 0,
-    total = 0;
+    total = 0,
+    stored = 0;
   const archive = unzipSync(bytes, {
     filter: (file) => {
       if (file.name.endsWith("/")) return false;
+      if (/\.(db|sqlite|sqlite3|db3)$/.test(file.name)) {
+        if (
+          file.originalSize > 32 * 1024 * 1024 ||
+          (stored += file.originalSize) > 64 * 1024 * 1024
+        )
+          throw new Error("Databases in an import are limited to 32 MiB each");
+        return true;
+      }
       if (
         ++count > 32 ||
         file.originalSize > 65536 ||
@@ -248,14 +277,22 @@ export function importSource(bytes: Uint8Array, name: string) {
     if (roots.size === 1) prefix = [...roots][0] + "/";
   }
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  return validateSource(
-    Object.fromEntries(
-      Object.entries(archive).map(([p, b]) => [
-        p.slice(prefix.length),
-        decoder.decode(b),
-      ]),
-    ),
-  );
+  const files: Record<string, string> = {},
+    databases: Record<string, Uint8Array> = {};
+  for (const [path, data] of Object.entries(archive)) {
+    const relative = path.slice(prefix.length);
+    if (isDatabaseEntry(relative, data)) {
+      if (!safeSourcePath(relative))
+        throw new Error("Use safe relative file paths");
+      if (Object.keys(databases).length >= 16)
+        throw new Error("A project can keep at most 16 databases");
+      databases[relative] = data;
+    } else files[relative] = decoder.decode(data);
+  }
+  return { files: validateSource(files), databases };
+}
+export function importSource(bytes: Uint8Array, name: string) {
+  return importArchive(bytes, name).files;
 }
 export const examples: Record<
   string,

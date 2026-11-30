@@ -94,6 +94,14 @@ export default async function Template({
         <h1>{t.title}</h1>
         <p className="article-lede">{t.lede}</p>
         <p className="small-note">{t.dependencyNote}</p>
+        <p className="template-card-actions">
+          <a
+            className="button primary"
+            href={`/playground?template=${encodeURIComponent(t.id)}`}
+          >
+            Open it in the browser Playground →
+          </a>
+        </p>
       </header>
       <section className="reading-section">
         <h2>What it is</h2>
@@ -134,7 +142,11 @@ export default async function Template({
           <h2>Start it on iPhone and iPad.</h2>
           <p>
             In GopherForge, create a new project and choose “{t.title}”.{" "}
-            {templatesAvailability}
+            {templatesAvailability} In the{" "}
+            <a href={`/playground?template=${encodeURIComponent(t.id)}`}>
+              browser Playground
+            </a>
+            , More → New project offers the same template today.
           </p>
         </div>
         <a href={appStore} className="button">

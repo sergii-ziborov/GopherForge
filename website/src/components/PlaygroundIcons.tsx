@@ -140,7 +140,58 @@ export const SearchIcon = (p: Props) => (
     <path d="m10.2 10.2 3.3 3.3" />
   </Svg>
 );
-export function FileIcon({ path }: { path: string }) {
+export const DatabaseIcon = (p: Props) => (
+  <Svg {...p}>
+    <ellipse cx="8" cy="3.8" rx="5" ry="1.8" />
+    <path d="M3 3.8v8.4c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V3.8" />
+    <path d="M3 8c0 1 2.2 1.8 5 1.8S13 9 13 8" />
+  </Svg>
+);
+export const DatabasePlusIcon = (p: Props) => (
+  <Svg {...p}>
+    <ellipse cx="7" cy="3.8" rx="4.6" ry="1.7" />
+    <path d="M2.4 3.8v7.8c0 .9 1.8 1.6 4.2 1.7" />
+    <path d="M11.6 3.8V8" />
+    <path d="M2.4 7.7c0 .9 2 1.7 4.6 1.7" />
+    <path d="M12.2 10v4.4M10 12.2h4.4" />
+  </Svg>
+);
+export const TableIcon = (p: Props) => (
+  <Svg {...p}>
+    <rect x="2.5" y="3" width="11" height="10" rx="1.4" />
+    <path d="M2.5 6.4h11M6.3 6.4V13" />
+  </Svg>
+);
+export const ViewIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M1.8 8s2.2-4 6.2-4 6.2 4 6.2 4-2.2 4-6.2 4-6.2-4-6.2-4z" />
+    <circle cx="8" cy="8" r="1.8" />
+  </Svg>
+);
+export const PlusIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M8 3.2v9.6M3.2 8h9.6" />
+  </Svg>
+);
+export const TrashIcon = (p: Props) => (
+  <Svg {...p}>
+    <path d="M3 4.4h10M6.4 4.4V3h3.2v1.4M4.4 4.4l.6 8.6h6l.6-8.6" />
+  </Svg>
+);
+export const GearIcon = (p: Props) => (
+  <Svg {...p}>
+    <circle cx="8" cy="8" r="2.1" />
+    <path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" />
+  </Svg>
+);
+export function FileIcon({
+  path,
+  database,
+}: {
+  path: string;
+  database?: boolean;
+}) {
+  if (database) return <DatabaseIcon className="pg-icon-db" />;
   if (path.endsWith("_test.go"))
     return <TestFileIcon className="pg-icon-test" />;
   if (path.endsWith(".go")) return <GoFileIcon className="pg-icon-go" />;

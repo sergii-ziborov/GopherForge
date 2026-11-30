@@ -10,7 +10,7 @@ import {
   baseName,
   duplicateName,
   exportSource,
-  importSource,
+  importArchive,
   joinPath,
   newFileName,
   newPackage,
@@ -23,6 +23,19 @@ import {
   validateSource,
   type StarterKind,
 } from "@/lib/playground-files";
+import {
+  addSQLiteDriver,
+  databaseConflict,
+  databaseCopyName,
+  databaseExtension,
+  hasSQLiteDriver,
+  isSQLiteFile,
+  moveDatabases,
+  newDatabaseName,
+} from "@/lib/playground-sqlite";
+import { readDatabases, writeDatabases } from "@/lib/playground-databases";
+import { sqliteDriver, templateByID } from "@/lib/playground-templates";
+import { maximumDatabaseBytes } from "@/lib/sqlite-engine";
 import type { GoMode, GoResult } from "@/lib/go-browser";
 type Run = {
   id: string;
@@ -67,6 +80,24 @@ const initialFiles: Record<string, string> = { ...starters.blank.files };
 export function Playground() {
   const [room, setRoom] = useState<Room | null>(null),
     [files, setFiles] = useState<Record<string, string>>(initialFiles);
+  const [databases, setDatabases] = useState<Record<string, Uint8Array>>({});
+  // The latest databases, for callbacks that outlive a render.
+  const databasesRef = useRef(databases);
+  const isDatabase = (path: string) =>
+    Object.hasOwn(databasesRef.current, path);
+  const databasesTouched = useRef(false);
+  function keepDatabases(next: Record<string, Uint8Array>) {
+    databasesTouched.current = true;
+    databasesRef.current = next;
+    setDatabases(next);
+    writeDatabases(next).catch((e) =>
+      setMessage(
+        e instanceof Error
+          ? e.message
+          : "Browser storage is unavailable; download your databases before leaving.",
+      ),
+    );
+  }
   const [active, setActive] = useState("main.go"),
     [link, setLink] = useState(""),
     [message, setMessage] = useState("");
@@ -141,7 +172,12 @@ export function Playground() {
       draft.current = next;
       setFiles(next);
       dirty.current = false;
-      setActive(selected ?? (Object.hasOwn(next, active) ? active : "main.go"));
+      setActive(
+        selected ??
+          (Object.hasOwn(next, active) || isDatabase(active)
+            ? active
+            : "main.go"),
+      );
       backup(next, "secure:" + id);
     },
     onMessage: setMessage,
@@ -221,7 +257,9 @@ export function Playground() {
       draft.current = value.files;
       setFiles(value.files);
       setActive((previous) =>
-        Object.hasOwn(value.files, previous) ? previous : "main.go",
+        Object.hasOwn(value.files, previous) || isDatabase(previous)
+          ? previous
+          : "main.go",
       );
       dirty.current = false;
       setConflict(false);
@@ -337,6 +375,27 @@ export function Playground() {
         ),
       );
     } catch {}
+    readDatabases()
+      .then((stored) => {
+        // A project started before storage answered replaced these.
+        if (databasesTouched.current) return;
+        databasesRef.current = stored;
+        setDatabases(stored);
+      })
+      .catch(() => {
+        /* IndexedDB unavailable: databases last for this tab only */
+      });
+    const template = new URLSearchParams(location.search).get("template");
+    if (template && templateByID.has(template) && !location.hash) {
+      history.replaceState(null, "", "/playground");
+      const load = () => startProject(template);
+      if (!saved?.files) load();
+      else
+        setConfirmation({
+          message: `Open the ${templateByID.get(template)!.title} template? It replaces the files and databases in the editor; export a ZIP first to keep them.`,
+          action: load,
+        });
+    }
     try {
       const stored = localStorage.getItem("gopherforge.playground.nickname.v1");
       if (stored) {
@@ -506,7 +565,7 @@ export function Playground() {
               ),
               { level: 6 },
             )
-          : exportSource(draft.current),
+          : exportSource(draft.current, databasesRef.current),
       ),
       "gopherforge-playground.zip",
       "application/zip",
@@ -515,15 +574,17 @@ export function Playground() {
   function replaceFiles(value: Record<string, string>, selected = active) {
     try {
       const next = validateSource(value);
+      const keep = (path: string) =>
+        Object.hasOwn(next, path) || isDatabase(path) ? path : "main.go";
       if (secure.view) {
         secure.replaceFiles(next);
-        setActive(Object.hasOwn(next, selected) ? selected : "main.go");
+        setActive(keep(selected));
         return;
       }
       draft.current = next;
       dirty.current = true;
       setFiles(next);
-      setActive(Object.hasOwn(next, selected) ? selected : "main.go");
+      setActive(keep(selected));
       backup(next, room?.id);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not change files");
@@ -598,7 +659,27 @@ export function Playground() {
           );
       }
       debugSource.current = source;
-      const result = await compiler.start(captured, mode, stdin, breakpoints);
+      const seeded = databasesRef.current;
+      const result = await compiler.start(
+        captured,
+        mode,
+        stdin,
+        breakpoints,
+        seeded,
+      );
+      if (result.databases && (mode === "run" || mode === "debug")) {
+        const changed = Object.keys(result.databases);
+        if (changed.length) {
+          const created = changed.filter(
+            (path) => !Object.hasOwn(seeded, path),
+          );
+          keepDatabases({ ...databasesRef.current, ...result.databases });
+          if (created.length)
+            setMessage(
+              `The program created ${created.join(", ")}. Open ${created.length === 1 ? "it" : "them"} in Files to see the tables.`,
+            );
+        }
+      }
       setLocalResult({
         ...result,
         source,
@@ -744,18 +825,23 @@ export function Playground() {
   }
   async function importProject(file: File) {
     try {
-      if (file.size > 2 * 1024 * 1024)
-        throw new Error("Choose a source archive under 2 MiB");
-      const next = importSource(
+      if (databaseExtension.test(file.name)) {
+        addDatabaseFile(file, "");
+        return;
+      }
+      if (file.size > 64 * 1024 * 1024)
+        throw new Error("Choose an archive under 64 MiB");
+      const next = importArchive(
         new Uint8Array(await file.arrayBuffer()),
         file.name,
       );
+      const count = Object.keys(next.databases).length;
       setConfirmation({
-        message:
-          "Replace source with this import? Export a copy first if needed.",
+        message: `Replace the project with this import${count ? ` and its ${count} ${count === 1 ? "database" : "databases"}` : ""}? Export a copy first if needed.`,
         action: () => {
-          replaceFiles(next, "main.go");
+          replaceFiles(next.files, "main.go");
           keepFolders([]);
+          keepDatabases(next.databases);
         },
       });
     } catch (e) {
@@ -789,15 +875,46 @@ export function Playground() {
       throw new Error("Use letters, digits, '.', '-', '_' and '/' in names");
     if (target.startsWith(path + "/"))
       throw new Error("A folder cannot move into itself");
-    const affected = Object.keys(draft.current).filter(
-      (p) => p === path || p.startsWith(path + "/"),
-    );
+    const dbs = databasesRef.current;
+    if (Object.hasOwn(dbs, path)) {
+      const others = { ...dbs };
+      delete others[path];
+      const conflict = databaseConflict(draft.current, others, folders, target);
+      if (conflict) throw new Error(conflict);
+      keepDatabases(moveDatabases(dbs, path, target));
+      if (active === path) setActive(target);
+      return;
+    }
+    const inside = (p: string) => p === path || p.startsWith(path + "/");
     const remap = (p: string) =>
-      p === path || p.startsWith(path + "/")
-        ? target + p.slice(path.length)
-        : p;
+      inside(p) ? target + p.slice(path.length) : p;
+    const affected = Object.keys(draft.current).filter(inside);
+    const movingDatabases = Object.keys(dbs).some(inside);
     const nextFolders = folders.map(remap);
+    const destinations = Object.keys(draft.current).map(remap);
+    // Databases inside the folder move with it; their new paths must not
+    // land on a file.
+    const movedDatabases = moveDatabases(dbs, path, target);
+    if (movingDatabases)
+      for (const p of Object.keys(movedDatabases))
+        if (
+          destinations.includes(p) ||
+          destinations.some(
+            (f) => p.startsWith(f + "/") || f.startsWith(p + "/"),
+          )
+        )
+          throw new Error(p + " already exists");
+    const moveDatabasesAlong = () => {
+      if (!movingDatabases) return;
+      keepDatabases(movedDatabases);
+      if (inside(active) && isDatabase(remap(active))) setActive(remap(active));
+    };
     if (!affected.length) {
+      if (movingDatabases) {
+        moveDatabasesAlong();
+        if (folders.some(inside)) keepFolders(nextFolders);
+        return;
+      }
       // An empty folder exists only in this browser's list.
       if (!folders.includes(path))
         throw new Error("Choose an existing file or folder");
@@ -815,7 +932,6 @@ export function Playground() {
       if (Object.hasOwn(draft.current, next) && !affected.includes(next))
         throw new Error(next + " already exists");
     }
-    const destinations = Object.keys(draft.current).map(remap);
     if (
       destinations.some((file) =>
         destinations.some(
@@ -824,20 +940,108 @@ export function Playground() {
       )
     )
       throw new Error("A file and a folder cannot share a name");
+    moveDatabasesAlong();
     if (secure.view) secure.rename(path, target);
     else replaceFiles(renameSource(draft.current, path, target), remap(active));
-    if (folders.some((f) => f === path || f.startsWith(path + "/")))
-      keepFolders(nextFolders);
+    if (folders.some(inside)) keepFolders(nextFolders);
     setBreakpoints((old) =>
       Object.fromEntries(
         Object.entries(old).map(([file, lines]) => [remap(file), lines]),
       ),
     );
   }
+  /** Adds gopherforge.app/sqlite under vendor/ unless the project has it. */
+  function ensureDriver(files: Record<string, string>) {
+    if (hasSQLiteDriver(files, sqliteDriver)) return null;
+    const next = validateSource(addSQLiteDriver(files, sqliteDriver));
+    replaceFiles(next);
+    return next;
+  }
+  async function readDatabaseFile(file: File) {
+    if (file.size > maximumDatabaseBytes)
+      throw new Error("Databases here can be at most 32 MiB.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!isSQLiteFile(bytes))
+      throw new Error(file.name + " is not a SQLite database.");
+    return bytes;
+  }
+  function addDatabaseFile(file: File, parent: string) {
+    void (async () => {
+      try {
+        writable();
+        const bytes = await readDatabaseFile(file);
+        let path = joinPath(
+          parent,
+          newDatabaseName(file.name.replace(/[^a-zA-Z0-9_.-]/g, "_")),
+        );
+        if (isDatabase(path))
+          path = databaseCopyName(
+            (p) => isDatabase(p) || Object.hasOwn(draft.current, p),
+            path,
+          );
+        const conflict = databaseConflict(
+          draft.current,
+          databasesRef.current,
+          folders,
+          path,
+        );
+        if (conflict) throw new Error(conflict);
+        const added = ensureDriver(draft.current);
+        keepDatabases({ ...databasesRef.current, [path]: bytes });
+        setActive(path);
+        setMessage(
+          `Added ${path}${added ? " and the SQLite driver under vendor/" : ""}. Go opens it with sql.Open("sqlite", "${path}").`,
+        );
+      } catch (e) {
+        setMessage(failure(e, "Could not add the database"));
+      }
+    })();
+  }
+  function replaceDatabase(path: string, file: File) {
+    void (async () => {
+      try {
+        writable();
+        const bytes = await readDatabaseFile(file);
+        keepDatabases({ ...databasesRef.current, [path]: bytes });
+        setMessage(`${path} now holds ${file.name}.`);
+      } catch (e) {
+        setMessage(failure(e, "Could not replace the database"));
+      }
+    })();
+  }
+  function changeDatabase(path: string, bytes: Uint8Array) {
+    if (!isDatabase(path)) return;
+    if (bytes.length > maximumDatabaseBytes) {
+      setMessage(
+        "Databases here can be at most 32 MiB; the change was not kept.",
+      );
+      return;
+    }
+    keepDatabases({ ...databasesRef.current, [path]: bytes });
+  }
   function createEntry(kind: CreateKind, parent: string, input: string) {
     try {
       writable();
       const files = draft.current;
+      if (kind === "database") {
+        const path = joinPath(parent, newDatabaseName(input));
+        const conflict = databaseConflict(
+          files,
+          databasesRef.current,
+          folders,
+          path,
+        );
+        if (conflict) throw new Error(conflict);
+        const added = ensureDriver(files);
+        keepDatabases({ ...databasesRef.current, [path]: new Uint8Array() });
+        if (folders.includes(parent))
+          keepFolders(folders.filter((f) => f !== parent));
+        setActive(path);
+        setMessage(
+          `${path} is ready${added ? ", and the gopherforge.app/sqlite driver is in vendor/" : ""}. In Go: sql.Open("sqlite", "${path}").`,
+        );
+        return null;
+      }
       if (kind === "folder") {
         const path = joinPath(parent, input.trim().replace(/^\/+|\/+$/g, ""));
         if (!safeSourcePath(path))
@@ -886,6 +1090,8 @@ export function Playground() {
     try {
       const isFile = Object.hasOwn(draft.current, path);
       let name = input.trim().replace(/^\/+|\/+$/g, "");
+      if (isDatabase(path) && !baseName(name).includes("."))
+        name = newDatabaseName(name);
       // "handler" for handler.go keeps it a Go file.
       if (isFile && path.endsWith(".go") && !baseName(name).includes("."))
         name += ".go";
@@ -902,6 +1108,14 @@ export function Playground() {
         throw new Error("Keep main.go as the entry point");
       const inside = (p: string) => p === path || p.startsWith(path + "/");
       if (folders.some(inside)) keepFolders(folders.filter((f) => !inside(f)));
+      if (Object.keys(databasesRef.current).some(inside)) {
+        keepDatabases(
+          Object.fromEntries(
+            Object.entries(databasesRef.current).filter(([p]) => !inside(p)),
+          ),
+        );
+        if (inside(active)) setActive("main.go");
+      }
       if (!Object.keys(draft.current).some(inside)) return;
       if (secure.view) secure.deletePath(path);
       else
@@ -918,6 +1132,25 @@ export function Playground() {
   function duplicateEntry(path: string) {
     try {
       writable();
+      if (isDatabase(path)) {
+        const copy = databaseCopyName(
+          (p) => isDatabase(p) || Object.hasOwn(draft.current, p),
+          path,
+        );
+        const conflict = databaseConflict(
+          draft.current,
+          databasesRef.current,
+          folders,
+          copy,
+        );
+        if (conflict) throw new Error(conflict);
+        keepDatabases({
+          ...databasesRef.current,
+          [copy]: databasesRef.current[path].slice(),
+        });
+        setActive(copy);
+        return;
+      }
       const target = duplicateName(draft.current, path);
       replaceFiles({ ...draft.current, [target]: draft.current[path] }, target);
       setActive(target);
@@ -932,13 +1165,26 @@ export function Playground() {
       setMessage(failure(e, "Could not move it"));
     }
   }
-  function startProject(kind: StarterKind) {
+  function startProject(kind: string) {
     try {
       writable();
-      replaceFiles({ ...starters[kind].files }, "main.go");
+      const template = templateByID.get(kind);
+      const starter = Object.hasOwn(starters, kind)
+        ? starters[kind as StarterKind]
+        : null;
+      if (!template && !starter) throw new Error("Choose a starting point");
+      replaceFiles(
+        { ...(template ? template.files : starter!.files) },
+        template?.entry.endsWith(".go") ? template.entry : "main.go",
+      );
       keepFolders([]);
+      keepDatabases({});
       setStdin("");
-      setMessage(starters[kind].label + " is ready. Press Run.");
+      setMessage(
+        template?.dependency === "modules"
+          ? `${template.title} is ready. It needs ${template.downloads?.join(", ")}: press Prepare packages, then Run.`
+          : (template?.title ?? starter!.label) + " is ready. Press Run.",
+      );
     } catch (e) {
       setMessage(failure(e, "Could not start a project"));
     }
@@ -1031,16 +1277,37 @@ export function Playground() {
       onImport={(file) => void importProject(file)}
       folders={folders}
       onNewProject={startProject}
+      databases={databases}
+      driverInstalled={hasSQLiteDriver(files, sqliteDriver)}
+      onDatabaseChange={changeDatabase}
+      onAddDriver={() => {
+        try {
+          writable();
+          if (ensureDriver(draft.current))
+            setMessage(
+              'Added gopherforge.app/sqlite under vendor/ and to go.mod. Import it with _ "gopherforge.app/sqlite".',
+            );
+        } catch (e) {
+          setMessage(failure(e, "Could not add the driver"));
+        }
+      }}
+      onReplaceDatabase={replaceDatabase}
       onCreate={createEntry}
       onRename={renameEntry}
       onDelete={deleteEntry}
       onDuplicate={duplicateEntry}
       onDownload={(path) =>
-        saveBlob(
-          draft.current[path],
-          baseName(path),
-          "text/plain;charset=utf-8",
-        )
+        isDatabase(path)
+          ? saveBlob(
+              new Uint8Array(databasesRef.current[path]),
+              baseName(path),
+              "application/vnd.sqlite3",
+            )
+          : saveBlob(
+              draft.current[path],
+              baseName(path),
+              "text/plain;charset=utf-8",
+            )
       }
       onMove={moveEntry}
       message={message}

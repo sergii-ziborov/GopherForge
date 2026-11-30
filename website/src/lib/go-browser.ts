@@ -17,6 +17,8 @@ import {
 export type GoMode =
   "run" | "test" | "build" | "check" | "format" | "debug" | "packages";
 export type GoResult = {
+  /** Project databases the program changed or created (Run and Debug keep them). */
+  databases?: Record<string, Uint8Array>;
   stdout: string;
   stderr: string;
   exitCode: number;
@@ -149,6 +151,10 @@ export function limitMemory(
   }
   throw new Error("Generated program has no memory");
 }
+/** Host functions a guest may import besides WASI (see sqlite-bridge.ts). */
+export type GuestHost = {
+  imports(memory: () => WebAssembly.Memory): Record<string, (...args: number[]) => number>;
+};
 export async function invoke(
   module: WebAssembly.Module,
   args: string[],
@@ -156,6 +162,7 @@ export async function invoke(
   tree: Tree,
   compiler = false,
   debug?: GoDebugSession,
+  sqlite?: GuestHost,
 ) {
   let stdout = "",
     stderr = "",
@@ -260,8 +267,15 @@ export async function invoke(
       };
     }
   }
-  const instance = await WebAssembly.instantiate(module, {
+  const instance: WebAssembly.Instance = await WebAssembly.instantiate(module, {
     wasi_snapshot_preview1: wasi.wasiImport,
+    ...(sqlite
+      ? {
+          gopherforge_sqlite: sqlite.imports(
+            () => instance.exports.memory as WebAssembly.Memory,
+          ),
+        }
+      : {}),
     ...(debug
       ? {
           gopherforge_debug: {
@@ -394,6 +408,8 @@ export class GoBrowser {
       breakpoints?: Record<string, number[]>;
       onPause?: (snapshot: DebugPause) => void;
       onPlan?: (points: DebugPoint[]) => void;
+      /** Opens the project databases for a program that imports gopherforge.app/sqlite. */
+      sqlite?: () => Promise<GuestHost & { finish(): Record<string, Uint8Array> }>;
     } = {},
   ): Promise<GoResult> {
     await this.prepare(mode);
@@ -462,6 +478,12 @@ export class GoBrowser {
         };
     }
     let wasm: Uint8Array | undefined;
+    let sqlite: (GuestHost & { finish(): Record<string, Uint8Array> }) | undefined;
+    const done = (result: Omit<GoResult, "durationMs">): GoResult => ({
+      ...result,
+      ...(sqlite ? { databases: sqlite.finish() } : {}),
+      durationMs: performance.now() - start,
+    });
     if (
       mode === "run" ||
       mode === "test" ||
@@ -496,26 +518,35 @@ export class GoBrowser {
             options.onPause ?? (() => {}),
           );
         }
+        const program = await WebAssembly.compile(new Uint8Array(wasm));
+        if (
+          !sqlite &&
+          WebAssembly.Module.imports(program).some(
+            (i) => i.module === "gopherforge_sqlite",
+          )
+        ) {
+          if (!options.sqlite)
+            throw new Error("This program uses SQLite, which is not available here.");
+          this.stage("Preparing SQLite");
+          sqlite = await options.sqlite();
+          this.stage(mode === "test" ? "Running tests locally" : "Running locally");
+        }
         const result = await invoke(
-          await WebAssembly.compile(new Uint8Array(wasm)),
+          program,
           [path, ...(mode === "test" ? ["-test.v"] : [])],
           stdin,
           guestTree,
           false,
           debug,
+          sqlite,
         );
         stdout += result.stdout;
         stderr += result.stderr;
         if (result.exitCode !== 0)
-          return {
-            stdout,
-            stderr,
-            exitCode: result.exitCode,
-            durationMs: performance.now() - start,
-          };
+          return done({ stdout, stderr, exitCode: result.exitCode });
       }
     }
-    return {
+    return done({
       stdout:
         stdout ||
         (mode === "check"
@@ -525,8 +556,7 @@ export class GoBrowser {
             : "No stdout."),
       stderr,
       exitCode: 0,
-      durationMs: performance.now() - start,
       ...(mode === "build" ? { wasm } : {}),
-    };
+    });
   }
 }

@@ -75,6 +75,7 @@ export function useGoBrowser() {
     mode: GoMode,
     stdin: string,
     breakpoints: Record<string, number[]> = {},
+    databases: Record<string, Uint8Array> = {},
   ) {
     if (busy.current)
       return Promise.reject(new Error("The local compiler is busy"));
@@ -180,6 +181,7 @@ export function useGoBrowser() {
         mode,
         stdin,
         breakpoints,
+        databases,
         ...(control.current ? { control: control.current.buffer } : {}),
       });
     });

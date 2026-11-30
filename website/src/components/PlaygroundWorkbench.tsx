@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ProjectTree, type CreateKind } from "./ProjectTree";
+import { DatabaseView } from "./PlaygroundDatabase";
 import {
   PopoverMenu,
   type MenuItem,
@@ -26,6 +27,11 @@ import {
   starters,
   type StarterKind,
 } from "@/lib/playground-files";
+import {
+  dependencyNote,
+  playgroundTemplates,
+  templateSections,
+} from "@/lib/playground-templates";
 import toolchain from "@/lib/go-toolchain.json";
 import type { GoMode, GoResult } from "@/lib/go-browser";
 import type { useGoBrowser } from "./useGoBrowser";
@@ -72,6 +78,11 @@ type Props = {
   peerCursors: PeerCursor[];
   connecting: boolean;
   files: Record<string, string>;
+  databases: Record<string, Uint8Array>;
+  driverInstalled: boolean;
+  onDatabaseChange: (path: string, bytes: Uint8Array) => void;
+  onAddDriver: () => void;
+  onReplaceDatabase: (path: string, file: File) => void;
   folders: string[];
   active: string;
   onOpen: (path: string, line?: number) => void;
@@ -91,7 +102,8 @@ type Props = {
   onMessage: (v: string) => void;
   onExport: () => void;
   onImport: (file: File) => void;
-  onNewProject: (kind: StarterKind) => void;
+  /** A starter key or a template id. */
+  onNewProject: (kind: string) => void;
   onCreate: (kind: CreateKind, parent: string, name: string) => string | null;
   onRename: (path: string, name: string) => string | null;
   onDelete: (path: string) => void;
@@ -180,7 +192,7 @@ export function PlaygroundWorkbench(p: Props) {
     [tabs, setTabs] = useState<string[]>([p.active]),
     [caret, setCaret] = useState(0),
     [more, setMore] = useState<MenuPlacement | null>(null),
-    [newProject, setNewProject] = useState<StarterKind | null>(null),
+    [newProject, setNewProject] = useState<string | null>(null),
     [pendingDelete, setPendingDelete] = useState<string | null>(null),
     [identityName, setIdentityName] = useState(""),
     [identityError, setIdentityError] = useState(""),
@@ -232,16 +244,17 @@ export function PlaygroundWorkbench(p: Props) {
   }
   // Open files stay as tabs; a deleted or renamed file's tab goes with it.
   useEffect(() => {
+    const exists = (path: string) =>
+      Object.hasOwn(p.files, path) || Object.hasOwn(p.databases, path);
     setTabs((old) => {
-      const kept = old.filter((path) => Object.hasOwn(p.files, path));
-      if (Object.hasOwn(p.files, p.active) && !kept.includes(p.active))
-        kept.push(p.active);
+      const kept = old.filter(exists);
+      if (exists(p.active) && !kept.includes(p.active)) kept.push(p.active);
       if (!kept.length) kept.push("main.go");
       return kept.length === old.length && kept.every((t, i) => t === old[i])
         ? old
         : kept;
     });
-  }, [p.files, p.active]);
+  }, [p.files, p.databases, p.active]);
   useEffect(() => setCaret(0), [p.active]);
   useEffect(() => {
     if (p.identityRequest) {
@@ -290,7 +303,8 @@ export function PlaygroundWorkbench(p: Props) {
     peers = p.secure?.peers ?? [],
     current = p.result?.source === JSON.stringify(p.files),
     modKey = mac ? "⌘" : "Ctrl ";
-  const activeText = p.files[p.active] ?? "",
+  const activeDatabase = Object.hasOwn(p.databases, p.active),
+    activeText = p.files[p.active] ?? "",
     beforeCaret = activeText.slice(0, Math.min(caret, activeText.length)),
     line = beforeCaret.split("\n").length,
     column = beforeCaret.length - beforeCaret.lastIndexOf("\n");
@@ -380,8 +394,9 @@ export function PlaygroundWorkbench(p: Props) {
         window.open("/guide#browser-playground", "_blank", "noopener"),
     },
   ];
+  const entries = [...Object.keys(p.files), ...Object.keys(p.databases)];
   const deleting = pendingDelete
-    ? Object.keys(p.files).filter(
+    ? entries.filter(
         (f) => f === pendingDelete || f.startsWith(pendingDelete + "/"),
       )
     : [];
@@ -553,7 +568,8 @@ export function PlaygroundWorkbench(p: Props) {
         {filesVisible && (
           <aside className="pg-files" aria-label="Project files">
             <ProjectTree
-              paths={Object.keys(p.files)}
+              paths={entries}
+              databases={Object.keys(p.databases)}
               folders={p.folders}
               active={p.active}
               readOnly={locked}
@@ -561,11 +577,7 @@ export function PlaygroundWorkbench(p: Props) {
               onCreate={p.onCreate}
               onRename={p.onRename}
               onDelete={(path) => {
-                if (
-                  Object.keys(p.files).some(
-                    (f) => f.startsWith(path + "/") || f === path,
-                  )
-                )
+                if (entries.some((f) => f.startsWith(path + "/") || f === path))
                   setPendingDelete(path);
                 else p.onDelete(path);
               }}
@@ -605,7 +617,10 @@ export function PlaygroundWorkbench(p: Props) {
                       if (e.button === 1) closeTab(path);
                     }}
                   >
-                    <FileIcon path={path} />
+                    <FileIcon
+                      path={path}
+                      database={Object.hasOwn(p.databases, path)}
+                    />
                     <span>{baseName(path)}</span>
                     {same && parentOf(path) && <small>{parentOf(path)}</small>}
                   </button>
@@ -631,37 +646,51 @@ export function PlaygroundWorkbench(p: Props) {
             )}
           </div>
           <div className="pg-editor">
-            <Editor
-              path={p.active}
-              value={activeText}
-              readOnly={locked}
-              onChange={p.onEdit}
-              onRun={() => p.onRun("run")}
-              revealLine={p.revealLine}
-              breakpoints={p.breakpoints[p.active] ?? empty}
-              onBreakpoint={(n) => p.onBreakpoint(p.active, n)}
-              debugLine={
-                p.compiler.pause?.point.file === p.active
-                  ? p.compiler.pause.point.line
-                  : undefined
-              }
-              documentKey={p.documentKey}
-              text={p.secure?.texts.get(p.active)}
-              awareness={p.awareness}
-              onLimit={() =>
-                p.onMessage(
-                  "This edit exceeds the 128 KiB recovery limit. Split the file or import a smaller project.",
-                )
-              }
-              fontSize={fontSize}
-              wrap={wrap}
-              searchRequest={search}
-              onSelection={(anchor, head) => {
-                setCaret(head);
-                p.onSelection(anchor, head);
-              }}
-              peerCursors={p.peerCursors}
-            />
+            {activeDatabase ? (
+              <DatabaseView
+                path={p.active}
+                bytes={p.databases[p.active]}
+                readOnly={locked || running}
+                driverInstalled={p.driverInstalled}
+                onChange={(bytes) => p.onDatabaseChange(p.active, bytes)}
+                onAddDriver={p.onAddDriver}
+                onDownload={() => p.onDownload(p.active)}
+                onReplace={(file) => p.onReplaceDatabase(p.active, file)}
+                onMessage={p.onMessage}
+              />
+            ) : (
+              <Editor
+                path={p.active}
+                value={activeText}
+                readOnly={locked}
+                onChange={p.onEdit}
+                onRun={() => p.onRun("run")}
+                revealLine={p.revealLine}
+                breakpoints={p.breakpoints[p.active] ?? empty}
+                onBreakpoint={(n) => p.onBreakpoint(p.active, n)}
+                debugLine={
+                  p.compiler.pause?.point.file === p.active
+                    ? p.compiler.pause.point.line
+                    : undefined
+                }
+                documentKey={p.documentKey}
+                text={p.secure?.texts.get(p.active)}
+                awareness={p.awareness}
+                onLimit={() =>
+                  p.onMessage(
+                    "This edit exceeds the 128 KiB recovery limit. Split the file or import a smaller project.",
+                  )
+                }
+                fontSize={fontSize}
+                wrap={wrap}
+                searchRequest={search}
+                onSelection={(anchor, head) => {
+                  setCaret(head);
+                  p.onSelection(anchor, head);
+                }}
+                peerCursors={p.peerCursors}
+              />
+            )}
           </div>
           <div
             className="pg-resize"
@@ -1090,10 +1119,19 @@ export function PlaygroundWorkbench(p: Props) {
               )}
             </span>
             <span className="pg-status-end">
-              <span>
-                Ln {line}, Col {column}
-              </span>
-              <span>{p.active.endsWith(".go") ? "Go" : "Text"}</span>
+              {activeDatabase ? (
+                <span>
+                  SQLite · {(p.databases[p.active].length / 1024).toFixed(1)}{" "}
+                  KiB
+                </span>
+              ) : (
+                <>
+                  <span>
+                    Ln {line}, Col {column}
+                  </span>
+                  <span>{p.active.endsWith(".go") ? "Go" : "Text"}</span>
+                </>
+              )}
               <span className="pg-hide-narrow">{toolchain.version}</span>
             </span>
           </footer>
@@ -1489,42 +1527,86 @@ export function PlaygroundWorkbench(p: Props) {
       {newProject && (
         <Modal label="New project" onClose={() => setNewProject(null)}>
           <form
+            className="pg-new-project"
             onSubmit={(e) => {
               e.preventDefault();
               p.onNewProject(newProject);
+              if (
+                playgroundTemplates.find((t) => t.id === newProject)
+                  ?.dependency === "modules"
+              )
+                setTab("packages");
               setNewProject(null);
             }}
           >
             <h2>Start a new project</h2>
             <p>
-              This replaces the files in the editor.{" "}
+              This replaces the files and databases in the editor.{" "}
               <button type="button" className="pg-link" onClick={p.onExport}>
                 Export a ZIP
               </button>{" "}
-              first to keep them.
+              first to keep them. The templates are the app&apos;s, each built,
+              run and tested for Go 1.27.{" "}
+              <a href="/templates" target="_blank" rel="noopener">
+                Read about them
+              </a>
+              .
             </p>
-            <fieldset className="pg-choices">
-              <legend className="pg-sr-only">Starting point</legend>
-              {(Object.keys(starters) as StarterKind[]).map((key) => (
-                <label
-                  key={key}
-                  className={
-                    "pg-choice" + (newProject === key ? " pg-choice-on" : "")
-                  }
-                >
-                  <input
-                    type="radio"
-                    name="pg-starter"
-                    checked={newProject === key}
-                    onChange={() => setNewProject(key)}
-                  />
-                  <span>
-                    <strong>{starters[key].label}</strong>
-                    <small>{starters[key].detail}</small>
-                  </span>
-                </label>
+            <div className="pg-new-scroll">
+              <fieldset className="pg-choices">
+                <legend>Start from scratch</legend>
+                {(Object.keys(starters) as StarterKind[]).map((key) => (
+                  <label
+                    key={key}
+                    className={
+                      "pg-choice" + (newProject === key ? " pg-choice-on" : "")
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name="pg-starter"
+                      checked={newProject === key}
+                      onChange={() => setNewProject(key)}
+                    />
+                    <span>
+                      <strong>{starters[key].label}</strong>
+                      <small>{starters[key].detail}</small>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              {templateSections.map((section) => (
+                <fieldset className="pg-choices" key={section.id}>
+                  <legend>{section.title}</legend>
+                  {playgroundTemplates
+                    .filter((t) => t.section === section.id)
+                    .map((t) => (
+                      <label
+                        key={t.id}
+                        className={
+                          "pg-choice" +
+                          (newProject === t.id ? " pg-choice-on" : "")
+                        }
+                      >
+                        <input
+                          type="radio"
+                          name="pg-starter"
+                          value={t.id}
+                          checked={newProject === t.id}
+                          onChange={() => setNewProject(t.id)}
+                        />
+                        <span>
+                          <strong>{t.title}</strong>
+                          <small>{t.summary}</small>
+                          <small className="pg-choice-note">
+                            {dependencyNote(t)}
+                          </small>
+                        </span>
+                      </label>
+                    ))}
+                </fieldset>
               ))}
-            </fieldset>
+            </div>
             <div className="pg-modal-actions">
               <button
                 type="button"
@@ -1544,9 +1626,11 @@ export function PlaygroundWorkbench(p: Props) {
         <Modal label="Delete" onClose={() => setPendingDelete(null)}>
           <h2>Delete {baseName(pendingDelete)}?</h2>
           <p>
-            {deleting.length > 1 || !Object.hasOwn(p.files, pendingDelete)
+            {deleting.length > 1 || !entries.includes(pendingDelete)
               ? `${pendingDelete}/ and the ${deleting.length} ${deleting.length === 1 ? "file" : "files"} in it will be removed.`
-              : `${pendingDelete} will be removed.`}{" "}
+              : Object.hasOwn(p.databases, pendingDelete)
+                ? `The database ${pendingDelete} and all its tables will be removed.`
+                : `${pendingDelete} will be removed.`}{" "}
             {p.secure
               ? "Encrypted rooms keep deleted files for recovery."
               : "Export a ZIP first if you might need it."}

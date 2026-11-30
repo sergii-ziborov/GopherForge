@@ -505,6 +505,8 @@
 /* ---------- Code card ---------- */
 .pg-code {
   display: grid;
+  /* One column that never grows past the card for wide content. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 40px minmax(90px, 1fr) 7px minmax(
       110px,
       var(--pg-dock)
@@ -1632,7 +1634,7 @@
 }
 .pg-about-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 18px;
   margin-top: 34px;
 }
@@ -1667,4 +1669,499 @@
   font-size: 1.08rem;
   line-height: 1.75;
   color: var(--muted);
+}
+
+/* ---------- SQLite databases ---------- */
+.pg-icon-db {
+  color: #6f8fd6;
+}
+.pg-tab .pg-icon-db {
+  color: #a9c1f2;
+}
+.pg-new-scroll {
+  display: grid;
+  gap: 16px;
+  max-height: min(56vh, 520px);
+  margin: 0 -6px;
+  padding: 2px 6px 6px;
+  overflow-y: auto;
+}
+.pg-choice small.pg-choice-note {
+  margin-top: 4px;
+  font:
+    0.7rem ui-monospace,
+    monospace;
+  color: var(--teal);
+}
+.pg-db {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  color: var(--gf-text);
+  font-size: 0.82rem;
+}
+.pg-db-failed {
+  display: block;
+  padding: 18px 22px;
+}
+.pg-db-failed p {
+  margin-bottom: 12px;
+  color: #ffb4a0;
+}
+.pg-db-tables {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--gf-line);
+  background: var(--gf-panel);
+  overflow-y: auto;
+}
+.pg-db-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 6px 12px;
+}
+.pg-db .pg-eyebrow {
+  color: var(--pg-mint);
+}
+.pg-db-tables ul {
+  margin: 0;
+  padding: 0 6px 8px;
+  list-style: none;
+}
+.pg-db-tables li button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #c8ddd5;
+  text-align: left;
+  cursor: pointer;
+}
+.pg-db-tables li button:hover {
+  background: #ffffff0d;
+}
+.pg-db-tables li button.pg-db-on {
+  background: #2e5a54;
+  color: #fff;
+}
+.pg-db-tables li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+}
+.pg-db-tables li small {
+  color: var(--gf-muted);
+  font-size: 0.7rem;
+}
+.pg-db-select {
+  display: none !important;
+}
+.pg-db-empty {
+  padding: 10px 12px;
+  color: var(--gf-muted);
+  line-height: 1.55;
+}
+.pg-db .pg-link {
+  color: var(--pg-mint);
+}
+.pg-db-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pg-db-bar,
+.pg-db-console-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--gf-line);
+  background: #183230;
+}
+.pg-db-bar strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+}
+.pg-db-meta {
+  color: var(--gf-muted);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+.pg-db-spacer {
+  flex: 1;
+}
+.pg-db .pg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 0.74rem;
+}
+.pg-db .pg-chip[aria-pressed="true"],
+.pg-db .pg-chip[aria-expanded="true"] {
+  border-color: var(--pg-mint);
+}
+.pg-db .pg-chip .pg-icon,
+.pg-db-icon .pg-icon {
+  width: 13px;
+  height: 13px;
+}
+.pg-db-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gf-muted);
+  cursor: pointer;
+}
+.pg-db-icon:hover:not(:disabled) {
+  background: #ffffff12;
+  color: var(--gf-text);
+}
+.pg-db-problem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #4a2a21;
+  color: #ffd0c2;
+}
+.pg-db-problem button {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.pg-db-main {
+  position: relative;
+}
+/* Settings slide over the rows instead of squeezing them. */
+.pg-db-settings {
+  position: absolute;
+  z-index: 3;
+  top: 39px;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  width: min(430px, 100%);
+  padding: 14px 16px;
+  border-left: 1px solid var(--gf-line);
+  background: var(--gf-panel);
+  box-shadow: -14px 0 30px #0b17164d;
+  overflow-y: auto;
+}
+.pg-db-settings h3 {
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  color: var(--pg-mint);
+}
+.pg-db-settings pre,
+.pg-db-schema {
+  tab-size: 4;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--pg-term);
+  color: #d5e6df;
+  font:
+    0.74rem/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+.pg-db-schema {
+  margin: 8px 10px 0;
+  max-height: 120px;
+}
+.pg-db-settings dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+}
+.pg-db-settings dt {
+  color: var(--gf-muted);
+}
+.pg-db-settings dd {
+  margin: 0;
+}
+.pg-db-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pg-db-ok {
+  color: #8fd3a8;
+  font-size: 0.74rem;
+}
+.pg-db-note {
+  margin-top: 8px !important;
+  color: var(--gf-muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+.pg-db-note code {
+  padding: 0;
+  background: none;
+  color: var(--pg-mint);
+}
+.pg-db-pragma {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-family: ui-monospace, monospace;
+}
+.pg-db input,
+.pg-db textarea {
+  border: 1px solid var(--gf-line);
+  border-radius: 6px;
+  background: var(--pg-term);
+  color: var(--gf-text);
+}
+.pg-db-pragma input {
+  width: 110px;
+  padding: 3px 8px;
+}
+.pg-db-grid {
+  flex: 1;
+  min-height: 60px;
+  overflow: auto;
+}
+.pg-db table {
+  border-collapse: collapse;
+  font:
+    0.76rem/1.4 ui-monospace,
+    SFMono-Regular,
+    monospace;
+}
+.pg-db-grid table {
+  min-width: 100%;
+}
+.pg-db th,
+.pg-db td {
+  max-width: 320px;
+  padding: 4px 10px;
+  border-bottom: 1px solid #ffffff0f;
+  border-right: 1px solid #ffffff0a;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-db th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #203b37;
+  color: var(--gf-text);
+  font-weight: 600;
+}
+.pg-db th small {
+  display: block;
+  color: var(--gf-muted);
+  font-weight: 400;
+  font-size: 0.66rem;
+}
+.pg-db td.pg-db-null {
+  color: #6f8b83;
+  font-style: italic;
+}
+.pg-db td.pg-db-number {
+  color: #f3b58a;
+  text-align: right;
+}
+.pg-db .pg-db-rowid {
+  width: 1%;
+  color: var(--gf-muted);
+  text-align: right;
+}
+.pg-db-grid tbody tr:hover {
+  background: #ffffff08;
+}
+.pg-db-row-actions {
+  width: 1%;
+  padding: 1px 4px !important;
+}
+.pg-db-row-actions .pg-db-icon {
+  opacity: 0;
+}
+.pg-db-grid tr:hover .pg-db-row-actions .pg-db-icon,
+.pg-db-row-actions .pg-db-icon:focus-visible,
+.pg-db-adding .pg-db-row-actions .pg-db-icon {
+  opacity: 1;
+}
+.pg-db-editing,
+.pg-db-adding td {
+  padding: 2px 4px !important;
+}
+.pg-db-editing {
+  display: flex;
+  gap: 4px;
+}
+.pg-db-editing input,
+.pg-db-adding input {
+  width: 100%;
+  min-width: 90px;
+  padding: 2px 6px;
+  border-color: var(--pg-mint);
+  font: inherit;
+}
+.pg-db-editing button {
+  padding: 0 6px;
+  border: 1px solid var(--gf-line);
+  border-radius: 5px;
+  background: #1b3532;
+  color: var(--gf-muted);
+  font-size: 0.66rem;
+  cursor: pointer;
+}
+.pg-db-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 5px;
+  border-top: 1px solid var(--gf-line);
+  color: var(--gf-muted);
+}
+.pg-db-console {
+  display: flex;
+  flex-direction: column;
+  height: 42%;
+  min-height: 130px;
+  border-top: 1px solid var(--gf-line);
+  background: var(--gf-editor);
+}
+.pg-db-console-bar {
+  border-bottom: 0;
+  border-top: 0;
+}
+.pg-db-snippet {
+  padding: 1px 8px;
+  border: 1px solid var(--gf-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gf-muted);
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+.pg-db-snippet:hover {
+  color: var(--gf-text);
+  border-color: #4f7a71;
+}
+.pg-db-console-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  flex: 1;
+  min-height: 0;
+}
+.pg-db-console textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-right: 1px solid var(--gf-line);
+  border-radius: 0;
+  background: var(--pg-term);
+  font:
+    0.8rem/1.5 ui-monospace,
+    SFMono-Regular,
+    monospace;
+  resize: none;
+  outline-offset: -2px;
+}
+.pg-db-answer {
+  min-height: 0;
+  padding: 6px 10px;
+  overflow: auto;
+}
+.pg-db-answer > p {
+  margin-bottom: 6px;
+  font-size: 0.72rem;
+}
+.pg-db .pg-quiet {
+  color: var(--gf-muted);
+}
+.pg-db-error {
+  color: #ffb4a0;
+  font:
+    0.76rem/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+}
+@media (max-width: 760px) {
+  .pg-db {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .pg-db-tables {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--gf-line);
+  }
+  .pg-db-bar {
+    flex-wrap: wrap;
+  }
+  .pg-db-tables ul,
+  .pg-db-tables .pg-db-empty {
+    display: none;
+  }
+  .pg-db-select {
+    display: inline-block !important;
+    flex: 1;
+    min-width: 0;
+    max-width: 100%;
+    margin: 4px 8px 4px 0;
+    padding: 4px 8px;
+    border: 1px solid var(--gf-line);
+    border-radius: 6px;
+    background: var(--pg-term);
+    color: var(--gf-text);
+  }
+  .pg-db-console-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 90px minmax(0, 1fr);
+  }
+  .pg-db-console textarea {
+    border-right: 0;
+    border-bottom: 1px solid var(--gf-line);
+  }
+}
+.pg-modal:has(.pg-new-project) {
+  width: min(760px, calc(100vw - 32px));
+}
+.pg-new-project .pg-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .pg-new-project .pg-choices {
+    grid-template-columns: 1fr;
+  }
 }

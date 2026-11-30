@@ -48,7 +48,9 @@ export default function Templates() {
           New projects in GopherForge can start from a template: a small,
           complete Go program with its files, module and tests in place. Each
           one is written to be read and run on iPhone or iPad, and its page
-          shows how to run it on a server. {templatesVerification}
+          shows how to run it on a server. Every template also opens in the{" "}
+          <a href="/playground">browser Playground</a>, compiled and run on your
+          own computer. {templatesVerification}
         </p>
         <p className="availability">{templatesAvailability}</p>
       </header>
@@ -67,10 +69,16 @@ export default function Templates() {
                   </h3>
                   <p>{t.summary}</p>
                   <p className="small-note">{t.dependencyNote}</p>
-                  <p>
+                  <p className="template-card-actions">
                     <Link className="button primary" href={templateURL(t.id)}>
                       Read the code →
                     </Link>
+                    <a
+                      className="button secondary"
+                      href={`/playground?template=${encodeURIComponent(t.id)}`}
+                    >
+                      Run in browser
+                    </a>
                   </p>
                 </section>
               ))}

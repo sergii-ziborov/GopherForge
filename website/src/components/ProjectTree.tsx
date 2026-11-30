@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { baseName, parentOf } from "@/lib/playground-files";
 import {
   ChevronIcon,
+  DatabasePlusIcon,
   FileIcon,
   FilePlusIcon,
   FolderIcon,
@@ -17,7 +18,7 @@ import {
   type MenuPlacement,
 } from "./PlaygroundMenu";
 
-export type CreateKind = "file" | "folder" | "package";
+export type CreateKind = "file" | "folder" | "package" | "database";
 type Node = { path: string; folder: boolean };
 type Draft =
   | { mode: "create"; kind: CreateKind; parent: string }
@@ -27,11 +28,14 @@ const hints: Record<CreateKind, string> = {
   file: "Enter creates it. A name without an extension becomes a .go file.",
   folder: "An empty folder stays in this browser until it holds a file.",
   package: "A lowercase Go name. Creates name/name.go with its package clause.",
+  database:
+    "An empty SQLite database; a name without an extension gets .db. Go opens it by this path.",
 };
 const placeholders: Record<CreateKind, string> = {
   file: "handler.go",
   folder: "internal",
   package: "mathx",
+  database: "app.db",
 };
 
 /** Folders first, then files, each level in name order. */
@@ -55,6 +59,8 @@ function sortNodes(nodes: Node[]) {
 
 export function ProjectTree(p: {
   paths: string[];
+  /** The paths in `paths` that are SQLite databases. */
+  databases: string[];
   folders: string[];
   active: string;
   readOnly: boolean;
@@ -202,6 +208,11 @@ export function ProjectTree(p: {
           onSelect: () => startCreate("package", dir),
           disabled: ro,
         },
+        {
+          label: "New SQLite database",
+          onSelect: () => startCreate("database", dir),
+          disabled: ro,
+        },
         ...(node
           ? ([
               "separator",
@@ -224,7 +235,8 @@ export function ProjectTree(p: {
           : []),
       ];
     }
-    const fixed = node.path === "main.go";
+    const fixed = node.path === "main.go",
+      database = p.databases.includes(node.path);
     return [
       { label: "Open", onSelect: () => p.onOpen(node.path) },
       "separator",
@@ -239,11 +251,14 @@ export function ProjectTree(p: {
         onSelect: () => p.onDuplicate(node.path),
         disabled: ro,
       },
-      { label: "Download", onSelect: () => p.onDownload(node.path) },
+      {
+        label: database ? "Download .db file" : "Download",
+        onSelect: () => p.onDownload(node.path),
+      },
       { label: "Copy path", onSelect: () => copyPath(node.path) },
       "separator",
       {
-        label: "Delete file",
+        label: database ? "Delete database" : "Delete file",
         hint: "Del",
         danger: true,
         onSelect: () => p.onDelete(node.path),
@@ -273,7 +288,9 @@ export function ProjectTree(p: {
             ? "Package name"
             : draftKind === "folder"
               ? "Folder name"
-              : "File name"
+              : draftKind === "database"
+                ? "Database name"
+                : "File name"
       }
       aria-invalid={!!error}
       aria-describedby="pg-tree-feedback"
@@ -345,6 +362,8 @@ export function ProjectTree(p: {
         <span className="pg-tree-twisty" />
         {creating.kind === "file" ? (
           <FileIcon path={value.includes(".") ? value : value + ".go"} />
+        ) : creating.kind === "database" ? (
+          <FileIcon path={value} database />
         ) : creating.kind === "package" ? (
           <PackageIcon className="pg-icon-folder" />
         ) : (
@@ -394,6 +413,18 @@ export function ProjectTree(p: {
             onClick={() => startCreate("package", target)}
           >
             <PackageIcon />
+          </button>
+          <button
+            type="button"
+            aria-label="New SQLite database"
+            title={
+              "New SQLite database in " +
+              (target ? target + "/" : "the project root")
+            }
+            disabled={p.readOnly}
+            onClick={() => startCreate("database", target)}
+          >
+            <DatabasePlusIcon />
           </button>
         </div>
       </div>
@@ -564,7 +595,10 @@ export function ProjectTree(p: {
               {node.folder ? (
                 <FolderIcon open={open} className="pg-icon-folder" />
               ) : (
-                <FileIcon path={node.path} />
+                <FileIcon
+                  path={node.path}
+                  database={p.databases.includes(node.path)}
+                />
               )}
               {renaming ? (
                 field(depth)

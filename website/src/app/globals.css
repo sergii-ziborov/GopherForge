@@ -3933,3 +3933,8 @@ details p {
     grid-template-columns: 1fr;
   }
 }
+.template-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

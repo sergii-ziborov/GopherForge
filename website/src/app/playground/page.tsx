@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 export const metadata: Metadata = pageMetadata(
   "/playground",
   "Online Go Playground — Run, Debug & Collaborate",
-  "Run, test, debug and format Go in your browser. Create files, folders and packages, use Go modules, and code together in encrypted rooms or with your AI agent.",
+  "Run, test, debug and format Go in your browser. Start from Gin, chi, Cobra or SQLite templates, edit SQLite databases, use Go modules, and code together in encrypted rooms.",
 );
 export default function PlaygroundPage() {
   return (
@@ -31,6 +31,16 @@ export default function PlaygroundPage() {
               Create files, folders and Go packages straight in the file tree.
               New files get the right package clause, test files get a test to
               fill in, and a package is importable as soon as it exists.
+            </p>
+          </div>
+          <div>
+            <h3>Templates and SQLite</h3>
+            <p>
+              Start from the app&apos;s{" "}
+              <Link href="/templates">project templates</Link>: a Gin REST API,
+              chi, Cobra, net/http and more. Add a SQLite database from the file
+              tree, edit its tables and run SQL beside your Go code. Learn it in
+              the <Link href="/courses/sqlite">SQLite course</Link>.
             </p>
           </div>
           <div>

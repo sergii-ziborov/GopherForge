@@ -289,8 +289,15 @@ export async function prepareModules(
     throw new Error(
       "Browser package preparation does not support replace directives. Use an exact public requirement or import compatible vendor source.",
     );
+  // A requirement whose source the project already vendors (the bundled
+  // Gin subset, gopherforge.app/sqlite) is not on the proxy and needs no
+  // download; the planner reads it from vendor/.
+  const vendored = (path: string) =>
+    Object.keys(source).some(
+      (p) => p.startsWith("vendor/" + path + "/") && p.endsWith(".go"),
+    );
   const known = sums(source["go.sum"] ?? ""),
-    queue = [...root.requires],
+    queue = root.requires.filter((r) => !vendored(r.path)),
     seen = new Set<string>(),
     selected = new Map<string, string>();
   while (queue.length) {
