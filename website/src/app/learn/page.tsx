@@ -50,13 +50,13 @@ export default function Learn() {
         <p className="availability">
           Gin, SQLite, blockchain, security and game development are now{" "}
           <Link href="/courses">dedicated courses</Link> of their own; the
-          production system-design units remain part of the Go course. App
-          Store {releases.public.version} includes complete course downloads and
-          Continue; the dedicated courses install in native{" "}
-          {releases.curriculum.version}, and SQLite in the app update after it. See{" "}
-          <Link href="/updates">version history</Link> for
-          release status. Continue saves your lesson and section in this
-          browser. Web and app progress are stored separately.
+          production system-design units remain part of the Go course. App Store{" "}
+          {releases.public.version} includes complete course downloads, Continue
+          and the Gin, blockchain, security and game-development courses; the
+          SQLite course installs in native {releases.next.version}, now in App
+          Review. See <Link href="/updates">version history</Link> for release
+          status. Continue saves your lesson and section in this browser. Web
+          and app progress are stored separately.
         </p>
       </header>
       <StructuredData

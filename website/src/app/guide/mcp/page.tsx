@@ -22,7 +22,7 @@ const faq = [
   {
     question: "Is this GopherForge's own MCP?",
     answer:
-      "Yes. The gopherforge-mcp JavaScript companion and GopherForge's encrypted relay belong to this product. The companion uses the same encrypted collaboration protocol as the browser and native GopherForge 1.3.3; no Crabrix service or Go installation is involved.",
+      "Yes. The gopherforge-mcp JavaScript companion and GopherForge's encrypted relay belong to this product. The companion uses the same encrypted collaboration protocol as the browser and native GopherForge 1.3.3 and later; no Crabrix service or Go installation is involved.",
   },
   {
     question: "Does the GopherForge relay receive the encryption key?",
@@ -42,7 +42,7 @@ const faq = [
   {
     question: "Which native app supports encrypted agent rooms?",
     answer:
-      "GopherForge 1.3.3 build 52 or newer supports encrypted browser/native rooms. Build 55 is currently available in private Internal QA TestFlight. The public App Store version remains 1.3.2 build 51, with the separate compatible-room protocol.",
+      "GopherForge 1.3.3 or newer supports encrypted browser/native rooms, and the current App Store version includes them. Version 1.3.2 (51) uses the separate compatible-room protocol; update it before joining an encrypted room.",
   },
 ];
 
@@ -154,9 +154,8 @@ export default function MCPGuide() {
           Open <Link href="/playground">Go Playground</Link> or native{" "}
           <strong>Projects → Playground</strong>. Choose{" "}
           <strong>Encrypted</strong>, enter your nickname and create a room.
-          Native encrypted rooms require <strong>1.3.3 (52) or newer</strong>;
-          build 55 is currently in private TestFlight. The public App Store app
-          is still 1.3.2 (51).
+          Native encrypted rooms require <strong>1.3.3 or newer</strong>; the
+          current App Store version includes them.
         </li>
         <li>
           Copy the <strong>Edit</strong> link for an agent that may change
@@ -397,10 +396,9 @@ env_vars = ["GOPHERFORGE_ROOM_LINK", "GOPHERFORGE_NICKNAME"]`}</pre>
       </p>
       <h2 id="compatible">The separate compatible remote MCP</h2>
       <p>
-        For public App Store <strong>1.3.2 (51)</strong> or an AI client that
-        only supports remote HTTP connectors, choose a{" "}
-        <strong>Compatible</strong> room. GopherForge&apos;s own Streamable HTTP
-        endpoint is:
+        For GopherForge <strong>1.3.2 (51)</strong> or an AI client that only
+        supports remote HTTP connectors, choose a <strong>Compatible</strong>{" "}
+        room. GopherForge&apos;s own Streamable HTTP endpoint is:
       </p>
       <pre>{`https://gopherforge.app/mcp
 

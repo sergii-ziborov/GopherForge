@@ -2,6 +2,7 @@ import Link from "next/link";
 import courses from "@/content/course-downloads.json";
 import current from "@/content/course-downloads-1.3.3.json";
 import build58 from "@/content/course-downloads-1.3.4-58.json";
+import build59 from "@/content/course-downloads-1.3.5-59.json";
 import { pageMetadata } from "@/lib/page-metadata";
 import { Breadcrumbs } from "@/components/StructuredData";
 
@@ -51,12 +52,13 @@ function CourseCards({ items }: { items: CourseFile[] }) {
 }
 
 export default function Downloads() {
-  const currentFiles = new Set(current.map((c) => c.fileName));
   const build58Files = new Set(build58.map((c) => c.fileName));
-  const upcoming = courses.filter(
-    (c) => !currentFiles.has(c.fileName) && build58Files.has(c.fileName),
-  );
-  const later = courses.filter((c) => !build58Files.has(c.fileName));
+  // Files only 1.3.3 pins; the files it shares with 1.3.4 are listed once.
+  const earlier = current.filter((c) => !build58Files.has(c.fileName));
+  // 1.3.5 accepts only the files its own bundled catalog pins.
+  const build59Files = new Set(build59.map((c) => c.fileName));
+  const later = build59.filter((c) => !build58Files.has(c.fileName));
+  const next = courses.filter((c) => !build59Files.has(c.fileName));
   return (
     <div className="page downloads-page">
       <Breadcrumbs
@@ -71,45 +73,59 @@ export default function Downloads() {
         not fetch their content as you open them.
       </p>
       <p>
-        Complete course downloads are supported in 1.3.3 build 55, available in
-        private Internal QA TestFlight. The public 1.3.2 app uses its bundled
-        curriculum. The Go compiler stays part of the app.
+        Complete course downloads are part of the App Store app since 1.3.3. The
+        current version, 1.3.4 (58), also installs the dedicated Gin,
+        blockchain, security and game-development courses. The Go compiler stays
+        part of the app.
       </p>
-      <h2>For 1.3.3</h2>
+      <h2>For 1.3.4</h2>
       <p>
-        Import these files into 1.3.3; the app accepts only the revisions in
-        its own pinned catalog.
+        Import these files into 1.3.4; the app accepts only the revisions in its
+        own pinned catalog. The <Link href="/courses">dedicated courses</Link>{" "}
+        are separate downloads, and the Go course revision no longer carries
+        their units.
       </p>
-      <CourseCards items={current} />
-      {upcoming.length > 0 && (
+      <CourseCards items={build58} />
+      {later.length > 0 && (
         <>
-          <h2>With the next app build</h2>
+          <h2>With 1.3.5, now in App Review</h2>
           <p>
-            The dedicated <Link href="/courses">Gin, blockchain, security and
-            game-development courses</Link> and the matching Go course revision
-            install in 1.3.4 (58), now in private TestFlight and App Review. Every lesson is already
-            readable on the web.
+            The <Link href="/courses/sqlite">SQLite course</Link> installs in
+            1.3.5, together with project templates, SQLite projects and a
+            database browser per project. 1.3.4 (58) does not list it and
+            declines the file on import. Every lesson is already readable on the
+            web.
           </p>
-          <CourseCards items={upcoming} />
+          <CourseCards items={later} />
         </>
       )}
-      {later.length > 0 && (
+      {next.length > 0 && (
         <>
           <h2>With the next app update</h2>
           <p>
-            The <Link href="/courses/sqlite">SQLite course</Link> installs in the
-            app update after 1.3.4, together with a SQLite project template and
-            a database browser per project. 1.3.4 (58) does not list it and
-            declines the file on import. Every lesson is already readable on
-            the web.
+            These newer revisions install in the app update after 1.3.5. 1.3.5
+            (59) accepts only the files above and declines these on import. The
+            updated lessons are already readable on the web.
           </p>
-          <CourseCards items={later} />
+          <CourseCards items={next} />
+        </>
+      )}
+      {earlier.length > 0 && (
+        <>
+          <h2>For 1.3.3</h2>
+          <p>
+            If you have not updated from 1.3.3 (56), its pinned Go course
+            revision is still published here, with the earlier Gin, blockchain
+            and security units inside it. The DevOps and Interview files above
+            are the same for 1.3.3.
+          </p>
+          <CourseCards items={earlier} />
         </>
       )}
       <section className="reading-section download-instructions">
         <h2>Install, export and remove</h2>
         <p>
-          In build 55, open Learn → Course downloads. Choose Download complete
+          In the app, open Learn → Course downloads. Choose Download complete
           course, or import the full JSON file from Files. The app verifies the
           version, size and checksum before installing the whole document.
           Interrupted downloads preserve the previous installed version.

@@ -23,7 +23,7 @@ export default function PlaygroundPage() {
         </p>
         <p>
           Encrypted rooms connect browser participants, native GopherForge 1.3.3
-          and your agent through the{" "}
+          or newer and your agent through the{" "}
           <Link href="/guide/mcp">GopherForge JavaScript MCP companion</Link>.
           See the <Link href="/guide#browser-playground">Playground guide</Link>{" "}
           for limits, packages and recovery, or start with{" "}

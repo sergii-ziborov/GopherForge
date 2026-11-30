@@ -1,662 +1,740 @@
 {
-  "launch-hero": {
-    "src": "/images/news/launch-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "launch-detail": {
-    "src": "/images/news/launch-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "launch-infographic": {
-    "src": "/images/news/launch-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "vscode-hero": {
-    "src": "/images/news/vscode-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "vscode-detail": {
-    "src": "/images/news/vscode-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "vscode-infographic": {
-    "src": "/images/news/vscode-infographic.webp",
-    "width": 1600,
-    "height": 800
-  },
-  "security-hero": {
-    "src": "/images/news/security-hero.webp",
-    "width": 1600,
-    "height": 800
-  },
-  "security-detail": {
-    "src": "/images/news/security-detail.webp",
-    "width": 1536,
-    "height": 1024
-  },
-  "security-infographic": {
-    "src": "/images/news/security-infographic.webp",
-    "width": 1600,
-    "height": 800
-  },
-  "dapr-hero": {
-    "src": "/images/news/dapr-hero.webp",
-    "width": 1600,
-    "height": 800
-  },
-  "dapr-detail": {
-    "src": "/images/news/dapr-detail.webp",
-    "width": 1536,
-    "height": 1024
-  },
-  "dapr-infographic": {
-    "src": "/images/news/dapr-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "gopls-hero": {
-    "src": "/images/news/gopls-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "gopls-detail": {
-    "src": "/images/news/gopls-detail.webp",
-    "width": 1536,
-    "height": 1024
-  },
-  "gopls-infographic": {
-    "src": "/images/news/gopls-infographic.webp",
-    "width": 1600,
-    "height": 683
-  },
-  "rebuild-hero": {
-    "src": "/images/news/rebuild-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "rebuild-detail": {
-    "src": "/images/news/rebuild-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "rebuild-infographic": {
-    "src": "/images/news/rebuild-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "http-hero": {
-    "src": "/images/news/http-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "http-detail": {
-    "src": "/images/news/http-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "http-infographic": {
-    "src": "/images/news/http-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "simd-hero": {
-    "src": "/images/news/simd-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "simd-detail": {
-    "src": "/images/news/simd-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "simd-infographic": {
-    "src": "/images/news/simd-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "alloc-hero": {
-    "src": "/images/news/alloc-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "alloc-detail": {
-    "src": "/images/news/alloc-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "alloc-infographic": {
-    "src": "/images/news/alloc-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "leaks-hero": {
-    "src": "/images/news/leaks-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "leaks-detail": {
-    "src": "/images/news/leaks-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "leaks-infographic": {
-    "src": "/images/news/leaks-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "survey-hero": {
-    "src": "/images/news/survey-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "survey-detail": {
-    "src": "/images/news/survey-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "survey-infographic": {
-    "src": "/images/news/survey-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "slices-hero": {
-    "src": "/images/news/slices-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "slices-detail": {
-    "src": "/images/news/slices-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "slices-infographic": {
-    "src": "/images/news/slices-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "buffers-hero": {
-    "src": "/images/news/buffers-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "buffers-detail": {
-    "src": "/images/news/buffers-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "buffers-infographic": {
-    "src": "/images/news/buffers-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "errors-hero": {
-    "src": "/images/news/errors-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "errors-detail": {
-    "src": "/images/news/errors-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "errors-infographic": {
-    "src": "/images/news/errors-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "gopls24-hero": {
-    "src": "/images/news/gopls24-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "gopls24-detail": {
-    "src": "/images/news/gopls24-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "gopls24-infographic": {
-    "src": "/images/news/gopls24-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "backpressure-hero": {
-    "src": "/images/news/backpressure-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "backpressure-detail": {
-    "src": "/images/news/backpressure-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "backpressure-infographic": {
-    "src": "/images/news/backpressure-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "jsonv2-hero": {
-    "src": "/images/news/jsonv2-hero.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "jsonv2-detail": {
-    "src": "/images/news/jsonv2-detail.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "jsonv2-infographic": {
-    "src": "/images/news/jsonv2-infographic.webp",
-    "width": 1600,
-    "height": 900
-  },
-  "emudhra-hero": {
-    "src": "/images/news/emudhra-hero.webp",
-    "width": 1536,
-    "height": 1024
-  },
-  "emudhra-detail": {
-    "src": "/images/news/emudhra-detail.webp",
-    "width": 1536,
-    "height": 1024
-  },
-  "emudhra-infographic": {
-    "src": "/images/news/emudhra-infographic.webp",
-    "width": 1672,
-    "height": 941
-  },
-  "sqlpool-hero": {
-    "src": "/images/news/sqlpool-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A finite bank of database connection lanes with an admission queue and one lane held by unfinished results."
-  },
-  "sqlpool-detail": {
-    "src": "/images/news/sqlpool-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Three operations enclosed in one transaction on a single connection, with an unrelated path kept outside."
-  },
-  "sqlpool-infographic": {
-    "src": "/images/news/sqlpool-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Budget, Bound, Release and Measure: four stages of connection-pool ownership and observation."
-  },
-  "shutdown-hero": {
-    "src": "/images/news/shutdown-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Two service replicas accept requests while a third closes admission and drains work already inside."
-  },
-  "shutdown-detail": {
-    "src": "/images/news/shutdown-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Preparation, draining and cleanup share one finite shutdown budget; overdue work reaches a stop boundary."
-  },
-  "shutdown-infographic": {
-    "src": "/images/news/shutdown-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Stop routing, Drain, Join and Close, with one finite grace period beneath the complete sequence."
-  },
-  "synctest-hero": {
-    "src": "/images/news/synctest-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A virtual clock and synchronized goroutine tracks inside a test bubble, separate from real-world I/O."
-  },
-  "synctest-detail": {
-    "src": "/images/news/synctest-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Arbitrary hourglass delays contrasted with an explicit channel handshake and an observed result."
-  },
-  "synctest-infographic": {
-    "src": "/images/news/synctest-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Signal, Advance, Settle and Assert: channel events and virtual time establish when a test may check state."
-  },
-  "gcpacer-hero": {
-    "src": "/images/news/gcpacer-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Conceptual Go memory graph: live blocks connected to roots and unreachable blocks awaiting reclamation."
-  },
-  "gcpacer-detail": {
-    "src": "/images/news/gcpacer-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Separate conceptual controls for allocation headroom and a soft runtime memory budget, with external memory outside the runtime area."
-  },
-  "gcpacer-infographic": {
-    "src": "/images/news/gcpacer-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "GC investigation workflow: measure the workload, bound memory demand, adjust one setting, verify the result."
-  },
-  "heapgraph-hero": {
-    "src": "/images/news/heapgraph-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A chain and a branching object graph illustrate logical depth; the measured lab uses equal node counts."
-  },
-  "heapgraph-detail": {
-    "src": "/images/news/heapgraph-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A small view keeps a large backing buffer reachable; an independent copy has separate storage."
-  },
-  "heapgraph-infographic": {
-    "src": "/images/news/heapgraph-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Reachability workflow showing roots, references, live objects and release after all root paths are removed."
-  },
-  "alloclab-hero": {
-    "src": "/images/news/alloclab-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Three conceptual lenses distinguish allocation traffic, retained objects and execution time."
-  },
-  "alloclab-detail": {
-    "src": "/images/news/alloclab-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Equivalent formatting results compared across a general formatter and a typed append workflow."
-  },
-  "alloclab-infographic": {
-    "src": "/images/news/alloclab-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Performance investigation workflow: reproduce, profile, change one implementation, then recheck behavior and resources."
-  },
-  "streamio-hero": {
-    "src": "/images/news/streamio-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A final data chunk and an end marker arrive together; a gopher receives the bytes before ending the read."
-  },
-  "streamio-detail": {
-    "src": "/images/news/streamio-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Separate conceptual gates enforce an input byte budget and a complete document boundary."
-  },
-  "streamio-infographic": {
-    "src": "/images/news/streamio-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Read, bound, parse and check: distinguish returned bytes, finite budgets, document framing and explicit outcomes."
-  },
-  "gotime-hero": {
-    "src": "/images/news/gotime-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "The same instant viewed through different local clocks, with a separate calendar representing civil dates."
-  },
-  "gotime-detail": {
-    "src": "/images/news/gotime-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A stopwatch and a calendar follow different tracks, illustrating elapsed duration versus a location-aware calendar day."
-  },
-  "gotime-infographic": {
-    "src": "/images/news/gotime-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Define, locate, calculate and test: choose a time contract, location rules, arithmetic and fixed transition cases."
-  },
-  "invariants-hero": {
-    "src": "/images/news/invariants-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Two separately protected updates converge into one output, illustrating a lost update between synchronized operations."
-  },
-  "invariants-detail": {
-    "src": "/images/news/invariants-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Readers retain a completed configuration while a writer assembles a separate version before atomic publication."
-  },
-  "invariants-infographic": {
-    "src": "/images/news/invariants-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Define, protect, publish and test: identify an invariant, protect its complete transition, publish owned state and test competing operations."
-  },
-  "retrykey-hero": {
-    "src": "/images/news/retrykey-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A completed operation loses its reply; a repeated ticket matches a stored record and receives the original receipt."
-  },
-  "retrykey-detail": {
-    "src": "/images/news/retrykey-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "An effect and its receipt share one commit boundary while the reply channel and an independent external service remain outside it."
-  },
-  "retrykey-infographic": {
-    "src": "/images/news/retrykey-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Identify, commit, replay and reconcile: preserve operation identity, record the effect and result, replay matching requests and investigate uncertain outcomes."
-  },
-  "godirections-hero": {
-    "src": "/images/news/godirections-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A gopher chooses among API services, command-line tools, cloud infrastructure and a smaller AI application path."
-  },
-  "godirections-infographic": {
-    "src": "/images/news/godirections-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Search, usage and engineering fit are separate kinds of evidence for evaluating Go."
-  },
-  "godirections-detail": {
-    "src": "/images/news/godirections-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "An AI component is surrounded by bounded service queues, cancellation and explicit application boundaries."
-  },
-  "slogfield-hero": {
-    "src": "/images/news/slogfield-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A gopher organizes diagnostic event cards into structured groups while a secret remains outside the event stream."
-  },
-  "slogfield-infographic": {
-    "src": "/images/news/slogfield-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Select, structure, redact and test: design safe diagnostic event fields and verify the resulting schema."
-  },
-  "slogfield-detail": {
-    "src": "/images/news/slogfield-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A completed application receipt and a blocked diagnostic sink follow separate paths with an explicit overflow choice."
-  },
-  "gohiring-hero": {
-    "src": "/images/news/gohiring-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A gopher compares job requirements, survey evidence and a working project before navigating application review stages."
-  },
-  "gohiring-infographic": {
-    "src": "/images/news/gohiring-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Define, compare, build and review: use clear cohorts, separate evidence sources and inspectable engineering work."
-  },
-  "gohiring-detail": {
-    "src": "/images/news/gohiring-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Successful application receipts are displayed separately from pending candidates, illustrating selection bias."
-  },
-  "ctxbudget-hero": {
-    "src": "/images/news/ctxbudget-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "One finite time budget passes through a queue, HTTP service and database while cancellation reaches owned workers."
-  },
-  "ctxbudget-infographic": {
-    "src": "/images/news/ctxbudget-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Locate, budget, cancel and verify: diagnose a waiting stage, preserve the time budget and test worker completion."
-  },
-  "ctxbudget-detail": {
-    "src": "/images/news/ctxbudget-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A remote operation completes after the caller stops waiting, while a separate reconciliation path checks its recorded result."
-  },
-  "unicodefield-hero": {
-    "src": "/images/news/unicodefield-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A gopher examines storage bytes, individual code-point tokens and combined visual clusters through separate lenses."
-  },
-  "unicodefield-infographic": {
-    "src": "/images/news/unicodefield-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Bytes, runes, clusters and policy are different text-processing concepts; geometric tokens carry no measured encoding counts."
-  },
-  "unicodefield-detail": {
-    "src": "/images/news/unicodefield-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A retained small substring remains connected to a large allocation, while an independent copied prefix has separate storage."
-  },
-  "unicodefield-normalization": {
-    "src": "/images/news/unicodefield-normalization.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Canonical-equivalent representations meet at a normalization boundary, while a visually similar distinct token stays separate."
-  },
-  "unicodefield-stream": {
-    "src": "/images/news/unicodefield-stream.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "An incomplete encoded token crosses two input chunks and is held until completion; end of input exposes an unfinished token."
-  },
-  "genericfit-hero": {
-    "src": "/images/news/genericfit-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "An engineer compares a direct tool, a behavioral interface socket and a reusable typed jig."
-  },
-  "genericfit-infographic": {
-    "src": "/images/news/genericfit-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Contract, types, behavior and test form a conceptual API-design workflow."
-  },
-  "genericfit-detail": {
-    "src": "/images/news/genericfit-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A typed container transforms an input into a result type beside a separate behavior interface socket."
-  },
-  "embedsite-hero": {
-    "src": "/images/news/embedsite-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "An application artifact contains selected web files while an external API remains a distinct boundary."
-  },
-  "embedsite-infographic": {
-    "src": "/images/news/embedsite-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Build, embed, route and verify separate asset packaging from request behavior."
-  },
-  "embedsite-detail": {
-    "src": "/images/news/embedsite-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Page, script, API and missing-resource requests follow distinct routing outcomes."
-  },
-  "cacheflight-hero": {
-    "src": "/images/news/cacheflight-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Equivalent local requests join one bounded loader before receiving a shared cache result."
-  },
-  "cacheflight-infographic": {
-    "src": "/images/news/cacheflight-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Lookup, coalesce, bound and publish represent separate cache-fill responsibilities."
-  },
-  "cacheflight-detail": {
-    "src": "/images/news/cacheflight-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Staggered expiry clocks and independent waiting callers surround a shared bounded loader."
-  },
-  "mongocursor-hero": {
-    "src": "/images/news/mongocursor-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A bounded tray of documents is processed while the cursor resource returns through cleanup."
-  },
-  "mongocursor-infographic": {
-    "src": "/images/news/mongocursor-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Filter, batch, close and explain connect query shape to resource ownership and plan inspection."
-  },
-  "mongocursor-detail": {
-    "src": "/images/news/mongocursor-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A conceptual failure case shows repeated transaction callbacks reaching an independent external effect."
-  },
-  "traceflow-hero": {
-    "src": "/images/news/traceflow-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A trace joins distinct request stages while a separate boundary excludes sensitive attributes."
-  },
-  "traceflow-infographic": {
-    "src": "/images/news/traceflow-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Extract, start, propagate and record describe explicit tracing boundaries."
-  },
-  "traceflow-detail": {
-    "src": "/images/news/traceflow-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A durable job trace is linked to a request trace and telemetry cleanup has a finite lifecycle."
-  },
-  "fuzzcraft-hero": {
-    "src": "/images/news/fuzzcraft-hero.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "A parser checks varied inputs and preserves a small failing example as a regression fixture."
-  },
-  "fuzzcraft-infographic": {
-    "src": "/images/news/fuzzcraft-infographic.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Seed, mutate, assert and keep connect generated inputs to explicit correctness requirements."
-  },
-  "fuzzcraft-detail": {
-    "src": "/images/news/fuzzcraft-detail.webp",
-    "width": 1536,
-    "height": 1024,
-    "alt": "Two parser implementations are checked against an independent requirement because agreement can hide a shared bug."
-  }
+ "launch-hero": {
+  "src": "/images/news/launch-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "launch-detail": {
+  "src": "/images/news/launch-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "launch-infographic": {
+  "src": "/images/news/launch-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "vscode-hero": {
+  "src": "/images/news/vscode-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "vscode-detail": {
+  "src": "/images/news/vscode-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "vscode-infographic": {
+  "src": "/images/news/vscode-infographic.webp",
+  "width": 1600,
+  "height": 800
+ },
+ "security-hero": {
+  "src": "/images/news/security-hero.webp",
+  "width": 1600,
+  "height": 800
+ },
+ "security-detail": {
+  "src": "/images/news/security-detail.webp",
+  "width": 1536,
+  "height": 1024
+ },
+ "security-infographic": {
+  "src": "/images/news/security-infographic.webp",
+  "width": 1600,
+  "height": 800
+ },
+ "dapr-hero": {
+  "src": "/images/news/dapr-hero.webp",
+  "width": 1600,
+  "height": 800
+ },
+ "dapr-detail": {
+  "src": "/images/news/dapr-detail.webp",
+  "width": 1536,
+  "height": 1024
+ },
+ "dapr-infographic": {
+  "src": "/images/news/dapr-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "gopls-hero": {
+  "src": "/images/news/gopls-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "gopls-detail": {
+  "src": "/images/news/gopls-detail.webp",
+  "width": 1536,
+  "height": 1024
+ },
+ "gopls-infographic": {
+  "src": "/images/news/gopls-infographic.webp",
+  "width": 1600,
+  "height": 683
+ },
+ "rebuild-hero": {
+  "src": "/images/news/rebuild-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "rebuild-detail": {
+  "src": "/images/news/rebuild-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "rebuild-infographic": {
+  "src": "/images/news/rebuild-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "http-hero": {
+  "src": "/images/news/http-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "http-detail": {
+  "src": "/images/news/http-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "http-infographic": {
+  "src": "/images/news/http-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "simd-hero": {
+  "src": "/images/news/simd-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "simd-detail": {
+  "src": "/images/news/simd-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "simd-infographic": {
+  "src": "/images/news/simd-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "alloc-hero": {
+  "src": "/images/news/alloc-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "alloc-detail": {
+  "src": "/images/news/alloc-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "alloc-infographic": {
+  "src": "/images/news/alloc-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "leaks-hero": {
+  "src": "/images/news/leaks-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "leaks-detail": {
+  "src": "/images/news/leaks-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "leaks-infographic": {
+  "src": "/images/news/leaks-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "survey-hero": {
+  "src": "/images/news/survey-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "survey-detail": {
+  "src": "/images/news/survey-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "survey-infographic": {
+  "src": "/images/news/survey-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "slices-hero": {
+  "src": "/images/news/slices-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "slices-detail": {
+  "src": "/images/news/slices-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "slices-infographic": {
+  "src": "/images/news/slices-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "buffers-hero": {
+  "src": "/images/news/buffers-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "buffers-detail": {
+  "src": "/images/news/buffers-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "buffers-infographic": {
+  "src": "/images/news/buffers-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "errors-hero": {
+  "src": "/images/news/errors-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "errors-detail": {
+  "src": "/images/news/errors-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "errors-infographic": {
+  "src": "/images/news/errors-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "gopls24-hero": {
+  "src": "/images/news/gopls24-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "gopls24-detail": {
+  "src": "/images/news/gopls24-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "gopls24-infographic": {
+  "src": "/images/news/gopls24-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "backpressure-hero": {
+  "src": "/images/news/backpressure-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "backpressure-detail": {
+  "src": "/images/news/backpressure-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "backpressure-infographic": {
+  "src": "/images/news/backpressure-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "jsonv2-hero": {
+  "src": "/images/news/jsonv2-hero.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "jsonv2-detail": {
+  "src": "/images/news/jsonv2-detail.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "jsonv2-infographic": {
+  "src": "/images/news/jsonv2-infographic.webp",
+  "width": 1600,
+  "height": 900
+ },
+ "emudhra-hero": {
+  "src": "/images/news/emudhra-hero.webp",
+  "width": 1536,
+  "height": 1024
+ },
+ "emudhra-detail": {
+  "src": "/images/news/emudhra-detail.webp",
+  "width": 1536,
+  "height": 1024
+ },
+ "emudhra-infographic": {
+  "src": "/images/news/emudhra-infographic.webp",
+  "width": 1672,
+  "height": 941
+ },
+ "sqlpool-hero": {
+  "src": "/images/news/sqlpool-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A finite bank of database connection lanes with an admission queue and one lane held by unfinished results."
+ },
+ "sqlpool-detail": {
+  "src": "/images/news/sqlpool-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Three operations enclosed in one transaction on a single connection, with an unrelated path kept outside."
+ },
+ "sqlpool-infographic": {
+  "src": "/images/news/sqlpool-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Budget, Bound, Release and Measure: four stages of connection-pool ownership and observation."
+ },
+ "shutdown-hero": {
+  "src": "/images/news/shutdown-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Two service replicas accept requests while a third closes admission and drains work already inside."
+ },
+ "shutdown-detail": {
+  "src": "/images/news/shutdown-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Preparation, draining and cleanup share one finite shutdown budget; overdue work reaches a stop boundary."
+ },
+ "shutdown-infographic": {
+  "src": "/images/news/shutdown-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Stop routing, Drain, Join and Close, with one finite grace period beneath the complete sequence."
+ },
+ "synctest-hero": {
+  "src": "/images/news/synctest-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A virtual clock and synchronized goroutine tracks inside a test bubble, separate from real-world I/O."
+ },
+ "synctest-detail": {
+  "src": "/images/news/synctest-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Arbitrary hourglass delays contrasted with an explicit channel handshake and an observed result."
+ },
+ "synctest-infographic": {
+  "src": "/images/news/synctest-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Signal, Advance, Settle and Assert: channel events and virtual time establish when a test may check state."
+ },
+ "gcpacer-hero": {
+  "src": "/images/news/gcpacer-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Conceptual Go memory graph: live blocks connected to roots and unreachable blocks awaiting reclamation."
+ },
+ "gcpacer-detail": {
+  "src": "/images/news/gcpacer-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Separate conceptual controls for allocation headroom and a soft runtime memory budget, with external memory outside the runtime area."
+ },
+ "gcpacer-infographic": {
+  "src": "/images/news/gcpacer-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "GC investigation workflow: measure the workload, bound memory demand, adjust one setting, verify the result."
+ },
+ "heapgraph-hero": {
+  "src": "/images/news/heapgraph-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A chain and a branching object graph illustrate logical depth; the measured lab uses equal node counts."
+ },
+ "heapgraph-detail": {
+  "src": "/images/news/heapgraph-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A small view keeps a large backing buffer reachable; an independent copy has separate storage."
+ },
+ "heapgraph-infographic": {
+  "src": "/images/news/heapgraph-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Reachability workflow showing roots, references, live objects and release after all root paths are removed."
+ },
+ "alloclab-hero": {
+  "src": "/images/news/alloclab-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Three conceptual lenses distinguish allocation traffic, retained objects and execution time."
+ },
+ "alloclab-detail": {
+  "src": "/images/news/alloclab-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Equivalent formatting results compared across a general formatter and a typed append workflow."
+ },
+ "alloclab-infographic": {
+  "src": "/images/news/alloclab-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Performance investigation workflow: reproduce, profile, change one implementation, then recheck behavior and resources."
+ },
+ "streamio-hero": {
+  "src": "/images/news/streamio-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A final data chunk and an end marker arrive together; a gopher receives the bytes before ending the read."
+ },
+ "streamio-detail": {
+  "src": "/images/news/streamio-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Separate conceptual gates enforce an input byte budget and a complete document boundary."
+ },
+ "streamio-infographic": {
+  "src": "/images/news/streamio-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Read, bound, parse and check: distinguish returned bytes, finite budgets, document framing and explicit outcomes."
+ },
+ "gotime-hero": {
+  "src": "/images/news/gotime-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "The same instant viewed through different local clocks, with a separate calendar representing civil dates."
+ },
+ "gotime-detail": {
+  "src": "/images/news/gotime-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A stopwatch and a calendar follow different tracks, illustrating elapsed duration versus a location-aware calendar day."
+ },
+ "gotime-infographic": {
+  "src": "/images/news/gotime-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Define, locate, calculate and test: choose a time contract, location rules, arithmetic and fixed transition cases."
+ },
+ "invariants-hero": {
+  "src": "/images/news/invariants-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Two separately protected updates converge into one output, illustrating a lost update between synchronized operations."
+ },
+ "invariants-detail": {
+  "src": "/images/news/invariants-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Readers retain a completed configuration while a writer assembles a separate version before atomic publication."
+ },
+ "invariants-infographic": {
+  "src": "/images/news/invariants-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Define, protect, publish and test: identify an invariant, protect its complete transition, publish owned state and test competing operations."
+ },
+ "retrykey-hero": {
+  "src": "/images/news/retrykey-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A completed operation loses its reply; a repeated ticket matches a stored record and receives the original receipt."
+ },
+ "retrykey-detail": {
+  "src": "/images/news/retrykey-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An effect and its receipt share one commit boundary while the reply channel and an independent external service remain outside it."
+ },
+ "retrykey-infographic": {
+  "src": "/images/news/retrykey-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Identify, commit, replay and reconcile: preserve operation identity, record the effect and result, replay matching requests and investigate uncertain outcomes."
+ },
+ "godirections-hero": {
+  "src": "/images/news/godirections-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A gopher chooses among API services, command-line tools, cloud infrastructure and a smaller AI application path."
+ },
+ "godirections-infographic": {
+  "src": "/images/news/godirections-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Search, usage and engineering fit are separate kinds of evidence for evaluating Go."
+ },
+ "godirections-detail": {
+  "src": "/images/news/godirections-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An AI component is surrounded by bounded service queues, cancellation and explicit application boundaries."
+ },
+ "slogfield-hero": {
+  "src": "/images/news/slogfield-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A gopher organizes diagnostic event cards into structured groups while a secret remains outside the event stream."
+ },
+ "slogfield-infographic": {
+  "src": "/images/news/slogfield-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Select, structure, redact and test: design safe diagnostic event fields and verify the resulting schema."
+ },
+ "slogfield-detail": {
+  "src": "/images/news/slogfield-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A completed application receipt and a blocked diagnostic sink follow separate paths with an explicit overflow choice."
+ },
+ "gohiring-hero": {
+  "src": "/images/news/gohiring-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A gopher compares job requirements, survey evidence and a working project before navigating application review stages."
+ },
+ "gohiring-infographic": {
+  "src": "/images/news/gohiring-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Define, compare, build and review: use clear cohorts, separate evidence sources and inspectable engineering work."
+ },
+ "gohiring-detail": {
+  "src": "/images/news/gohiring-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Successful application receipts are displayed separately from pending candidates, illustrating selection bias."
+ },
+ "ctxbudget-hero": {
+  "src": "/images/news/ctxbudget-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "One finite time budget passes through a queue, HTTP service and database while cancellation reaches owned workers."
+ },
+ "ctxbudget-infographic": {
+  "src": "/images/news/ctxbudget-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Locate, budget, cancel and verify: diagnose a waiting stage, preserve the time budget and test worker completion."
+ },
+ "ctxbudget-detail": {
+  "src": "/images/news/ctxbudget-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A remote operation completes after the caller stops waiting, while a separate reconciliation path checks its recorded result."
+ },
+ "unicodefield-hero": {
+  "src": "/images/news/unicodefield-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A gopher examines storage bytes, individual code-point tokens and combined visual clusters through separate lenses."
+ },
+ "unicodefield-infographic": {
+  "src": "/images/news/unicodefield-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Bytes, runes, clusters and policy are different text-processing concepts; geometric tokens carry no measured encoding counts."
+ },
+ "unicodefield-detail": {
+  "src": "/images/news/unicodefield-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A retained small substring remains connected to a large allocation, while an independent copied prefix has separate storage."
+ },
+ "unicodefield-normalization": {
+  "src": "/images/news/unicodefield-normalization.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Canonical-equivalent representations meet at a normalization boundary, while a visually similar distinct token stays separate."
+ },
+ "unicodefield-stream": {
+  "src": "/images/news/unicodefield-stream.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An incomplete encoded token crosses two input chunks and is held until completion; end of input exposes an unfinished token."
+ },
+ "genericfit-hero": {
+  "src": "/images/news/genericfit-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An engineer compares a direct tool, a behavioral interface socket and a reusable typed jig."
+ },
+ "genericfit-infographic": {
+  "src": "/images/news/genericfit-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Contract, types, behavior and test form a conceptual API-design workflow."
+ },
+ "genericfit-detail": {
+  "src": "/images/news/genericfit-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A typed container transforms an input into a result type beside a separate behavior interface socket."
+ },
+ "embedsite-hero": {
+  "src": "/images/news/embedsite-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An application artifact contains selected web files while an external API remains a distinct boundary."
+ },
+ "embedsite-infographic": {
+  "src": "/images/news/embedsite-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Build, embed, route and verify separate asset packaging from request behavior."
+ },
+ "embedsite-detail": {
+  "src": "/images/news/embedsite-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Page, script, API and missing-resource requests follow distinct routing outcomes."
+ },
+ "cacheflight-hero": {
+  "src": "/images/news/cacheflight-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Equivalent local requests join one bounded loader before receiving a shared cache result."
+ },
+ "cacheflight-infographic": {
+  "src": "/images/news/cacheflight-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Lookup, coalesce, bound and publish represent separate cache-fill responsibilities."
+ },
+ "cacheflight-detail": {
+  "src": "/images/news/cacheflight-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Staggered expiry clocks and independent waiting callers surround a shared bounded loader."
+ },
+ "mongocursor-hero": {
+  "src": "/images/news/mongocursor-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A bounded tray of documents is processed while the cursor resource returns through cleanup."
+ },
+ "mongocursor-infographic": {
+  "src": "/images/news/mongocursor-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Filter, batch, close and explain connect query shape to resource ownership and plan inspection."
+ },
+ "mongocursor-detail": {
+  "src": "/images/news/mongocursor-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A conceptual failure case shows repeated transaction callbacks reaching an independent external effect."
+ },
+ "traceflow-hero": {
+  "src": "/images/news/traceflow-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A trace joins distinct request stages while a separate boundary excludes sensitive attributes."
+ },
+ "traceflow-infographic": {
+  "src": "/images/news/traceflow-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Extract, start, propagate and record describe explicit tracing boundaries."
+ },
+ "traceflow-detail": {
+  "src": "/images/news/traceflow-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A durable job trace is linked to a request trace and telemetry cleanup has a finite lifecycle."
+ },
+ "fuzzcraft-hero": {
+  "src": "/images/news/fuzzcraft-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A parser checks varied inputs and preserves a small failing example as a regression fixture."
+ },
+ "fuzzcraft-infographic": {
+  "src": "/images/news/fuzzcraft-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Seed, mutate, assert and keep connect generated inputs to explicit correctness requirements."
+ },
+ "fuzzcraft-detail": {
+  "src": "/images/news/fuzzcraft-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Two parser implementations are checked against an independent requirement because agreement can hide a shared bug."
+ },
+ "iterflow-hero": {
+  "src": "/images/news/iterflow-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer halts a stream of beads passing through three brass gates while the source spool closes its lid."
+ },
+ "routerfit-hero": {
+  "src": "/images/news/routerfit-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer compares three different routing switchboards that all feed the same inspection tunnel."
+ },
+ "routerfit-detail": {
+  "src": "/images/news/routerfit-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Three differently built cable bundles pass through one shared set of calibrated inspection rings watched by the mascot."
+ },
+ "routerfit-infographic": {
+  "src": "/images/news/routerfit-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel diagram headed MATCH, WRAP, BIND and TEST summarizes routing, middleware, binding and shared testing."
+ },
+ "sqliteflow-hero": {
+  "src": "/images/news/sqliteflow-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer tends a glass database block with one copper gate for writes and several reading lamps for reads."
+ },
+ "interviewroom-hero": {
+  "src": "/images/news/interviewroom-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Two turquoise rodent engineers at separate desks share one floating code panel linked to both laptops through a small padlock."
+ },
+ "interviewroom-detail": {
+  "src": "/images/news/interviewroom-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A turquoise rodent engineer inspects a copper token beside a glass bucket that a clockwork gear refills one token at a time."
+ },
+ "interviewroom-infographic": {
+  "src": "/images/news/interviewroom-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Four connected platforms labelled specify, test, explain and save show the stages of a fair live-coding interview."
+ },
+ "interviewroom-screenshot": {
+  "src": "/images/news/interviewroom-screenshot.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "GopherForge web Playground with the rate-limiter starter file open in the editor and failing test output in the lower panel."
+ },
+ "iterflow-detail": {
+  "src": "/images/news/iterflow-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "The mascot merges two token tracks into one and presses a stop button that closes both source drawers."
+ },
+ "iterflow-infographic": {
+  "src": "/images/news/iterflow-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel diagram headed yield, break, stop and clean up shows an iterator handing over values, halting and releasing its source."
+ },
+ "sqliteflow-detail": {
+  "src": "/images/news/sqliteflow-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "Two couriers at one copper door: one waits with an hourglass while the other, holding an outdated photograph, is sent back to start again."
+ },
+ "sqliteflow-infographic": {
+  "src": "/images/news/sqliteflow-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel infographic headed DSN pragmas, one writer, BEGIN IMMEDIATE and VACUUM INTO, summarising the guide's SQLite practices."
+ }
 }

@@ -6,7 +6,7 @@ enum GoLanguage { static func module(_ name:String)->String { "module \(name)\n\
  // unchanged course keeps its published bytes and installed copies stay current.
  static let revisions = ["go": "2026-11-18.1", "devops": "2026-11-07.1", "interview": "2026-11-07.1",
                          "gin": "2026-11-18.2", "blockchain": "2026-11-18.1", "security": "2026-11-18.1", "gamedev": "2026-11-18.1",
-                         "sqlite": "2026-11-29.1"]
+                         "sqlite": "2026-11-30.1"]
  static func main() throws {
   let resources = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent()
   let destination = URL(fileURLWithPath: CommandLine.arguments[2])

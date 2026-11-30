@@ -920,7 +920,7 @@ export function PlaygroundWorkbench(p: Props) {
                       </div>
                       <p>
                         {encrypted
-                          ? "End-to-end encryption and simultaneous text merging, with named cursors and change history. Native support is in the upcoming 1.3.3 build; released 1.3.2 uses Compatible rooms."
+                          ? "End-to-end encryption and simultaneous text merging, with named cursors and change history. Native GopherForge 1.3.3 and later support it; 1.3.2 uses Compatible rooms."
                           : "Supports the released iPhone/iPad app and remote Claude/Codex MCP. The relay can read source and Output; source conflicts preserve your local copy."}
                       </p>
                       <form

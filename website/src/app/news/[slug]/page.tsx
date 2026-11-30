@@ -65,7 +65,12 @@ export default async function NewsArticle({
   const n = news.find((n) => n.slug === slug);
   if (!n) notFound();
   const hero = newsImage(n.imagePrefix + "-hero");
-  const figure = (suffix: string, caption: string, key?: string) => {
+  const figure = (
+    suffix: string,
+    caption: string,
+    key?: string,
+    screenshot = false,
+  ) => {
     const im = newsImage(n.imagePrefix + "-" + suffix);
     return (
       <figure className="news-figure" key={key}>
@@ -75,7 +80,12 @@ export default async function NewsArticle({
           loading={suffix === "hero" ? "eager" : "lazy"}
         />
         <figcaption>
-          {caption} <span>AI-generated conceptual illustration.</span>
+          {caption}{" "}
+          <span>
+            {screenshot
+              ? "Screenshot of the live site."
+              : "AI-generated conceptual illustration."}
+          </span>
         </figcaption>
       </figure>
     );
@@ -187,7 +197,9 @@ export default async function NewsArticle({
                 : null}
               {(newsExtraFigures[n.imagePrefix] ?? [])
                 .filter((f) => f.afterSection === s.id)
-                .map((f) => figure(f.suffix, f.caption, f.suffix))}
+                .map((f) =>
+                  figure(f.suffix, f.caption, f.suffix, f.screenshot),
+                )}
             </section>
           ))}
           <section id="sources" className="references">
@@ -196,8 +208,11 @@ export default async function NewsArticle({
               We checked these primary references on{" "}
               {dateLabel(n.sourceCheckedAt)}. Release facts are attributed;
               recommended workflows and examples are GopherForge analysis.
-              Illustrations are conceptual, not vendor screenshots or
-              benchmarks.
+              Illustrations are conceptual, not vendor screenshots or benchmarks
+              {(newsExtraFigures[n.imagePrefix] ?? []).some((f) => f.screenshot)
+                ? "; the one figure labelled as a screenshot is a capture of this site"
+                : ""}
+              .
             </p>
             <ul>
               {n.sources.map((s) => (

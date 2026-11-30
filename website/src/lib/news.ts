@@ -24,6 +24,14 @@ export const dateLabel = (date: string) =>
     timeZone: "UTC",
   }).format(new Date(date));
 export const imageCaption: Record<string, string> = {
+  iterflow:
+    "A four-panel diagram headed yield, break, stop and clean up shows an iterator handing over values, halting and releasing its source. Conceptual illustration.",
+  routerfit:
+    "A four-panel diagram headed MATCH, WRAP, BIND and TEST summarizes routing, middleware, binding and shared testing. Conceptual illustration.",
+  sqliteflow:
+    "A four-panel infographic headed DSN pragmas, one writer, BEGIN IMMEDIATE and VACUUM INTO, summarising the guide's SQLite practices. Conceptual illustration.",
+  interviewroom:
+    "Four connected platforms labelled specify, test, explain and save show the stages of a fair live-coding interview. Conceptual illustration.",
   genericfit:
     "Contract → Types → Behavior → Test. Choose a mechanism after identifying the invariant and kind of variation. Conceptual API-design workflow; no mechanism is universally preferred.",
   embedsite:

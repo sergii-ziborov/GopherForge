@@ -5,7 +5,7 @@ import { releases } from "@/lib/releases";
 export const metadata: Metadata = pageMetadata(
   "/updates",
   "Version history",
-  "GopherForge release history: 1.3.4 with dedicated Gin, blockchain, security and game-development courses; App Store 1.3.3 with course downloads, encrypted rooms and a DevOps terminal.",
+  "GopherForge release history: 1.3.5 in App Review with project templates, SQLite projects and a SQLite course; App Store 1.3.4 with dedicated Gin, blockchain, security and game-development courses.",
 );
 export default function Updates() {
   return (
@@ -16,24 +16,68 @@ export default function Updates() {
         <br />
         <em>What’s next.</em>
       </h1>
-      <section className="release" id="v134">
+      <section className="release" id="v135">
         <span className="release-badge">
           NATIVE {releases.next.version} ({releases.next.build}) ·{" "}
           {releases.next.status.toUpperCase()}
         </span>
+        <h2>Project templates, SQLite projects and a SQLite course.</h2>
+        <p>
+          New projects can start from seven more{" "}
+          <Link href="/templates">project templates</Link>: a Gin REST API on
+          the bundled Gin-compatible subset, a net/http JSON API, a chi router,
+          a Cobra CLI, a static website, generic collections and a SQLite app.
+          The chi and Cobra templates download their modules on the first build;
+          the others work offline.
+        </p>
+        <p>
+          Go programs can use SQLite through the bundled{" "}
+          <code>gopherforge.app/sqlite</code> database/sql driver, backed by the
+          system SQLite. Databases a program writes under <code>/sandbox</code>{" "}
+          are kept with the project. Project → Databases… opens a database
+          browser for the project with tables, rows, schema and a SQL console,
+          and imports and exports databases through Files. The{" "}
+          <Link href="/templates/sqlite-app">SQLite app template</Link> is a
+          complete starting point, and the 19-lesson{" "}
+          <Link href="/courses/sqlite">SQLite course</Link> becomes its own
+          download. Every lesson is already free on the web.
+        </p>
+        <p>
+          Importing from GitHub can search repositories by name and shows stars,
+          forks, licence and last update. Auto, Light and Dark appearance now
+          applies immediately, without a relaunch, and two dark-only palettes
+          join the themes: Neon Ember and Sodium Haze.
+        </p>
+        <p>
+          This version is not available yet. Until Apple approves it and it is
+          released, the App Store version is{" "}
+          {`${releases.public.version} (${releases.public.build})`}.
+        </p>
+        <Link className="button" href="/templates">
+          Browse the project templates →
+        </Link>
+      </section>
+      <section className="release" id="v134">
+        <span className="release-badge muted">APP STORE 1.3.4 (58)</span>
         <h2>Four dedicated courses: Gin, blockchain, security and games.</h2>
         <p>
-          Gin grows from six lessons to a 34-lesson course: foundations, production
-          middleware and a complete REST API with tests. Blockchain
-          infrastructure has 20 lessons, Secure Go services 19 and the new Game
-          development in Go course 16. Every new lesson has a runnable Go
-          program checked against its exact output.
+          Gin grows from six lessons to 53 in five units: foundations,
+          production middleware, a complete REST API with tests, data access and
+          Gin in the wider system. Blockchain infrastructure has 20 lessons,
+          Secure Go services 19 and the new Game development in Go course 16.
+          Every new lesson has a runnable Go program checked against its exact
+          output.
         </p>
         <p>
           Each course is its own download on Learn and has its own path below
-          the Go course. The Go course download no longer carries these units;
-          an older installed copy keeps them until you update it, and progress
-          stays with the same lesson IDs. All lessons are free on the web now.
+          the Go course; a downloaded course opens right away. The Go course
+          download no longer carries these units; an older installed copy keeps
+          them until you update it, and progress stays with the same lesson IDs.
+          All lessons are free on the web.
+        </p>
+        <p>
+          Apple released 1.3.4 (58) after review; it replaces 1.3.3 (56) on the
+          App Store.
         </p>
         <Link className="button" href="/courses">
           Open the dedicated courses →
@@ -68,8 +112,8 @@ export default function Updates() {
           updates the encrypted agent workflow and adds a downloadable,
           independently tested{" "}
           <Link href="/learn/devops.delivery-loop">Go DevOps capstone</Link>.
-          These refinements first appeared in native TestFlight build 53 and
-          remain in the current candidate.
+          These refinements first appeared in native TestFlight build 53 and are
+          included in 1.3.3 (56) and later.
         </p>
         <span className="release-badge muted">APP STORE 1.3.3 (56)</span>
         <h2>Complete offline courses. A local DevOps terminal.</h2>
@@ -89,11 +133,11 @@ export default function Updates() {
           exercises need your own disposable native environment.
         </p>
         <p>
-          The TestFlight build adds encrypted live rooms compatible with the
-          browser, nickname prompts, named cursors, recent changes and file
-          recovery. Playground gains source Debug, Check, Format and explicit
-          dependency preparation with local package storage. Receiving an edit
-          or MCP request never starts execution.
+          This version adds encrypted live rooms compatible with the browser,
+          nickname prompts, named cursors, recent changes and file recovery.
+          Playground gains source Debug, Check, Format and explicit dependency
+          preparation with local package storage. Receiving an edit or MCP
+          request never starts execution.
         </p>
         <p>
           The DevOps path covers operational Go CLIs, reconciliation, verified
@@ -104,8 +148,8 @@ export default function Updates() {
           Existing lesson IDs and progress remain valid.
         </p>
         <p>
-          Apple released 1.3.3 (56) after review; it is the current App Store
-          version.
+          Apple released 1.3.3 (56) after review; 1.3.4 (58) has since replaced
+          it on the App Store.
         </p>
         <a className="button" href="/learn/units/devops">
           Study Go for DevOps →

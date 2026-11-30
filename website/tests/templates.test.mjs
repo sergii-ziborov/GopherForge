@@ -125,7 +125,7 @@ test("templates are in the sitemap, footer and homepage", async () => {
   assert.ok(sitemap.includes('"/templates"'));
   assert.ok(sitemap.includes("projectTemplates.map((t) => templateURL(t.id))"));
   assert.ok(sitemap.includes("templatesReviewedOn"));
-  assert.equal(data.reviewedOn, "2026-11-29");
+  assert.equal(data.reviewedOn, "2026-11-30");
   assert.ok(
     (await read("../src/app/layout.tsx")).includes('href="/templates"'),
   );

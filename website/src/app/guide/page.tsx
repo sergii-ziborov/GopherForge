@@ -82,7 +82,7 @@ export default function AppGuide() {
         />
         <div>
           <p className="eyebrow">
-            THE APP, EXPLAINED · UPDATED 7 NOVEMBER 2026
+            THE APP, EXPLAINED · UPDATED 30 NOVEMBER 2026
           </p>
           <h1>
             Your Go workbench.
@@ -95,14 +95,14 @@ export default function AppGuide() {
           </p>
           <p className="small-note">
             App Store: {releases.public.version} ({releases.public.build}) ·
-            encrypted live collaboration, complete course downloads and DevOps
-            terminal labs are available. Go 1.27.1 runs locally in the app and
-            browser.{" "}
-            <Link href="/updates">Release details →</Link> Web rooms include
-            nicknames, visible cursors and change history. Native{" "}
-            {releases.beta.version} ({releases.beta.build}) adds the dedicated
-            Gin, blockchain, security and game-development courses; it is in
-            private Internal QA TestFlight and App Review.
+            encrypted live collaboration, complete course downloads, DevOps
+            terminal labs and the dedicated Gin, blockchain, security and
+            game-development courses are available. Go 1.27.1 runs locally in
+            the app and browser. <Link href="/updates">Release details →</Link>{" "}
+            Web rooms include nicknames, visible cursors and change history.
+            Native {releases.beta.version} ({releases.beta.build}) adds project
+            templates, SQLite projects with a database browser and the SQLite
+            course; it is in private Internal QA TestFlight and App Review.
           </p>
         </div>
       </header>

@@ -89,10 +89,13 @@ test("five distinct Unicode figures have reachable placements, while older guide
       a.sha256,
     );
   }
+  // The live-coding interview guide adds one real Playground screenshot.
+  const extra = { interviewroom: ["screenshot"] };
   for (const n of news.filter((n) => n.imagePrefix !== article.imagePrefix))
     assert.deepEqual(newsImageSuffixes(n.imagePrefix), [
       "hero",
       "detail",
       "infographic",
+      ...(extra[n.imagePrefix] ?? []),
     ]);
 });

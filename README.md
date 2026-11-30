@@ -17,11 +17,12 @@ with a bundled Go 1.27.1 toolchain.
 
 ## Releases
 
-| Version | Status, checked 18 November 2026 | Changes |
+| Version | Status, checked 30 November 2026 | Changes |
 | --- | --- | --- |
-| **1.3.4 (58)** | In App Review · private TestFlight | Dedicated Gin (53 lessons), blockchain (20), security (19) and game-development (16) courses as separate downloads; 91 new readings with executed Go examples; a downloaded course opens on Learn right away. |
+| **1.3.5 (59)** | In App Review · private TestFlight | Project templates: Gin REST API on the bundled Gin-compatible subset, net/http JSON API, chi router, Cobra CLI, static website, generic collections and SQLite app; SQLite projects through the bundled `gopherforge.app/sqlite` driver with a per-project database browser; the SQLite course download; GitHub repository search on import; Auto/Light/Dark appearance applies without a relaunch; Neon Ember and Sodium Haze dark palettes. |
+| **1.3.4 (58)** | Available on the App Store | Dedicated Gin (53 lessons), blockchain (20), security (19) and game-development (16) courses as separate downloads; 91 new readings with executed Go examples; a downloaded course opens on Learn right away. |
 | **1.3.4 (57)** | Superseded by build 58 | First build of the dedicated courses, with Gin at 34 lessons. |
-| **1.3.3 (56)** | Available on the App Store | Named cursors, encrypted browser/native live rooms, shared change history, Playground debug/tools, complete course downloads and a local DevOps terminal. |
+| **1.3.3 (56)** | Previous App Store release | Named cursors, encrypted browser/native live rooms, shared change history, Playground debug/tools, complete course downloads and a local DevOps terminal. |
 | **1.3.2 (51)** | Available on the App Store | Compatible MCP Playground, local execution, shared Output and progress links. |
 | **1.3.1 (49)** | Available on the App Store | Expanded curriculum: 220 teaching lessons, 132 interview guides, Gin, blockchain, security and production design. |
 | **1.3.0 (48)** | Earlier TestFlight · Superseded by 1.3.1 | Direct web preview, restored lesson drafts and Practice, source-safety/import audit, offline React/npm subset and source debugger. |
@@ -33,16 +34,18 @@ with a bundled Go 1.27.1 toolchain.
 | **1.1.3 (37)** | Previous App Store release | Architecture comparisons, clean Go, all 23 classic patterns and six concurrent Go patterns. |
 | **1.1.2 (36)** | Previous App Store release | Practical command-line, container and Kubernetes lessons. |
 
-**1.3.3 (56)** is the current App Store release. **1.3.4 (58)**, with the
-dedicated courses below, is in private TestFlight and App Review.
+**1.3.4 (58)**, with the dedicated courses below, is the current App Store
+release. **1.3.5 (59)** is in private TestFlight and App Review: it adds project
+templates, SQLite projects with a per-project database browser and the SQLite
+course.
 
 The 1.3.4 (58) build has 320 lessons for guided study in 38 units. The current
-source adds a dedicated SQLite course: **339 lessons for guided study, including
+source and 1.3.5 (59) add a dedicated SQLite course: **339 lessons for guided study, including
 292 readings, in 41 units**, and the same 22 question-and-answer challenges.
 
 The 1.3.3 course has **229 lessons for guided study, including 182 readings,
 and 22 question-and-answer challenges in 29 units**, with the previous 220 teaching lessons and
-all stable IDs retained. Existing public 1.3.2 has compatible MCP sharing and
+all stable IDs retained. 1.3.2 has compatible MCP sharing and
 132 interview guides.
 
 **Complete offline courses:** Learn → Course downloads lists every course with
@@ -75,7 +78,7 @@ App Store prices elsewhere. No subscription or in-app purchase.
 
 ## Current curriculum
 
-The native 1.3.3 (56) build and the web mirror include **Go for DevOps and
+Native 1.3.3 (56) and later and the web mirror include **Go for DevOps and
 reliability**: a delivery feedback loop, bounded operational CLIs, reconciliation,
 verified artifact promotion, SLO/error-budget burn, incident/data recovery, IAM, IaC state and DNS/TLS evidence.
 Six complete Go examples, including a service capstone, have independent executable checks. Native process,
@@ -88,12 +91,12 @@ self-checks in 48 readings, updates the encrypted-agent workflow and adds a
 [tested DevOps capstone](docs/examples/go-devops-capstone/README.md). All 44
 exercise solutions pass their hidden tests, all unfinished starters are rejected,
 and 98 complete reading programs compile with native Go. These lesson refinements
-are available on the web and in build 56. Stable lesson IDs and progress formats are preserved.
+are available on the web and in build 56 and later. Stable lesson IDs and progress formats are preserved.
 
 ### Dedicated courses: Gin, blockchain, security and game development
 
 Four focused courses, free on the web at [gopherforge.app/courses](https://gopherforge.app/courses)
-and published as separate app downloads in 1.3.4 (58):
+and published as separate app downloads in 1.3.4 (58), now on the App Store:
 
 | Course | Units | Lessons |
 | --- | --- | --- |
@@ -117,9 +120,9 @@ shows each unit once, from the newest document. Gin is at revision
 2026-11-07.1 files of 1.3.3 (56) and the 2026-11-18.1 files of build 57.
 
 The SQLite course (revision 2026-11-29.1) is new after build 58 and is not in
-build 58's bundled catalog; it installs with the next app update, which also
-adds a SQLite project template on the bundled `gopherforge.app/sqlite` driver
-and a database browser per project. Its 19 programs run against pinned
+build 58's bundled catalog; it installs with 1.3.5 (59), now in App Review,
+which also adds a SQLite project template on the bundled `gopherforge.app/sqlite`
+driver and a database browser per project. Its 19 programs run against pinned
 modernc.org/sqlite v1.63.0 with temporary files and in-memory databases.
 
 In build 58 each dedicated course on Learn follows its own download, so its
@@ -204,7 +207,7 @@ the native app serves compatible local preview files. An arbitrary Go backend
 cannot bind a listener inside the WASI guest. Full Node.js/npm runtimes are not bundled.
 Full upstream Gin services need an external native environment.
 
-### Project templates and SQLite (next update)
+### Project templates and SQLite (1.3.5, in App Review)
 
 New projects can start from a Gin REST API (the offline Gin-compatible subset),
 a `net/http` JSON API, a chi router or a Cobra CLI (chi and Cobra are fetched
@@ -226,7 +229,7 @@ file.
 
 #### 1.3.0 beta: isolated offline React and source debugging
 
-The beta adds **React + Gin study board** in Examples → Offline frontend. This feature is included in the current App Store 1.3.1 (49) binary. It bundles
+The beta adds **React + Gin study board** in Examples → Offline frontend. This feature is included in App Store 1.3.1 (49) and later. It bundles
 esbuild 0.28.2 as WASI and a fixed browser catalog: React / React DOM 19.3.1
 and scheduler 0.28.0. The installed app needs no registry or server for this mode.
 

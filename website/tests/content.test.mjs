@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 const read = async (p) =>
   JSON.parse(await readFile(new URL(p, import.meta.url), "utf8"));
 const units = await read("../src/content/course.json");
@@ -150,6 +151,12 @@ test("dedicated courses cover their units, link real lessons and match the app c
   // Build 58 (1.3.4) bundles its own catalog too; SQLite needs the next build.
   const build58 = await read("../src/content/course-downloads-1.3.4-58.json");
   assert.equal(build58.some((c) => c.id === "sqlite"), false);
+  // Build 59 (1.3.5) pins SQLite 2026-11-29.1; later revisions need a later build.
+  const build59 = await read("../src/content/course-downloads-1.3.5-59.json");
+  assert.equal(
+    build59.find((c) => c.id === "sqlite")?.fileName,
+    "sqlite-2026-11-29.1.gfcourse.json",
+  );
   const { directions } = await import("../src/lib/course-map.ts");
   assert.deepEqual(
     data.courses.map((c) => c.id),
@@ -187,8 +194,26 @@ test("dedicated courses cover their units, link real lessons and match the app c
   for (const id of owned)
     for (const lesson of units.find((u) => u.id === id).lessons)
       assert.equal(go.lessonIDs.includes(lesson.id), false, lesson.id);
-  for (const item of [...current, ...build57, ...build58])
-    await readFile(
-      new URL(`../public/downloads/courses/${item.fileName}`, import.meta.url),
+  // A shipped build accepts only the exact bytes its bundled catalog names.
+  for (const item of [
+    ...current,
+    ...build57,
+    ...build58,
+    ...build59,
+    ...catalog,
+  ]) {
+    const file = (name) =>
+      readFile(new URL(`../public/downloads/courses/${name}`, import.meta.url));
+    const bytes = await file(item.fileName);
+    assert.equal(bytes.length, item.byteCount, item.fileName);
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      item.sha256,
+      item.fileName,
     );
+    assert.equal(
+      (await file(`${item.fileName}.sha256`)).toString("utf8"),
+      `${item.sha256}  ${item.fileName}\n`,
+    );
+  }
 });
