@@ -200,6 +200,11 @@ struct ProjectsHomeView: View {
     private func create(_ draft: NewProjectDraft) {
         let ready = draft.annotatingStarterPackages()
         guard workspace.open(ready.project) else { return }
+        if let id = workspace.projectID {
+            for name in ready.databases {
+                _ = try? ProjectDatabaseStore.createDatabase(named: name, in: ProjectDatabaseStore.directory(for: id))
+            }
+        }
         finishOpening()
         let summary = ready.wantedPackages.isEmpty
             ? nil

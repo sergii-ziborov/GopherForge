@@ -94,6 +94,9 @@ enum AccessibilityID {
     static let addFileMenu = "files.add"
     static let newFile = "files.newFile"
     static let newFolder = "files.newFolder"
+    static let newDatabase = "files.newDatabase"
+    static let newDatabaseRow = "files.databases.new"
+    static func database(_ name: String) -> String { "files.database.\(name)" }
     static let filesToggle = "workspace.filesToggle"
     static let laptopProjectsBack = "laptop.projectsBack"
     static let exportProject = "projects.export"

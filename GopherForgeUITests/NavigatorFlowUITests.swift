@@ -207,6 +207,94 @@ final class NavigatorFlowUITests: XCTestCase {
         }
     }
 
+    /// The SQLite template's database is in Files > Databases before the
+    /// first run, opens in the browser, fills when the program runs, and
+    /// New database puts another one beside it.
+    func testSQLiteDatabasesLiveInTheFileNavigator() {
+        app.launchArguments = ["-GopherForgeSection", "projects", "-GopherForgeEmptyLibrary"]
+        app.launch()
+        let newProject = app.buttons[AccessibilityIdentifier.newProject]
+        XCTAssertTrue(newProject.waitForExistence(timeout: 30))
+        newProject.tap()
+        // The list is lazy: the SQLite template, near the end, exists only
+        // once it has been scrolled to.
+        let template = app.buttons["template.sqlite-app"]
+        XCTAssertTrue(app.buttons["template.cli"].waitForExistence(timeout: 10))
+        // Above the floating tab bar, which would otherwise take the tap.
+        let limit = app.windows.firstMatch.frame.height * 0.7
+        for _ in 0..<12 where !(template.exists && template.isHittable && template.frame.maxY < limit) {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(template.exists, "the SQLite app template should be offered")
+        template.tap()
+        let create = app.buttons[AccessibilityIdentifier.newProjectCreate]
+        if !create.waitForExistence(timeout: 5) {
+            // A tap that lands while the list is still settling is dropped.
+            template.tap()
+        }
+        XCTAssertTrue(create.waitForExistence(timeout: 5), "the template should open its name screen")
+        create.tap()
+        XCTAssertTrue(app.textViews[AccessibilityIdentifier.editor].waitForExistence(timeout: 15))
+
+        openNavigator()
+        let tasks = reveal(app.buttons["files.database.tasks.db"])
+        XCTAssertTrue(tasks.exists, "the template's database should be in Files before the first run")
+        attachScreenshot(named: "sqlite-01-files-databases")
+        tasks.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["Empty database"].waitForExistence(timeout: 10), "tasks.db should open empty")
+        app.buttons["Done"].tap()
+        closeNavigatorIfDrawer()
+
+        let run = app.buttons["phase.run"]
+        XCTAssertTrue(run.waitForExistence(timeout: 10))
+        run.tap()
+        let ran = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'run 1 time(s)'")).firstMatch
+        XCTAssertTrue(ran.waitForExistence(timeout: 300), "the template should run and write tasks.db")
+        attachScreenshot(named: "sqlite-02-run")
+
+        openNavigator()
+        reveal(app.buttons["files.database.tasks.db"]).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["database.object.tasks"].firstMatch.waitForExistence(timeout: 10),
+                      "after Run the browser should list the program's tasks table")
+        attachScreenshot(named: "sqlite-03-browser")
+        app.buttons["Done"].tap()
+
+        let add = app.buttons["files.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let newDatabase = app.buttons["files.newDatabase"]
+        XCTAssertTrue(newDatabase.waitForExistence(timeout: 5), "Add should offer New database")
+        newDatabase.tap()
+        XCTAssertTrue(app.alerts.textFields["Name"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Create"].tap()
+        XCTAssertTrue(app.staticTexts["Empty database"].waitForExistence(timeout: 10), "the new database should open")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(reveal(app.buttons["files.database.app.db"]).exists, "app.db should be listed beside tasks.db")
+        attachScreenshot(named: "sqlite-04-new-database")
+    }
+
+    @discardableResult
+    private func reveal(_ element: XCUIElement) -> XCUIElement {
+        _ = element.waitForExistence(timeout: 5)
+        for _ in 0..<6 where !(element.exists && element.isHittable) {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        return element
+    }
+
+    /// On iPhone the navigator is a drawer over the editor; choosing a file
+    /// closes it. A wide window keeps it as a column.
+    private func closeNavigatorIfDrawer() {
+        let search = app.textFields[AccessibilityIdentifier.fileSearch]
+        let files = app.buttons[AccessibilityIdentifier.filesToggle]
+        guard search.exists, files.exists else { return }
+        for _ in 0..<6 where !app.buttons["file.main.go"].isHittable {
+            app.collectionViews.firstMatch.swipeDown(velocity: .slow)
+        }
+        app.buttons["file.main.go"].coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        _ = search.waitForNonExistence(timeout: 5)
+    }
+
     private func launch() {
         app.launchArguments = ["-GopherForgeSection", "build"]
         app.launch()

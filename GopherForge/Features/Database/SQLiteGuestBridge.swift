@@ -30,7 +30,9 @@ final class SQLiteGuestBridge: @unchecked Sendable {
     static let maximumConnections = 16
 
     init(root: URL?) {
-        self.root = root?.standardizedFileURL.resolvingSymlinksInPath()
+        // The real path, not `resolvingSymlinksInPath()`: on a device that
+        // turns /private/var/… back into /var/…, a link SQLite refuses.
+        self.root = root.map(SQLiteConnection.realDirectory)
     }
 
     deinit { closeAll() }
@@ -147,9 +149,11 @@ final class SQLiteGuestBridge: @unchecked Sendable {
     private func handle(_ request: Request) throws -> Response {
         switch request.op {
         case "open":
-            guard let root else {
+            guard var root else {
                 throw SQLiteError(code: 1, message: "SQLite is available when a project runs, not here.")
             }
+            // The sandbox may have been created after this bridge was.
+            root = SQLiteConnection.realDirectory(root)
             guard connections.count < Self.maximumConnections else {
                 throw SQLiteError(code: 1, message: "Too many open SQLite connections; close some (db.SetMaxOpenConns helps).")
             }
@@ -251,11 +255,13 @@ final class SQLiteGuestBridge: @unchecked Sendable {
         guard !relative.isEmpty, !components.contains(".."), !components.contains("."), !relative.contains("\0") else {
             throw SQLiteError(code: 14, message: "\(name) is not a database path inside \(guestRoot).")
         }
-        let target = root.appending(path: relative).standardizedFileURL
-        guard target.path.hasPrefix(root.path + "/") else {
+        // Joined by hand: the components are already checked, and
+        // standardizing the URL could rewrite /private/var back to /var.
+        let target = root.path + "/" + components.joined(separator: "/")
+        guard target.hasPrefix(root.path + "/") else {
             throw SQLiteError(code: 14, message: "\(name) resolves outside \(guestRoot).")
         }
-        return (target.path, pragmas, readOnly)
+        return (target, pragmas, readOnly)
     }
 
     /// The guest can create symbolic links through WASI. One named like a

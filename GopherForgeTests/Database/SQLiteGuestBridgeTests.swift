@@ -100,6 +100,64 @@ final class SQLiteGuestBridgeTests: XCTestCase {
     }
 }
 
+/// On an iPhone the app's container is /private/var/mobile/…, which Foundation
+/// hands out as /var/mobile/…, and /var is a link. SQLITE_OPEN_NOFOLLOW refuses
+/// a link in any component of the path, so every database open failed there
+/// with "unable to open database file" while the simulator, whose files have
+/// no link in their path, passed. /tmp → /private/tmp is the same arrangement
+/// on the Mac the simulator runs on.
+final class SQLiteDevicePathTests: XCTestCase {
+    private func send(_ json: [String: Any], to bridge: SQLiteGuestBridge) throws -> [String: Any] {
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let length = bridge.call(data)
+        var buffer = [UInt8](repeating: 0, count: Int(length))
+        _ = buffer.withUnsafeMutableBytes { bridge.read(into: $0) }
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(buffer)) as? [String: Any])
+    }
+
+    func testAProgramOpensItsDatabaseWhenTheSandboxPathCrossesALink() throws {
+        // The real path (which resolvingSymlinksInPath turns back into the
+        // linked one) and the linked path itself.
+        for base in ["/private/tmp", "/tmp"] {
+            let root = URL(fileURLWithPath: base).appending(path: "gf-bridge-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let bridge = SQLiteGuestBridge(root: root)
+            defer { bridge.closeAll() }
+
+            let opened = try send(["op": "open", "name": "/sandbox/tasks.db?_pragma=foreign_keys(1)"], to: bridge)
+            let conn = try XCTUnwrap(opened["conn"] as? Int, "\(base): \(opened)")
+            let created = try send(["op": "exec", "conn": conn, "sql": "CREATE TABLE runs (id INTEGER PRIMARY KEY)"], to: bridge)
+            XCTAssertNil(created["error"], "\(base): \(created)")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: root.appending(path: "tasks.db").path), base)
+        }
+    }
+
+    func testTheProjectStoreAndBrowserOpenDatabasesWhosePathCrossesALink() throws {
+        let store = URL(fileURLWithPath: "/tmp").appending(path: "gf-store-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: store) }
+
+        let created = try ProjectDatabaseStore.createDatabase(named: "app", in: store)
+        XCTAssertEqual(ProjectDatabaseStore.list(in: store).map(\.name), ["app.db"])
+        let entry = try XCTUnwrap(ProjectDatabaseStore.list(in: store).first)
+        let browser = try SQLiteConnection(path: SQLiteConnection.hostPath(of: entry.url), create: false)
+        _ = try browser.execute("CREATE TABLE t (x)")
+        browser.close()
+        let check = try SQLiteConnection(path: SQLiteConnection.hostPath(of: created), readOnly: true)
+        XCTAssertEqual(try check.execute("SELECT count(*) FROM sqlite_schema").rows.first?.first, .integer(1))
+    }
+
+    func testALinkAsTheDatabaseFileItselfIsStillRefused() throws {
+        let base = URL(fileURLWithPath: "/tmp").appending(path: "gf-link-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let real = try ProjectDatabaseStore.createDatabase(named: "real", in: base)
+        let link = base.appending(path: "link.db")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        XCTAssertThrowsError(try SQLiteConnection(path: SQLiteConnection.hostPath(of: link), create: false))
+    }
+}
+
 /// Copying databases into a run and back.
 final class ProjectDatabaseStoreTests: XCTestCase {
     func testPersistKeepsNewChangedAndDropsDeletedDatabases() throws {
@@ -134,5 +192,39 @@ final class ProjectDatabaseStoreTests: XCTestCase {
         let text = base.appending(path: "notes.db")
         try Data("hello".utf8).write(to: text)
         XCTAssertThrowsError(try ProjectDatabaseStore.importDatabase(from: text, into: base.appending(path: "store")))
+    }
+}
+
+/// Files > Databases > New database in a project that has no driver yet.
+final class SQLiteDriverVendoringTests: XCTestCase {
+    func testANewDatabaseVendorsTheDriverOnceLikeAnInstalledPackage() throws {
+        let files = ProjectTemplate.all.first { $0.id == "generics" }!.project(named: "Plain").files
+        XCTAssertFalse(files.keys.contains { $0.hasPrefix("vendor/") })
+
+        let added = try XCTUnwrap(GoSQLiteVendor.adding(to: files))
+        for (path, source) in GoSQLiteVendor.vendorFiles {
+            XCTAssertEqual(added[path], source, path)
+        }
+        let module = try XCTUnwrap(GoModParser.parse(added["go.mod"] ?? ""))
+        XCTAssertEqual(module.requirements.map(\.path), [GoSQLiteVendor.modulePath])
+        XCTAssertEqual(module.requirements.first?.version, GoSQLiteVendor.version)
+        XCTAssertTrue(added["vendor/modules.txt"]?.contains("# \(GoSQLiteVendor.modulePath) \(GoSQLiteVendor.version)\n## explicit\n\(GoSQLiteVendor.modulePath)\n") == true,
+                      added["vendor/modules.txt"] ?? "")
+        XCTAssertNil(added["go.sum"], "a local driver has no checksum to record")
+        XCTAssertEqual(added["main.go"], files["main.go"])
+
+        XCTAssertNil(GoSQLiteVendor.adding(to: added), "a second database must not vendor it again")
+        XCTAssertNil(GoSQLiteVendor.adding(to: ProjectTemplate.sqliteApp.project(named: "Tasks").files))
+    }
+
+    func testTheSQLiteTemplateStartsWithItsDatabaseAndOthersWithNone() {
+        XCTAssertEqual(ProjectDatabaseStore.databasesNamed(in: ProjectTemplate.sqliteApp.project(named: "Tasks").files), ["tasks.db"])
+        for template in ProjectTemplate.all where template.id != ProjectTemplate.sqliteApp.id {
+            XCTAssertEqual(ProjectDatabaseStore.databasesNamed(in: template.project(named: "T").files), [], template.id)
+        }
+        XCTAssertEqual(ProjectDatabaseStore.databasesNamed(in: [
+            "main.go": #"db, _ := sql.Open("sqlite", "/sandbox/a.sqlite?mode=ro"); x := "/sandbox/notes.txt""#,
+            "vendor/x/y.go": #""/sandbox/vendored.db""#,
+        ]), ["a.sqlite"])
     }
 }

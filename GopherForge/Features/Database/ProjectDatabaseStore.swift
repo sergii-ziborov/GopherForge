@@ -11,6 +11,15 @@ enum ProjectDatabaseStore {
     static let extensions: Set = ["db", "sqlite", "sqlite3", "db3"]
     static let maximumFileBytes: Int64 = SQLiteGuestBridge.maximumDatabaseBytes
 
+    /// Posted after a database is created, imported, deleted or brought back
+    /// from a run, so Files > Databases can list it without a reload. May be
+    /// posted from a background thread.
+    static let didChange = Notification.Name("ProjectDatabaseStore.didChange")
+
+    private static func announceChange() {
+        NotificationCenter.default.post(name: didChange, object: nil)
+    }
+
     static var root: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appending(path: "ProjectDatabases", directoryHint: .isDirectory)
@@ -101,6 +110,7 @@ enum ProjectDatabaseStore {
         for name in seeded.subtracting(producedNames) {
             try? manager.removeItem(at: directory.appending(path: name))
         }
+        announceChange()
     }
 
     // MARK: - From the browser
@@ -131,6 +141,7 @@ enum ProjectDatabaseStore {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let target = uniqueURL(for: name, in: directory)
         try FileManager.default.copyItem(at: source, to: target)
+        announceChange()
         return target
     }
 
@@ -141,10 +152,35 @@ enum ProjectDatabaseStore {
         guard isDatabaseName(name) else { throw StoreError.badName }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let target = uniqueURL(for: name, in: directory)
-        let connection = try SQLiteConnection(path: target.path)
+        let connection = try SQLiteConnection(path: SQLiteConnection.hostPath(of: target))
         _ = try connection.execute("PRAGMA user_version = 0")
         connection.close()
+        announceChange()
         return target
+    }
+
+    static func delete(_ entry: Entry) {
+        try? FileManager.default.removeItem(at: entry.url)
+        announceChange()
+    }
+
+    /// The database files a project's Go sources open under /sandbox by a
+    /// literal name, such as `/sandbox/tasks.db` in the SQLite template.
+    /// Created empty with a new project, so they are in Files > Databases
+    /// before the first run; the program's `CREATE TABLE IF NOT EXISTS`
+    /// works the same on an empty file as on a missing one.
+    static func databasesNamed(in files: [String: String]) -> [String] {
+        var names: Set<String> = []
+        for (path, source) in files where path.hasSuffix(".go") && !path.hasPrefix("vendor/") {
+            var rest = source[...]
+            while let start = rest.range(of: "\"/sandbox/") {
+                let tail = rest[start.upperBound...]
+                let name = String(tail.prefix { $0.isLetter || $0.isNumber || "._-".contains($0) })
+                if isDatabaseName(name) { names.insert(name) }
+                rest = tail
+            }
+        }
+        return names.sorted()
     }
 
     private static func uniqueURL(for name: String, in directory: URL) -> URL {

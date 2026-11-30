@@ -87,6 +87,17 @@ final class SQLiteTemplateGateTests: XCTestCase {
         XCTAssertTrue(second.stdout.contains("[x] 3. Open Project > Databases"), second.stdout)
         XCTAssertEqual(ProjectDatabaseStore.list(in: data).map(\.name), ["tasks.db"])
 
+        // A new project from the template now starts with an empty tasks.db,
+        // so it is in Files > Databases before the first run.
+        let seeded = FileManager.default.temporaryDirectory.appending(path: "sqlite-seeded-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: seeded) }
+        for name in ProjectDatabaseStore.databasesNamed(in: project.files) {
+            _ = try ProjectDatabaseStore.createDatabase(named: name, in: seeded)
+        }
+        let fromEmpty = await compiler.run(project: project.snapshot(packagePattern: ".", dataDirectory: seeded))
+        XCTAssertTrue(fromEmpty.stdout.contains("run 1 time(s)"), "\(fromEmpty.stdout)\n\(fromEmpty.stderr)")
+        XCTAssertEqual(ProjectDatabaseStore.list(in: seeded).map(\.name), ["tasks.db"])
+
         let escape = GoSourceSnapshot(files: project.files.merging(["main.go": """
         package main
 

@@ -7,6 +7,8 @@ struct NewProjectDraft: Equatable {
     var folder: String
     var tags: [String]
     var wantedPackages: [String]
+    /// Empty databases to make with the project, named by its sources.
+    var databases: [String] = []
 
     /// Writes the chosen package paths onto `go.mod` as comments so they live
     /// in the project, not only on the library card. They are not vendored
@@ -32,7 +34,8 @@ struct NewProjectDraft: Equatable {
             ),
             folder: folder,
             tags: tags,
-            wantedPackages: wantedPackages
+            wantedPackages: wantedPackages,
+            databases: databases
         )
     }
 }
@@ -273,12 +276,14 @@ struct NewProjectView: View {
 
     private func createFromTemplate() {
         guard let template = selectedTemplate, !trimmedName.isEmpty else { return }
+        let project = template.project(named: trimmedName)
         finish(
             NewProjectDraft(
-                project: template.project(named: trimmedName),
+                project: project,
                 folder: folder,
                 tags: ProjectLibraryItem.normalizedTags(tagsText),
-                wantedPackages: wantedPackages.sorted()
+                wantedPackages: wantedPackages.sorted(),
+                databases: ProjectDatabaseStore.databasesNamed(in: project.files)
             )
         )
     }

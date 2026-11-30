@@ -30,6 +30,9 @@ struct ProjectNavigatorView: View {
     @State private var deleting: FileTarget?
     @State private var nameDraft = ""
     @State private var fileError: String?
+    @State private var databases: [ProjectDatabaseStore.Entry] = []
+    @State private var openedDatabase: ProjectDatabaseStore.Entry?
+    @State private var deletingDatabase: ProjectDatabaseStore.Entry?
     /// Called after a file is chosen, so a drawer can close itself.
     var onSelect: () -> Void = {}
     /// Called after a file is chosen so the workspace can show the editor,
@@ -51,6 +54,11 @@ struct ProjectNavigatorView: View {
                         Label("New folder", systemImage: "folder.badge.plus")
                     }
                     .accessibilityIdentifier(AccessibilityID.newFolder)
+                    Button { beginCreating(.database, in: "") } label: {
+                        Label("New database", systemImage: "cylinder.split.1x2")
+                    }
+                    .disabled(workspace.projectID == nil)
+                    .accessibilityIdentifier(AccessibilityID.newDatabase)
                 } label: {
                     Label("Add", systemImage: "plus")
                 }
@@ -96,7 +104,13 @@ struct ProjectNavigatorView: View {
                 }
             }
         }
-        .alert(creating?.kind == .folder ? "New folder" : "New file", isPresented: Binding(
+        .modifier(NavigatorDatabasePresentation(
+            opened: $openedDatabase,
+            deleting: $deletingDatabase,
+            projectID: workspace.projectID,
+            reload: reloadDatabases
+        ))
+        .alert(creating?.kind.title ?? "New file", isPresented: Binding(
             get: { creating != nil },
             set: { if !$0 { creating = nil } }
         )) {
@@ -106,12 +120,15 @@ struct ProjectNavigatorView: View {
             Button("Create") {
                 guard let creating else { return }
                 do {
-                    if creating.kind == .file {
+                    switch creating.kind {
+                    case .file:
                         let path = try workspace.createFile(named: nameDraft, in: creating.directory)
                         open(path, at: nil)
-                    } else {
+                    case .folder:
                         try workspace.createFolder(named: nameDraft, in: creating.directory)
                         query = ""
+                    case .database:
+                        try createDatabase(named: nameDraft)
                     }
                     fileError = nil
                 } catch { fileError = error.localizedDescription }
@@ -119,7 +136,11 @@ struct ProjectNavigatorView: View {
             }
             Button("Cancel", role: .cancel) { creating = nil }
         } message: {
-            Text("Add to \(creating.map { $0.directory.isEmpty ? "project root" : $0.directory } ?? "project root")")
+            if creating?.kind == .database {
+                Text("A SQLite file kept with this project. Go code opens it as /sandbox/\(databaseName(nameDraft)).")
+            } else {
+                Text("Add to \(creating.map { $0.directory.isEmpty ? "project root" : $0.directory } ?? "project root")")
+            }
         }
         .alert("Rename", isPresented: Binding(
             get: { renaming != nil },
@@ -225,6 +246,13 @@ struct ProjectNavigatorView: View {
             } header: {
                 Text("Project files")
             }
+            NavigatorDatabasesSection(
+                entries: databases,
+                canCreate: workspace.projectID != nil,
+                onNew: { beginCreating(.database, in: "") },
+                opened: $openedDatabase,
+                deleting: $deletingDatabase
+            )
             packagesSection
         }
         .listStyle(.sidebar)
@@ -412,8 +440,41 @@ struct ProjectNavigatorView: View {
     }
 
     private func beginCreating(_ kind: Creation.Kind, in directory: String) {
-        nameDraft = ""
+        nameDraft = kind == .database ? "app.db" : ""
         creating = Creation(kind: kind, directory: directory)
+    }
+
+    // MARK: - Databases
+
+    private func reloadDatabases() {
+        guard let id = workspace.projectID else {
+            databases = []
+            return
+        }
+        databases = ProjectDatabaseStore.list(in: ProjectDatabaseStore.directory(for: id))
+    }
+
+    private func databaseName(_ draft: String) -> String {
+        let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return "app.db" }
+        return (name as NSString).pathExtension.isEmpty ? name + ".db" : name
+    }
+
+    /// Makes the file, vendors the driver if the project has none, and opens
+    /// the new database once the name prompt has gone.
+    private func createDatabase(named draft: String) throws {
+        guard let id = workspace.projectID else { return }
+        let url = try ProjectDatabaseStore.createDatabase(
+            named: databaseName(draft),
+            in: ProjectDatabaseStore.directory(for: id)
+        )
+        workspace.addSQLiteDriverIfNeeded()
+        reloadDatabases()
+        guard let entry = databases.first(where: { $0.url.lastPathComponent == url.lastPathComponent }) else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            openedDatabase = entry
+        }
     }
 
     private func beginRenaming(_ target: FileTarget) {
@@ -422,7 +483,17 @@ struct ProjectNavigatorView: View {
     }
 
     private struct Creation {
-        enum Kind { case file, folder }
+        enum Kind {
+            case file, folder, database
+
+            var title: String {
+                switch self {
+                case .file: "New file"
+                case .folder: "New folder"
+                case .database: "New database"
+                }
+            }
+        }
         let kind: Kind
         let directory: String
     }

@@ -28,6 +28,30 @@ enum GoSQLiteVendor {
         return files
     }
 
+    /// The project's files with this driver vendored and required, the way
+    /// the package installer adds a module. Nil when the project already has
+    /// it, or has no go.mod to require it from.
+    static func adding(to files: [String: String]) -> [String: String]? {
+        let prefix = "vendor/\(modulePath)/"
+        guard files["go.mod"] != nil, !files.keys.contains(where: { $0.hasPrefix(prefix) }) else { return nil }
+        var vendored: [String: String] = [:]
+        for (path, source) in vendorFiles where path.hasPrefix(prefix) {
+            vendored[String(path.dropFirst(prefix.count))] = source
+        }
+        var result = GoVendorWriter.apply(
+            installation: GoVendorWriter.Installation(
+                reference: GoModuleReference(path: modulePath, version: version),
+                packages: [modulePath]
+            ),
+            vendoredFiles: vendored,
+            goSumLines: "",
+            to: files
+        )
+        // A local driver has no checksum; leave go.sum as it was.
+        result["go.sum"] = files["go.sum"]
+        return result
+    }
+
     /// The `modules.txt` stanza for this module.
     static let modulesStanza = """
     # \(modulePath) \(version)

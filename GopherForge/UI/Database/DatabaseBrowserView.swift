@@ -97,7 +97,7 @@ struct DatabaseBrowserView: View {
     private func open() {
         guard connection == nil else { return }
         do {
-            connection = try SQLiteConnection(path: url.path, create: false)
+            connection = try SQLiteConnection(path: SQLiteConnection.hostPath(of: url), create: false)
             loadSchema()
         } catch {
             problem = error.localizedDescription

@@ -75,6 +75,28 @@ final class SQLiteConnection {
 
     deinit { close() }
 
+    /// The path to hand SQLite for a file in a folder the app owns.
+    ///
+    /// Connections open with SQLITE_OPEN_NOFOLLOW, which refuses a link in
+    /// any component of the path, not only the last. On an iPhone the app's
+    /// container is /private/var/mobile/…, Foundation hands it out as
+    /// /var/mobile/…, and /var is a link, so every open failed there with
+    /// "unable to open database file" (the simulator's paths have no link).
+    /// `resolvingSymlinksInPath()` does not help: it strips /private again.
+    /// realpath(3) gives the folder's real path; the file name is appended
+    /// as is, so a link in its place is still refused.
+    static func hostPath(of file: URL) -> String {
+        realDirectory(file.deletingLastPathComponent()).appending(path: file.lastPathComponent).path
+    }
+
+    /// The real path of an existing folder, or the folder as given when it
+    /// cannot be resolved (it does not exist yet).
+    static func realDirectory(_ directory: URL) -> URL {
+        guard let resolved = realpath(directory.path, nil) else { return directory.standardizedFileURL }
+        defer { free(resolved) }
+        return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
+    }
+
     func close() {
         if let handle { sqlite3_close_v2(handle) }
         handle = nil

@@ -197,6 +197,15 @@ extension WorkspaceModel {
         applyFileChange(files, entryFile: nextEntry, selectedFile: nextSelected)
     }
 
+    /// Vendors gopherforge.app/sqlite when the project does not have it yet,
+    /// so a database made from Files can be opened from Go straight away.
+    @discardableResult
+    func addSQLiteDriverIfNeeded() -> Bool {
+        guard let files = try? currentFiles(), let updated = GoSQLiteVendor.adding(to: files) else { return false }
+        replaceFiles(with: updated)
+        return true
+    }
+
     private func currentFiles() throws -> [String: String] {
         commitEditorText()
         guard let project else { throw ProjectFileError.notFound }

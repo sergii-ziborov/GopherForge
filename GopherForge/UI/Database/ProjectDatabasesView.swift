@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -117,7 +118,7 @@ struct ProjectDatabasesView: View {
                 titleVisibility: .visible
             ) {
                 Button("Delete database", role: .destructive) {
-                    if let entry = pendingDeletion { try? FileManager.default.removeItem(at: entry.url) }
+                    if let entry = pendingDeletion { ProjectDatabaseStore.delete(entry) }
                     pendingDeletion = nil
                     reload()
                 }
@@ -145,5 +146,111 @@ struct ProjectDatabasesSheet: ViewModifier {
                 ProjectDatabasesView(directory: ProjectDatabaseStore.directory(for: projectID))
             }
         }
+    }
+}
+
+/// Files > Databases: the project's SQLite files listed beside its source, so
+/// a database is found where the files are rather than behind the project
+/// menu. Tapping one opens the same browser and SQL console.
+struct NavigatorDatabasesSection: View {
+    let entries: [ProjectDatabaseStore.Entry]
+    let canCreate: Bool
+    let onNew: () -> Void
+    @Binding var opened: ProjectDatabaseStore.Entry?
+    @Binding var deleting: ProjectDatabaseStore.Entry?
+
+    var body: some View {
+        Section {
+            Button(action: onNew) {
+                Label("New database", systemImage: "plus")
+            }
+            .disabled(!canCreate)
+            .accessibilityIdentifier(AccessibilityID.newDatabaseRow)
+
+            ForEach(entries) { entry in
+                Button { opened = entry } label: { row(entry) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.database(entry.name))
+                    .contextMenu {
+                        Button { opened = entry } label: { Label("Open", systemImage: "tablecells") }
+                        ShareLink(item: entry.url) { Label("Export", systemImage: "square.and.arrow.up") }
+                        Button(role: .destructive) { deleting = entry } label: {
+                            Label("Delete database", systemImage: "trash")
+                        }
+                    }
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) { deleting = entry } label: { Label("Delete", systemImage: "trash") }
+                    }
+            }
+        } header: {
+            Text("Databases")
+        } footer: {
+            if entries.isEmpty {
+                Text("SQLite files for this project. Go code opens them as /\u{2060}sandbox/\u{2060}name.db "
+                    + "with the gopherforge.app/sqlite driver, and a database a program creates there appears here after Run.")
+            }
+        }
+    }
+
+    private func row(_ entry: ProjectDatabaseStore.Entry) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "cylinder.split.1x2")
+                .font(.callout)
+                .foregroundStyle(GopherForgeTheme.accent)
+                .frame(width: 20, alignment: .center)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(entry.name)
+                    .font(.callout)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.primary)
+                Text("/sandbox/\(entry.name) · " + ByteCountFormatter.string(fromByteCount: entry.byteCount, countStyle: .file))
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// The browser sheet, the delete confirmation and the list refresh for
+/// Files > Databases, as one modifier so the navigator's chain stays short.
+struct NavigatorDatabasePresentation: ViewModifier {
+    @Binding var opened: ProjectDatabaseStore.Entry?
+    @Binding var deleting: ProjectDatabaseStore.Entry?
+    let projectID: UUID?
+    let reload: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $opened, onDismiss: reload) { entry in
+                NavigationStack {
+                    DatabaseBrowserView(url: entry.url)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { opened = nil }
+                            }
+                        }
+                }
+            }
+            .confirmationDialog(
+                "Delete \(deleting?.name ?? "")?",
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete database", role: .destructive) {
+                    if let entry = deleting { ProjectDatabaseStore.delete(entry) }
+                    deleting = nil
+                }
+            } message: {
+                Text("Its tables and rows are removed from this project. The project's source is not touched.")
+            }
+            .onAppear(perform: reload)
+            .onChange(of: projectID) { reload() }
+            .onReceive(
+                NotificationCenter.default.publisher(for: ProjectDatabaseStore.didChange).receive(on: RunLoop.main)
+            ) { _ in reload() }
     }
 }
