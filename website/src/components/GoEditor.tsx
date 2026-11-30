@@ -201,18 +201,31 @@ export function GoEditor({
       highlightActiveLine(),
       highlightSelectionMatches(),
       syntaxHighlighting(
+        // The token colours of the site's own code blocks (GitHub Dark),
+        // so code reads the same in a lesson and in the Playground.
         HighlightStyle.define([
-          { tag: tags.keyword, color: "#d6adf4" },
-          { tag: [tags.string, tags.regexp], color: "#b8cf8d" },
-          { tag: [tags.number, tags.bool, tags.null], color: "#edba7c" },
-          { tag: [tags.typeName, tags.className], color: "#89d0da" },
-          { tag: tags.comment, color: "#91a2ad", fontStyle: "italic" },
+          { tag: tags.keyword, color: "#ff7b72" },
+          { tag: [tags.string, tags.regexp], color: "#a5d6ff" },
+          {
+            tag: [tags.number, tags.bool, tags.null, tags.atom],
+            color: "#79c0ff",
+          },
+          { tag: [tags.typeName, tags.className], color: "#ffa657" },
+          { tag: tags.comment, color: "#8b9e96", fontStyle: "italic" },
+          { tag: tags.operator, color: "#ff7b72" },
+          {
+            tag: [
+              tags.standard(tags.variableName),
+              tags.special(tags.variableName),
+            ],
+            color: "#79c0ff",
+          },
           {
             tag: [
               tags.function(tags.variableName),
               tags.definition(tags.variableName),
             ],
-            color: "#91c8f0",
+            color: "#d2a8ff",
           },
         ]),
       ),
@@ -305,9 +318,13 @@ export function GoEditor({
           },
           ".cm-cursor": { borderLeftColor: "var(--gf-accent)" },
           "&.cm-focused .cm-selectionBackground,.cm-selectionBackground": {
-            backgroundColor: "#376170",
+            backgroundColor: "#2e5a54",
           },
-          ".cm-searchMatch": { backgroundColor: "#715126" },
+          ".cm-searchMatch": { backgroundColor: "#6b4a26" },
+          ".cm-matchingBracket": {
+            backgroundColor: "#ffffff1a",
+            outline: "1px solid #ffffff33",
+          },
           ".cm-panels": {
             backgroundColor: "var(--gf-panel)",
             color: "var(--gf-text)",

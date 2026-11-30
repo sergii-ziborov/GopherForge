@@ -50,6 +50,168 @@ export function renameSource(
   if (!found) throw new Error("Choose an existing file or folder");
   return validateSource(next);
 }
+export const parentOf = (path: string) => {
+  const slash = path.lastIndexOf("/");
+  return slash < 0 ? "" : path.slice(0, slash);
+};
+export const joinPath = (dir: string, name: string) =>
+  dir ? dir + "/" + name : name;
+export const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+// Names people type without an extension that are not Go files.
+const plainNames = new Set([
+  "go.mod",
+  "go.sum",
+  "go.work",
+  "Makefile",
+  "Dockerfile",
+  "LICENSE",
+  "README",
+]);
+/** "util" becomes "util.go": a Go playground's new files are Go unless named otherwise. */
+export function newFileName(input: string): string {
+  const name = input
+    .trim()
+    .replace(/^(\.\/)+/, "")
+    .replace(/^\/+|\/+$/g, "");
+  if (!name) throw new Error("Type a file name");
+  const base = baseName(name);
+  return base.includes(".") || plainNames.has(base) ? name : name + ".go";
+}
+
+const goKeywords = new Set(
+  "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var".split(
+    " ",
+  ),
+);
+const packageClause = /^[ \t]*package[ \t]+([A-Za-z_][A-Za-z0-9_]*)/m;
+/** The package name a folder's Go files conventionally use. */
+export function goPackageName(dir: string): string {
+  if (!dir) return "main";
+  const base = baseName(dir)
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "");
+  const name = !base ? "pkg" : /^[a-z_]/.test(base) ? base : "pkg" + base;
+  return goKeywords.has(name) ? name + "pkg" : name;
+}
+/** The package a new file must declare: whatever its folder's other Go files already use. */
+export function packageFor(files: Record<string, string>, path: string) {
+  const dir = parentOf(path);
+  const siblings = Object.entries(files)
+    .filter(([p]) => p !== path && p.endsWith(".go") && parentOf(p) === dir)
+    .sort(
+      ([a], [b]) =>
+        Number(a.endsWith("_test.go")) - Number(b.endsWith("_test.go")),
+    );
+  for (const [, text] of siblings) {
+    const name = text.match(packageClause)?.[1];
+    if (name) return name.replace(/_test$/, "");
+  }
+  return goPackageName(dir);
+}
+const exported = (value: string) =>
+  value
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join("")
+    .replace(/^[0-9]+/, "");
+/** What a new file starts with, so it compiles as soon as it exists. */
+export function starterSource(files: Record<string, string>, path: string) {
+  if (!path.endsWith(".go")) return "";
+  const pkg = packageFor(files, path),
+    stem = baseName(path).slice(0, -3);
+  if (!stem.endsWith("_test")) return `package ${pkg}\n`;
+  // TestMain(*testing.T) is rejected by go test: TestMain takes *testing.M.
+  let test =
+    "Test" + (exported(stem.slice(0, -5)) || exported(pkg) || "Example");
+  if (test === "TestMain") test = "TestProgram";
+  return `package ${pkg}\n\nimport "testing"\n\nfunc ${test}(t *testing.T) {\n\t// Call the code under test, then compare got with want.\n}\n`;
+}
+export function modulePath(files: Record<string, string>) {
+  return (
+    files["go.mod"]?.match(/^[ \t]*module[ \t]+(\S+)/m)?.[1] ?? "playground"
+  );
+}
+/** A new package is a folder with one Go file whose package clause matches the folder. */
+export function newPackage(
+  files: Record<string, string>,
+  parent: string,
+  input: string,
+) {
+  const name = input.trim().replace(/^\/+|\/+$/g, "");
+  if (!/^[a-z][a-z0-9_]{0,39}$/.test(name) || goKeywords.has(name))
+    throw new Error(
+      "Use a short lowercase Go name such as mathx: letters, digits and _",
+    );
+  const dir = joinPath(parent, name);
+  if (Object.keys(files).some((p) => p === dir || p.startsWith(dir + "/")))
+    throw new Error(dir + " already exists");
+  const importPath = modulePath(files) + "/" + dir;
+  return {
+    name,
+    dir,
+    importPath,
+    path: `${dir}/${name}.go`,
+    text: `// Package ${name} is part of this project. Import it as "${importPath}".\npackage ${name}\n`,
+  };
+}
+/** A free name for a copy that keeps _test.go files tests. */
+export function duplicateName(files: Record<string, string>, path: string) {
+  const dot =
+    path.lastIndexOf(".") > path.lastIndexOf("/")
+      ? path.lastIndexOf(".")
+      : path.length;
+  let stem = path.slice(0, dot),
+    ext = path.slice(dot);
+  if (stem.endsWith("_test") && ext === ".go") {
+    stem = stem.slice(0, -5);
+    ext = "_test.go";
+  }
+  for (let n = 1; ; n++) {
+    const candidate = `${stem}_copy${n > 1 ? n : ""}${ext}`;
+    if (!Object.hasOwn(files, candidate)) return candidate;
+  }
+}
+/** Folders a person created that hold no file yet; they stay in this browser only. */
+export function validFolders(value: unknown, files: Record<string, string>) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  for (const folder of value)
+    if (
+      typeof folder === "string" &&
+      safeSourcePath(folder) &&
+      !Object.hasOwn(files, folder) &&
+      !Object.keys(files).some((p) => folder.startsWith(p + "/"))
+    )
+      seen.add(folder);
+  return [...seen].slice(0, 64);
+}
+export const starters = {
+  blank: {
+    label: "Empty program",
+    detail: "go.mod and a main.go that prints a line.",
+    files: {
+      "go.mod": "module playground\n\ngo 1.27.1\n",
+      "main.go":
+        'package main\n\nimport "fmt"\n\nfunc main() {\n\tfmt.Println("Hello, Go")\n}\n',
+    },
+  },
+  package: {
+    label: "Program with a package and tests",
+    detail: "main.go imports playground/greet, which has its own test.",
+    files: {
+      "go.mod": "module playground\n\ngo 1.27.1\n",
+      "main.go":
+        'package main\n\nimport (\n\t"fmt"\n\n\t"playground/greet"\n)\n\nfunc main() {\n\tfmt.Println(greet.Hello("Go"))\n}\n',
+      "greet/greet.go":
+        '// Package greet builds greetings.\npackage greet\n\n// Hello returns a greeting for name.\nfunc Hello(name string) string {\n\treturn "Hello, " + name\n}\n',
+      "greet/greet_test.go":
+        'package greet\n\nimport "testing"\n\nfunc TestHello(t *testing.T) {\n\tif got, want := Hello("Go"), "Hello, Go"; got != want {\n\t\tt.Errorf("Hello(%q) = %q, want %q", "Go", got, want)\n\t}\n}\n',
+    },
+  },
+} as const;
+export type StarterKind = keyof typeof starters;
 export function exportSource(files: Record<string, string>) {
   return zipSync(
     Object.fromEntries(

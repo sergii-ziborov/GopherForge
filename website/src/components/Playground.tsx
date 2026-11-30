@@ -4,15 +4,24 @@ import { PlaygroundWorkbench } from "./PlaygroundWorkbench";
 import { useSecureRoom } from "./useSecureRoom";
 import { sourceFingerprint } from "@/lib/source-fingerprint";
 import { strToU8, zipSync } from "fflate";
-import type { FileAction } from "./ProjectTree";
+import type { CreateKind } from "./ProjectTree";
 import { useGoBrowser } from "./useGoBrowser";
 import {
-  examples,
-  validateSource,
-  renameSource,
-  importSource,
+  baseName,
+  duplicateName,
   exportSource,
+  importSource,
+  joinPath,
+  newFileName,
+  newPackage,
+  parentOf,
+  renameSource,
   safeSourcePath,
+  starterSource,
+  starters,
+  validFolders,
+  validateSource,
+  type StarterKind,
 } from "@/lib/playground-files";
 import type { GoMode, GoResult } from "@/lib/go-browser";
 type Run = {
@@ -54,7 +63,7 @@ import {
   peerColor,
   type PeerCursor,
 } from "@/lib/playground-identity";
-const initialFiles = examples.hello.files;
+const initialFiles: Record<string, string> = { ...starters.blank.files };
 export function Playground() {
   const [room, setRoom] = useState<Room | null>(null),
     [files, setFiles] = useState<Record<string, string>>(initialFiles);
@@ -318,6 +327,16 @@ export function Playground() {
     } catch {
       /* keep starter */
     }
+    try {
+      setFolders(
+        validFolders(
+          JSON.parse(
+            localStorage.getItem("gopherforge.playground.folders.v1") ?? "[]",
+          ),
+          draft.current,
+        ),
+      );
+    } catch {}
     try {
       const stored = localStorage.getItem("gopherforge.playground.nickname.v1");
       if (stored) {
@@ -734,115 +753,194 @@ export function Playground() {
       setConfirmation({
         message:
           "Replace source with this import? Export a copy first if needed.",
-        action: () => replaceFiles(next, "main.go"),
+        action: () => {
+          replaceFiles(next, "main.go");
+          keepFolders([]);
+        },
       });
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not import source");
     }
   }
-  function fileAction(action: FileAction, path: string, value?: string) {
+  const [folders, setFolders] = useState<string[]>([]);
+  function keepFolders(next: string[]) {
+    setFolders(next);
     try {
-      if (action === "download") {
-        saveBlob(
-          draft.current[path],
-          path.split("/").at(-1)!,
-          "text/plain;charset=utf-8",
-        );
-        return;
-      }
-      if (
-        compiler.debugging ||
-        room?.role === "view" ||
-        secure.view?.role === "view"
-      )
-        throw new Error("Source is read-only");
-      if (action === "rename") {
-        if (!value || path === "main.go")
-          throw new Error("Keep main.go as the entry point");
-        const affected = Object.keys(draft.current).filter(
-          (p) => p === path || p.startsWith(path + "/"),
-        );
-        for (const old of affected) {
-          const next = value + old.slice(path.length);
-          if (
-            !safeSourcePath(next) ||
-            (Object.hasOwn(draft.current, next) && !affected.includes(next))
-          )
-            throw new Error(
-              "Use a safe destination that does not already exist",
-            );
-        }
-        const destinations = Object.keys(draft.current).map((file) =>
-          affected.includes(file) ? value + file.slice(path.length) : file,
-        );
-        if (
-          destinations.some((file) =>
-            destinations.some(
-              (other) => other !== file && other.startsWith(file + "/"),
-            ),
-          )
-        )
-          throw new Error("A destination file cannot also be a folder");
-        if (secure.view) secure.rename(path, value);
-        else
-          replaceFiles(
-            renameSource(draft.current, path, value),
-            active === path || active.startsWith(path + "/")
-              ? value + active.slice(path.length)
-              : active,
-          );
-        setBreakpoints((old) =>
-          Object.fromEntries(
-            Object.entries(old).map(([file, lines]) => [
-              file === path || file.startsWith(path + "/")
-                ? value + file.slice(path.length)
-                : file,
-              lines,
-            ]),
-          ),
-        );
-        return;
-      }
-      if (action === "delete") {
-        if (!path || path === "main.go")
-          throw new Error("Keep main.go as the entry point");
-        if (secure.view) {
-          secure.deletePath(path);
-          return;
-        }
-        const next = Object.fromEntries(
-          Object.entries(draft.current).filter(
-            ([p]) => p !== path && !p.startsWith(path + "/"),
-          ),
-        );
-        replaceFiles(next, "main.go");
-        return;
-      }
-      const target = value?.trim();
-      if (
-        !target ||
-        !safeSourcePath(target) ||
-        Object.hasOwn(draft.current, target)
-      )
-        throw new Error("Choose a new safe relative path");
-      const folder = target.includes("/") ? target.split("/").at(-2)! : "main",
-        pkg = /^[a-zA-Z_]\w*$/.test(folder)
-          ? folder
-          : "pkg_" + folder.replace(/[^a-zA-Z0-9_]/g, "_");
-      replaceFiles(
-        {
-          ...draft.current,
-          [target]:
-            action === "duplicate"
-              ? draft.current[path]
-              : target.endsWith(".go")
-                ? `package ${pkg}\n`
-                : "",
-        },
-        target,
+      localStorage.setItem(
+        "gopherforge.playground.folders.v1",
+        JSON.stringify(next),
       );
+    } catch {}
+  }
+  function writable() {
+    if (compiler.debugging)
+      throw new Error("Stop debugging before changing files.");
+    if (room?.role === "view" || secure.view?.role === "view")
+      throw new Error("This room is view-only.");
+  }
+  const failure = (e: unknown, fallback: string) =>
+    e instanceof Error ? e.message : fallback;
+  /** Moves a file or folder (and everything under it) to a new path. */
+  function moveTo(path: string, target: string) {
+    writable();
+    if (path === "main.go") throw new Error("Keep main.go as the entry point");
+    if (target === path) return;
+    if (!safeSourcePath(target))
+      throw new Error("Use letters, digits, '.', '-', '_' and '/' in names");
+    if (target.startsWith(path + "/"))
+      throw new Error("A folder cannot move into itself");
+    const affected = Object.keys(draft.current).filter(
+      (p) => p === path || p.startsWith(path + "/"),
+    );
+    const remap = (p: string) =>
+      p === path || p.startsWith(path + "/")
+        ? target + p.slice(path.length)
+        : p;
+    const nextFolders = folders.map(remap);
+    if (!affected.length) {
+      // An empty folder exists only in this browser's list.
+      if (!folders.includes(path))
+        throw new Error("Choose an existing file or folder");
+      if (
+        Object.hasOwn(draft.current, target) ||
+        folders.includes(target) ||
+        Object.keys(draft.current).some((p) => p.startsWith(target + "/"))
+      )
+        throw new Error(target + " already exists");
+      keepFolders(nextFolders);
+      return;
+    }
+    for (const old of affected) {
+      const next = remap(old);
+      if (Object.hasOwn(draft.current, next) && !affected.includes(next))
+        throw new Error(next + " already exists");
+    }
+    const destinations = Object.keys(draft.current).map(remap);
+    if (
+      destinations.some((file) =>
+        destinations.some(
+          (other) => other !== file && other.startsWith(file + "/"),
+        ),
+      )
+    )
+      throw new Error("A file and a folder cannot share a name");
+    if (secure.view) secure.rename(path, target);
+    else replaceFiles(renameSource(draft.current, path, target), remap(active));
+    if (folders.some((f) => f === path || f.startsWith(path + "/")))
+      keepFolders(nextFolders);
+    setBreakpoints((old) =>
+      Object.fromEntries(
+        Object.entries(old).map(([file, lines]) => [remap(file), lines]),
+      ),
+    );
+  }
+  function createEntry(kind: CreateKind, parent: string, input: string) {
+    try {
+      writable();
+      const files = draft.current;
+      if (kind === "folder") {
+        const path = joinPath(parent, input.trim().replace(/^\/+|\/+$/g, ""));
+        if (!safeSourcePath(path))
+          throw new Error(
+            "Use letters, digits, '.', '-' and '_' in folder names",
+          );
+        if (
+          Object.hasOwn(files, path) ||
+          folders.includes(path) ||
+          Object.keys(files).some((p) => p.startsWith(path + "/"))
+        )
+          throw new Error(path + " already exists");
+        if (Object.keys(files).some((p) => path.startsWith(p + "/")))
+          throw new Error("A file and a folder cannot share a name");
+        keepFolders([...folders, path].slice(-64));
+        return null;
+      }
+      if (kind === "package") {
+        const pkg = newPackage(files, parent, input);
+        const next = validateSource({ ...files, [pkg.path]: pkg.text });
+        replaceFiles(next, pkg.path);
+        setActive(pkg.path);
+        setMessage(
+          `Package ${pkg.name} is ready. Import it as "${pkg.importPath}".`,
+        );
+        return null;
+      }
+      const path = joinPath(parent, newFileName(input));
+      if (!safeSourcePath(path))
+        throw new Error(
+          "Use letters, digits, '.', '-', '_' and '/' in file names",
+        );
+      if (Object.hasOwn(files, path)) throw new Error(path + " already exists");
+      const next = validateSource({
+        ...files,
+        [path]: starterSource(files, path),
+      });
+      replaceFiles(next, path);
+      setActive(path);
+      return null;
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Could not change files");
+      return failure(e, "Could not create it");
+    }
+  }
+  function renameEntry(path: string, input: string) {
+    try {
+      const isFile = Object.hasOwn(draft.current, path);
+      let name = input.trim().replace(/^\/+|\/+$/g, "");
+      // "handler" for handler.go keeps it a Go file.
+      if (isFile && path.endsWith(".go") && !baseName(name).includes("."))
+        name += ".go";
+      moveTo(path, joinPath(parentOf(path), name));
+      return null;
+    } catch (e) {
+      return failure(e, "Could not rename it");
+    }
+  }
+  function deleteEntry(path: string) {
+    try {
+      writable();
+      if (!path || path === "main.go")
+        throw new Error("Keep main.go as the entry point");
+      const inside = (p: string) => p === path || p.startsWith(path + "/");
+      if (folders.some(inside)) keepFolders(folders.filter((f) => !inside(f)));
+      if (!Object.keys(draft.current).some(inside)) return;
+      if (secure.view) secure.deletePath(path);
+      else
+        replaceFiles(
+          Object.fromEntries(
+            Object.entries(draft.current).filter(([p]) => !inside(p)),
+          ),
+          inside(active) ? "main.go" : active,
+        );
+    } catch (e) {
+      setMessage(failure(e, "Could not delete it"));
+    }
+  }
+  function duplicateEntry(path: string) {
+    try {
+      writable();
+      const target = duplicateName(draft.current, path);
+      replaceFiles({ ...draft.current, [target]: draft.current[path] }, target);
+      setActive(target);
+    } catch (e) {
+      setMessage(failure(e, "Could not duplicate it"));
+    }
+  }
+  function moveEntry(from: string, folder: string) {
+    try {
+      moveTo(from, joinPath(folder, baseName(from)));
+    } catch (e) {
+      setMessage(failure(e, "Could not move it"));
+    }
+  }
+  function startProject(kind: StarterKind) {
+    try {
+      writable();
+      replaceFiles({ ...starters[kind].files }, "main.go");
+      keepFolders([]);
+      setStdin("");
+      setMessage(starters[kind].label + " is ready. Press Run.");
+    } catch (e) {
+      setMessage(failure(e, "Could not start a project"));
     }
   }
   async function createRoom(encrypted: boolean, name: string) {
@@ -931,26 +1029,20 @@ export function Playground() {
       onMessage={setMessage}
       onExport={download}
       onImport={(file) => void importProject(file)}
-      onExample={(key) => {
-        const example = examples[key];
-        if (example)
-          setConfirmation({
-            message:
-              "Replace the current source with this example? Export a copy first if needed.",
-            action: () => {
-              replaceFiles(example.files, "main.go");
-              setStdin(example.stdin ?? "");
-            },
-          });
-      }}
-      onFileAction={fileAction}
-      onMove={(from, folder) =>
-        fileAction(
-          "rename",
-          from,
-          (folder ? folder + "/" : "") + from.split("/").at(-1),
+      folders={folders}
+      onNewProject={startProject}
+      onCreate={createEntry}
+      onRename={renameEntry}
+      onDelete={deleteEntry}
+      onDuplicate={duplicateEntry}
+      onDownload={(path) =>
+        saveBlob(
+          draft.current[path],
+          baseName(path),
+          "text/plain;charset=utf-8",
         )
       }
+      onMove={moveEntry}
       message={message}
       room={room}
       secure={secure.view}
@@ -966,7 +1058,7 @@ export function Playground() {
       }}
       onPublish={() => void publish()}
       connecting={busy}
-      onCreate={(encrypted) =>
+      onCreateRoom={(encrypted) =>
         identify(
           "Choose your nickname before sharing",
           (name) => void createRoom(encrypted, name),

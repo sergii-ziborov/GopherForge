@@ -1,19 +1,42 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ProjectTree, type FileAction } from "./ProjectTree";
-import { examples } from "@/lib/playground-files";
+import { ProjectTree, type CreateKind } from "./ProjectTree";
+import {
+  PopoverMenu,
+  type MenuItem,
+  type MenuPlacement,
+} from "./PlaygroundMenu";
+import {
+  CloseIcon,
+  DebugIcon,
+  FileIcon,
+  FormatIcon,
+  MoreIcon,
+  PlayIcon,
+  ShareIcon,
+  SidebarIcon,
+  StopIcon,
+  TestIcon,
+} from "./PlaygroundIcons";
+import {
+  baseName,
+  modulePath,
+  parentOf,
+  starters,
+  type StarterKind,
+} from "@/lib/playground-files";
+import toolchain from "@/lib/go-toolchain.json";
 import type { GoMode, GoResult } from "@/lib/go-browser";
 import type { useGoBrowser } from "./useGoBrowser";
 import type { SecureView } from "./useSecureRoom";
 import type { Awareness } from "y-protocols/awareness";
-import type * as Y from "yjs";
 import { nickname, type PeerCursor } from "@/lib/playground-identity";
 import companion from "@/content/mcp-package.json";
 const mcpSetup = `npm install --global https://gopherforge.app${companion.archive}\ngopherforge-mcp setup`;
 const Editor = dynamic(() => import("./GoEditor").then((m) => m.GoEditor), {
   ssr: false,
-  loading: () => <p className="gf-muted">Loading editor…</p>,
+  loading: () => <p className="pg-editor-loading">Loading the editor…</p>,
 });
 type Room = {
   id: string;
@@ -49,6 +72,7 @@ type Props = {
   peerCursors: PeerCursor[];
   connecting: boolean;
   files: Record<string, string>;
+  folders: string[];
   active: string;
   onOpen: (path: string, line?: number) => void;
   readOnly: boolean;
@@ -67,8 +91,12 @@ type Props = {
   onMessage: (v: string) => void;
   onExport: () => void;
   onImport: (file: File) => void;
-  onExample: (key: string) => void;
-  onFileAction: (action: FileAction, path: string, value?: string) => void;
+  onNewProject: (kind: StarterKind) => void;
+  onCreate: (kind: CreateKind, parent: string, name: string) => string | null;
+  onRename: (path: string, name: string) => string | null;
+  onDelete: (path: string) => void;
+  onDuplicate: (path: string) => void;
+  onDownload: (path: string) => void;
   onMove: (from: string, folder: string) => void;
   message: string;
   room: Room | null;
@@ -79,7 +107,7 @@ type Props = {
   conflict: boolean;
   onLoadLatest: () => void;
   onPublish: () => void;
-  onCreate: (encrypted: boolean) => void;
+  onCreateRoom: (encrypted: boolean) => void;
   onJoin: (link: string) => void;
   onLeave: () => void;
   onClose: () => void;
@@ -89,51 +117,96 @@ type Props = {
   prepared: GoResult["prepared"] | null;
   preparedStale: boolean;
 };
+type DockTab = "output" | "input" | "problems" | "debug" | "packages";
+const modeNames: Record<GoMode, string> = {
+  run: "Run",
+  test: "Tests",
+  check: "Check",
+  format: "Format",
+  build: "Build",
+  debug: "Debug",
+  packages: "Packages",
+} as Record<GoMode, string>;
 const empty: number[] = [];
+
+/** A native <dialog>: focus stays inside, Escape and the backdrop dismiss it. */
+function Modal({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="pg-modal"
+      aria-label={label}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="pg-modal-body">{children}</div>
+    </dialog>
+  );
+}
+
 export function PlaygroundWorkbench(p: Props) {
-  const [tab, setTab] = useState<
-      "output" | "input" | "problems" | "debug" | "packages" | "room"
-    >("output"),
+  const [tab, setTab] = useState<DockTab>("output"),
     [filesVisible, setFilesVisible] = useState(true),
+    [shareOpen, setShareOpen] = useState(false),
+    [compact, setCompact] = useState(false),
+    [mac, setMac] = useState(true),
     [fontSize, setFontSize] = useState(14),
     [wrap, setWrap] = useState(false),
     [search, setSearch] = useState(0),
     [encrypted, setEncrypted] = useState(true),
     [joinLink, setJoinLink] = useState(""),
-    [outputHeight, setOutputHeight] = useState(230),
+    [dockHeight, setDockHeight] = useState(230),
     [frame, setFrame] = useState(0),
-    [fileDialog, setFileDialog] = useState<{
-      action: FileAction;
-      path: string;
-      value: string;
-    } | null>(null),
-    [copied, setCopied] = useState("");
-  const identityModal = useRef<HTMLDialogElement>(null);
-  const [identityName, setIdentityName] = useState("");
-  const [identityError, setIdentityError] = useState("");
+    [copied, setCopied] = useState(""),
+    [tabs, setTabs] = useState<string[]>([p.active]),
+    [caret, setCaret] = useState(0),
+    [more, setMore] = useState<MenuPlacement | null>(null),
+    [newProject, setNewProject] = useState<StarterKind | null>(null),
+    [pendingDelete, setPendingDelete] = useState<string | null>(null),
+    [identityName, setIdentityName] = useState(""),
+    [identityError, setIdentityError] = useState(""),
+    [header, setHeader] = useState(97);
+  const upload = useRef<HTMLInputElement>(null),
+    moreButton = useRef<HTMLButtonElement>(null),
+    drag = useRef<number | null>(null);
+
   useEffect(() => {
-    if (p.identityRequest) {
-      setIdentityName(p.nickname);
-      setIdentityError("");
-      identityModal.current?.showModal();
-    }
-  }, [p.identityRequest]);
-  const modal = useRef<HTMLDialogElement>(null),
-    fileModal = useRef<HTMLDialogElement>(null),
-    upload = useRef<HTMLInputElement>(null),
-    drag = useRef<number | null>(null),
-    [header, setHeader] = useState(92);
-  useEffect(() => {
-    if (window.matchMedia("(max-width:720px)").matches) setFilesVisible(false);
+    const query = window.matchMedia("(max-width: 760px)");
+    const apply = () => {
+      setCompact(query.matches);
+      if (query.matches) setFilesVisible(false);
+    };
+    apply();
+    query.addEventListener("change", apply);
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
+    return () => query.removeEventListener("change", apply);
   }, []);
   useEffect(() => {
     const el = document.querySelector(".site-header");
     if (!el) return;
-    const observer = new ResizeObserver(() =>
-      setHeader(el.getBoundingClientRect().height),
-    );
+    const measure = () => setHeader(el.getBoundingClientRect().height);
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
-    setHeader(el.getBoundingClientRect().height);
+    measure();
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
@@ -157,18 +230,32 @@ export function PlaygroundWorkbench(p: Props) {
       );
     } catch {}
   }
+  // Open files stay as tabs; a deleted or renamed file's tab goes with it.
   useEffect(() => {
-    if (p.confirmation) modal.current?.showModal();
-  }, [p.confirmation]);
+    setTabs((old) => {
+      const kept = old.filter((path) => Object.hasOwn(p.files, path));
+      if (Object.hasOwn(p.files, p.active) && !kept.includes(p.active))
+        kept.push(p.active);
+      if (!kept.length) kept.push("main.go");
+      return kept.length === old.length && kept.every((t, i) => t === old[i])
+        ? old
+        : kept;
+    });
+  }, [p.files, p.active]);
+  useEffect(() => setCaret(0), [p.active]);
   useEffect(() => {
-    if (fileDialog) fileModal.current?.showModal();
-  }, [fileDialog]);
+    if (p.identityRequest) {
+      setIdentityName(p.nickname);
+      setIdentityError("");
+    }
+  }, [p.identityRequest, p.nickname]);
   useEffect(() => {
     if (p.compiler.pause) {
       setTab("debug");
       setFrame(0);
       p.onOpen(p.compiler.pause.point.file, p.compiler.pause.point.line);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.compiler.pause]);
   useEffect(() => {
     if (p.compiler.running && !p.compiler.debugging)
@@ -178,7 +265,15 @@ export function PlaygroundWorkbench(p: Props) {
           ? "packages"
           : "output",
       );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.compiler.running]);
+  useEffect(() => {
+    if (!p.message) return;
+    const timer = setTimeout(() => p.onMessage(""), 9000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.message]);
+
   const resultText = (p.result?.stdout ?? "") + "\n" + (p.result?.stderr ?? ""),
     diagnostics = [
       ...resultText.matchAll(
@@ -187,276 +282,364 @@ export function PlaygroundWorkbench(p: Props) {
     ].filter((m) => Object.hasOwn(p.files, m[1]));
   const shared = p.secure ?? p.room,
     role = shared?.role ?? "local",
+    running = p.compiler.running,
     locked = p.readOnly || p.compiler.debugging,
-    totalLines = (p.files[p.active] ?? "").split("\n").length,
-    bpCount = Object.values(p.breakpoints).reduce((n, v) => n + v.length, 0);
-  const currentFrame = p.compiler.pause?.frames[frame];
+    bpCount = Object.values(p.breakpoints).reduce((n, v) => n + v.length, 0),
+    currentFrame = p.compiler.pause?.frames[frame],
+    secureLinks = p.secure?.links ?? p.links,
+    peers = p.secure?.peers ?? [],
+    current = p.result?.source === JSON.stringify(p.files),
+    modKey = mac ? "⌘" : "Ctrl ";
+  const activeText = p.files[p.active] ?? "",
+    beforeCaret = activeText.slice(0, Math.min(caret, activeText.length)),
+    line = beforeCaret.split("\n").length,
+    column = beforeCaret.length - beforeCaret.lastIndexOf("\n");
+  const summary = p.result
+    ? `${p.result.exitCode === 0 ? "✓" : "✕"} ${modeNames[p.result.mode] ?? "Run"} ${
+        p.result.exitCode === 0
+          ? p.result.mode === "test"
+            ? "passed"
+            : "finished"
+          : "failed"
+      } · ${(p.result.durationMs / 1000).toFixed(2)} s${current ? "" : " · older source"}`
+    : "";
+
   async function copy(value: string, label: string) {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(label);
       setTimeout(() => setCopied(""), 2000);
     } catch {
-      p.onMessage(
-        "Copy is unavailable. Select the link text and copy it manually.",
-      );
+      p.onMessage("Copy is unavailable. Select the text and copy it manually.");
     }
   }
-  function action(a: FileAction, path: string) {
-    if (a === "download") {
-      p.onFileAction(a, path);
-      return;
-    }
-    setFileDialog({
-      action: a,
-      path,
-      value:
-        a === "rename"
-          ? path
-          : a === "duplicate"
-            ? path.replace(/(\.[^./]+)?$/, "-copy$1")
-            : a === "new-folder"
-              ? (path ? path + "/" : "") + "new-package/main.go"
-              : a === "new-file"
-                ? (path ? path + "/" : "") + "new.go"
-                : "",
-    });
+  function open(path: string, lineNumber?: number) {
+    p.onOpen(path, lineNumber);
+    if (compact) setFilesVisible(false);
   }
-  const secureLinks = p.secure?.links ?? p.links;
+  function closeTab(path: string) {
+    const at = tabs.indexOf(path),
+      rest = tabs.filter((t) => t !== path);
+    if (!rest.length) return;
+    setTabs(rest);
+    if (path === p.active) p.onOpen(rest[Math.min(at, rest.length - 1)]);
+  }
+  function resizeDock(delta: number) {
+    setDockHeight((v) =>
+      Math.max(110, Math.min(window.innerHeight * 0.62, v + delta)),
+    );
+  }
+  const moreItems: MenuItem[] = [
+    {
+      label: "Check (compile only)",
+      onSelect: () => p.onRun("check"),
+      disabled: running,
+    },
+    {
+      label: "Build a .wasm file",
+      onSelect: () => p.onRun("build"),
+      disabled: running,
+    },
+    "separator",
+    {
+      label: "New project…",
+      onSelect: () => setNewProject("blank"),
+      disabled: locked || running,
+    },
+    {
+      label: "Import ZIP or JSON…",
+      onSelect: () => upload.current?.click(),
+      disabled: locked || running,
+    },
+    { label: "Export ZIP", onSelect: p.onExport },
+    "separator",
+    {
+      label: "Find in file",
+      hint: modKey + "F",
+      onSelect: () => setSearch((v) => v + 1),
+    },
+    {
+      label: "Larger text",
+      onSelect: () => preference(fontSize + 1, wrap),
+      disabled: fontSize >= 22,
+    },
+    {
+      label: "Smaller text",
+      onSelect: () => preference(fontSize - 1, wrap),
+      disabled: fontSize <= 11,
+    },
+    {
+      label: "Wrap long lines",
+      checked: wrap,
+      onSelect: () => preference(fontSize, !wrap),
+    },
+    "separator",
+    {
+      label: "Playground guide",
+      onSelect: () =>
+        window.open("/guide#browser-playground", "_blank", "noopener"),
+    },
+  ];
+  const deleting = pendingDelete
+    ? Object.keys(p.files).filter(
+        (f) => f === pendingDelete || f.startsWith(pendingDelete + "/"),
+      )
+    : [];
+
   return (
     <div
-      className="gf-workspace"
+      className="pg"
       style={
         {
-          "--gf-header": header + "px",
-          "--gf-output": outputHeight + "px",
+          "--pg-header": header + "px",
+          "--pg-dock": dockHeight + "px",
         } as React.CSSProperties
       }
+      onKeyDown={(e) => {
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && e.key === "Enter" && !e.defaultPrevented) {
+          e.preventDefault();
+          if (!running) p.onRun(e.shiftKey ? "test" : "run");
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          p.onMessage(
+            "Already saved: your draft is kept in this browser as you type.",
+          );
+        }
+      }}
     >
-      <header className="gf-toolbar">
-        <div className="gf-workspace-title">
-          <span className="gf-project-logo" aria-hidden="true">
-            G
-          </span>
-          <div>
+      <header className="pg-bar">
+        <div className="pg-bar-start">
+          <button
+            type="button"
+            className="pg-btn pg-btn-icon"
+            aria-label={filesVisible ? "Hide files" : "Show files"}
+            aria-pressed={filesVisible}
+            title={filesVisible ? "Hide files" : "Show files"}
+            onClick={() => setFilesVisible((v) => !v)}
+          >
+            <SidebarIcon />
+          </button>
+          <div className="pg-title">
             <h1>Go Playground</h1>
-            <p>Go 1.27.1 · on your device</p>
+            <p>
+              <span>{modulePath(p.files)}</span>
+              <span>{toolchain.version}</span>
+              <span className="pg-title-note">compiled in this browser</span>
+            </p>
           </div>
         </div>
-        <div className="gf-toolbar-actions">
+        <div className="pg-actions">
+          {running ? (
+            <button
+              type="button"
+              className="pg-btn pg-btn-stop"
+              onClick={() => p.compiler.stop()}
+            >
+              <StopIcon />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="pg-btn pg-btn-primary"
+              title={`Run (${modKey}Enter)`}
+              onClick={() => p.onRun("run")}
+            >
+              <PlayIcon />
+              <span>Run</span>
+              <kbd>{mac ? "⌘↵" : "Ctrl↵"}</kbd>
+            </button>
+          )}
           <button
-            className="gf-button gf-primary"
-            disabled={p.compiler.running}
-            onClick={() => p.onRun("run")}
-          >
-            ▶ Run
-          </button>
-          <button
-            className="gf-button"
-            disabled={p.compiler.running}
+            type="button"
+            className="pg-btn"
+            disabled={running}
+            title={`Run go test (${modKey}Shift Enter)`}
             onClick={() => p.onRun("test")}
           >
-            Test
+            <TestIcon />
+            <span className="pg-label">Test</span>
           </button>
           <button
-            className="gf-button gf-debug-button"
-            disabled={p.compiler.running}
+            type="button"
+            className="pg-btn"
+            disabled={running}
+            title="Debug: pauses at breakpoints and the first statement"
             onClick={() => {
               setTab("debug");
               p.onRun("debug");
             }}
           >
-            ◉ Debug
+            <DebugIcon />
+            <span className="pg-label">Debug</span>
           </button>
           <button
-            className="gf-button"
-            disabled={!p.compiler.running}
-            onClick={() => p.compiler.stop()}
-          >
-            ■ Stop
-          </button>
-          <span className="gf-toolbar-divider" />
-          <button
-            className="gf-button"
-            disabled={p.compiler.running}
-            onClick={() => p.onRun("check")}
-          >
-            Check
-          </button>
-          <button
-            className="gf-button"
-            disabled={p.compiler.running || locked}
+            type="button"
+            className="pg-btn pg-hide-narrow"
+            disabled={running || locked}
+            title="Format with gofmt"
             onClick={() => p.onRun("format")}
           >
-            Format
+            <FormatIcon />
+            <span className="pg-label">Format</span>
           </button>
           <button
-            className="gf-button"
-            disabled={p.compiler.running}
-            onClick={() => p.onRun("build")}
+            ref={moreButton}
+            type="button"
+            className="pg-btn pg-btn-icon"
+            aria-label="More actions"
+            aria-haspopup="menu"
+            aria-expanded={!!more}
+            onClick={(e) => {
+              if (more) {
+                setMore(null);
+                return;
+              }
+              const box = e.currentTarget.getBoundingClientRect();
+              setMore({ x: box.right, y: box.bottom + 6, align: "end" });
+            }}
           >
-            Build ↓
+            <MoreIcon />
           </button>
-          <button className="gf-button" onClick={p.onExport}>
-            Export ZIP
-          </button>
-          <button className="gf-button gf-share" onClick={() => setTab("room")}>
-            ↗ Share
+          <span className="pg-divider" aria-hidden="true" />
+          <button
+            type="button"
+            className={"pg-btn pg-btn-share" + (shared ? " pg-live" : "")}
+            aria-expanded={shareOpen}
+            aria-controls="pg-share"
+            onClick={() => setShareOpen((v) => !v)}
+          >
+            {shared ? (
+              <span className="pg-live-dot" aria-hidden="true" />
+            ) : (
+              <ShareIcon />
+            )}
+            <span className="pg-label">{shared ? "Live room" : "Share"}</span>
+            {peers.length > 0 && (
+              <span className="pg-faces" aria-label={peers.length + " people"}>
+                {peers.slice(0, 3).map((peer, i) => (
+                  <i
+                    key={peer.name + i}
+                    style={{ background: peer.color }}
+                    title={peer.name}
+                  >
+                    {peer.name.slice(0, 1).toUpperCase()}
+                  </i>
+                ))}
+              </span>
+            )}
           </button>
         </div>
       </header>
-      <div className="gf-session-bar">
-        <span className={p.compiler.running ? "gf-activity" : ""}>
-          {p.compiler.pause
-            ? "● Paused"
-            : p.compiler.running
-              ? "● " + p.compiler.stage
-              : shared
-                ? p.secure
-                  ? "● Encrypted room"
-                  : "● App / MCP room"
-                : "● Local draft"}
-        </span>
-        <span>
-          {shared
-            ? `${role} · expires ${new Date(shared.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-            : "Nothing uploaded until you share"}
-        </span>
-        {p.secure?.peers.map((peer, i) => (
-          <span className="gf-peer" key={peer.name + i}>
-            <i style={{ background: peer.color }} />
-            {peer.name}
-          </span>
-        ))}
-        <a href="/guide#browser-playground">Guide ↗</a>
-      </div>
-      {p.message && (
-        <div className="gf-notice" role="status">
-          <span>{p.message}</span>
-          <button aria-label="Dismiss notice" onClick={() => p.onMessage("")}>
-            ×
-          </button>
-        </div>
-      )}
-      <div className={`gf-main ${filesVisible ? "" : "gf-files-hidden"}`}>
+
+      <div
+        className={
+          "pg-body" +
+          (filesVisible ? " pg-with-files" : "") +
+          (shareOpen ? " pg-with-share" : "")
+        }
+      >
+        {compact && (filesVisible || shareOpen) && (
+          <div
+            className="pg-scrim"
+            aria-hidden="true"
+            onClick={() => {
+              setFilesVisible(false);
+              setShareOpen(false);
+            }}
+          />
+        )}
         {filesVisible && (
-          <aside className="gf-sidebar">
-            <div className="gf-project-heading">
-              <span>▣ playground</span>
-              <button
-                aria-label="Hide file explorer"
-                onClick={() => setFilesVisible(false)}
-              >
-                ‹
-              </button>
-            </div>
+          <aside className="pg-files" aria-label="Project files">
             <ProjectTree
               paths={Object.keys(p.files)}
+              folders={p.folders}
               active={p.active}
               readOnly={locked}
-              onOpen={(path) => p.onOpen(path)}
-              onAction={action}
+              onOpen={(path) => open(path)}
+              onCreate={p.onCreate}
+              onRename={p.onRename}
+              onDelete={(path) => {
+                if (
+                  Object.keys(p.files).some(
+                    (f) => f.startsWith(path + "/") || f === path,
+                  )
+                )
+                  setPendingDelete(path);
+                else p.onDelete(path);
+              }}
+              onDuplicate={p.onDuplicate}
+              onDownload={p.onDownload}
               onMove={p.onMove}
+              onMessage={p.onMessage}
             />
-            <div className="gf-sidebar-bottom">
-              <label>
-                <span>EXAMPLES</span>
-                <select
-                  aria-label="Example project"
-                  value=""
-                  disabled={locked || p.compiler.running}
-                  onChange={(e) => p.onExample(e.target.value)}
-                >
-                  <option value="" disabled>
-                    Open an example…
-                  </option>
-                  {Object.entries(examples).map(([key, e]) => (
-                    <option key={key} value={key}>
-                      {e.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className="gf-button"
-                disabled={locked || p.compiler.running}
-                onClick={() => upload.current?.click()}
-              >
-                ↑ Import ZIP / JSON
+            <div className="pg-files-foot">
+              <span>Saved in this browser</span>
+              <button type="button" className="pg-link" onClick={p.onExport}>
+                Export ZIP
               </button>
-              <input
-                ref={upload}
-                type="file"
-                accept=".zip,.json"
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) p.onImport(file);
-                }}
-              />
-              <p>
-                Your draft is saved in this browser.
-                <br />
-                Export a copy before clearing site data.
-              </p>
             </div>
           </aside>
         )}
-        <section className="gf-editor-stack" aria-label="Go workspace">
-          <div className="gf-file-bar">
-            {!filesVisible && (
-              <button
-                aria-label="Show file explorer"
-                onClick={() => setFilesVisible(true)}
-              >
-                ☷
-              </button>
+
+        <section className="pg-code" aria-label="Go workspace">
+          <div className="pg-tabs" role="tablist" aria-label="Open files">
+            {tabs.map((path) => {
+              const same =
+                tabs.filter((t) => baseName(t) === baseName(path)).length > 1;
+              return (
+                <div
+                  key={path}
+                  className={
+                    "pg-tab" + (path === p.active ? " pg-tab-active" : "")
+                  }
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={path === p.active}
+                    title={path}
+                    onClick={() => p.onOpen(path)}
+                    onAuxClick={(e) => {
+                      if (e.button === 1) closeTab(path);
+                    }}
+                  >
+                    <FileIcon path={path} />
+                    <span>{baseName(path)}</span>
+                    {same && parentOf(path) && <small>{parentOf(path)}</small>}
+                  </button>
+                  {tabs.length > 1 && (
+                    <button
+                      type="button"
+                      className="pg-tab-close"
+                      aria-label={"Close " + path}
+                      onClick={() => closeTab(path)}
+                    >
+                      <CloseIcon />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            {locked && (
+              <span className="pg-tabs-badge">
+                {p.compiler.debugging
+                  ? "Read-only while debugging"
+                  : "View only"}
+              </span>
             )}
-            <span className="gf-file-tab">
-              ‹› <strong>{p.active}</strong>
-              {locked && <small>read only</small>}
-            </span>
-            <div className="gf-editor-tools">
-              <button
-                aria-label="Find in file"
-                onClick={() => setSearch((v) => v + 1)}
-              >
-                ⌕
-              </button>
-              <button
-                aria-label="Decrease editor font"
-                disabled={fontSize <= 11}
-                onClick={() => preference(fontSize - 1, wrap)}
-              >
-                A−
-              </button>
-              <button
-                aria-label="Increase editor font"
-                disabled={fontSize >= 22}
-                onClick={() => preference(fontSize + 1, wrap)}
-              >
-                A+
-              </button>
-              <button
-                aria-pressed={wrap}
-                aria-label="Wrap lines"
-                onClick={() => preference(fontSize, !wrap)}
-              >
-                ↩
-              </button>
-            </div>
           </div>
-          <div className="gf-editor-area">
+          <div className="pg-editor">
             <Editor
               path={p.active}
-              value={p.files[p.active] ?? ""}
+              value={activeText}
               readOnly={locked}
               onChange={p.onEdit}
               onRun={() => p.onRun("run")}
               revealLine={p.revealLine}
               breakpoints={p.breakpoints[p.active] ?? empty}
-              onBreakpoint={(line) => p.onBreakpoint(p.active, line)}
+              onBreakpoint={(n) => p.onBreakpoint(p.active, n)}
               debugLine={
                 p.compiler.pause?.point.file === p.active
                   ? p.compiler.pause.point.line
@@ -467,41 +650,30 @@ export function PlaygroundWorkbench(p: Props) {
               awareness={p.awareness}
               onLimit={() =>
                 p.onMessage(
-                  "This edit exceeds the 128 KiB recovery limit. Split the file or import a smaller example.",
+                  "This edit exceeds the 128 KiB recovery limit. Split the file or import a smaller project.",
                 )
               }
               fontSize={fontSize}
               wrap={wrap}
               searchRequest={search}
-              onSelection={p.onSelection}
+              onSelection={(anchor, head) => {
+                setCaret(head);
+                p.onSelection(anchor, head);
+              }}
               peerCursors={p.peerCursors}
             />
           </div>
-          <div className="gf-editor-status">
-            <span>
-              {totalLines} lines · UTF-8 ·{" "}
-              {p.active.endsWith(".go") ? "Go" : "Text"}
-            </span>
-            <span>Tab: 4 · Ctrl/⌘ + Enter to run</span>
-          </div>
           <div
-            className="gf-dock-resize"
+            className="pg-resize"
             role="separator"
-            aria-label="Resize output panel"
+            aria-label="Resize the results panel"
             aria-orientation="horizontal"
+            aria-valuenow={dockHeight}
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                 e.preventDefault();
-                setOutputHeight((v) =>
-                  Math.max(
-                    130,
-                    Math.min(
-                      window.innerHeight * 0.65,
-                      v + (e.key === "ArrowUp" ? 35 : -35),
-                    ),
-                  ),
-                );
+                resizeDock(e.key === "ArrowUp" ? 35 : -35);
               }
             }}
             onPointerDown={(e) => {
@@ -509,91 +681,94 @@ export function PlaygroundWorkbench(p: Props) {
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
-              if (drag.current !== null) {
-                const delta = drag.current - e.clientY;
-                drag.current = e.clientY;
-                setOutputHeight((v) =>
-                  Math.max(130, Math.min(window.innerHeight * 0.65, v + delta)),
-                );
-              }
+              if (drag.current === null) return;
+              const delta = drag.current - e.clientY;
+              drag.current = e.clientY;
+              resizeDock(delta);
             }}
             onPointerUp={() => {
               drag.current = null;
             }}
           />
-          <div className="gf-dock">
-            <div
-              className="gf-dock-tabs"
-              role="tablist"
-              aria-label="Workspace panels"
-            >
+          <div className="pg-dock">
+            <div className="pg-dock-tabs" role="tablist" aria-label="Results">
               {(
                 [
-                  ["output", "Output"],
-                  ["input", "Input"],
-                  [
-                    "problems",
-                    `Problems${diagnostics.length ? " · " + diagnostics.length : ""}`,
-                  ],
-                  ["debug", `Debug${bpCount ? " · " + bpCount : ""}`],
-                  [
-                    "packages",
-                    `Packages${p.prepared ? " · " + p.prepared.modules.length : ""}`,
-                  ],
-                  ["room", shared ? "Room" : "Share"],
+                  ["output", "Output", 0],
+                  ["input", "Input", p.stdin ? 1 : 0],
+                  ["problems", "Problems", diagnostics.length],
+                  ["debug", "Debug", bpCount],
+                  ["packages", "Packages", p.prepared?.modules.length ?? 0],
                 ] as const
-              ).map(([id, label]) => (
+              ).map(([id, label, count]) => (
                 <button
                   key={id}
-                  id={"gf-tab-" + id}
+                  type="button"
+                  id={"pg-tab-" + id}
                   role="tab"
                   aria-selected={tab === id}
-                  aria-controls={"gf-panel-" + id}
+                  aria-controls="pg-panel"
                   onClick={() => setTab(id)}
                 >
                   {label}
+                  {id !== "input" && count > 0 && (
+                    <span
+                      className={
+                        "pg-count" + (id === "problems" ? " pg-count-warn" : "")
+                      }
+                    >
+                      {count}
+                    </span>
+                  )}
+                  {id === "input" && count > 0 && (
+                    <span className="pg-dot" aria-label="has input" />
+                  )}
                 </button>
               ))}
-              <span className="gf-dock-state" aria-live="polite">
-                {p.compiler.stage}
+              <span
+                className={
+                  "pg-dock-state" +
+                  (p.result
+                    ? p.result.exitCode === 0
+                      ? " pg-ok"
+                      : " pg-bad"
+                    : "")
+                }
+                aria-live="polite"
+              >
+                {running ? "" : summary}
               </span>
             </div>
             <div
-              className="gf-dock-content"
+              className="pg-dock-content"
               role="tabpanel"
-              id={"gf-panel-" + tab}
-              aria-labelledby={"gf-tab-" + tab}
+              id="pg-panel"
+              aria-labelledby={"pg-tab-" + tab}
             >
               {tab === "output" && (
                 <>
-                  <div className="gf-output-heading">
-                    <strong>This browser</strong>
-                    {p.result && (
-                      <span
-                        className={
-                          p.result.exitCode === 0 ? "gf-success" : "gf-failure"
-                        }
-                      >
-                        {p.result.exitCode === 0
-                          ? "✓ Succeeded"
-                          : "Failed / stopped"}{" "}
-                        · {(p.result.durationMs / 1000).toFixed(2)} s ·{" "}
-                        {p.result.source === JSON.stringify(p.files)
-                          ? "current source"
-                          : "older source"}
-                      </span>
-                    )}
-                  </div>
-                  <pre aria-label="Local output">
+                  {running && !p.compiler.debugging && (
+                    <p className="pg-running">
+                      <span className="pg-spinner" aria-hidden="true" />
+                      {p.compiler.stage}
+                    </p>
+                  )}
+                  <pre
+                    aria-label="Program output"
+                    className={
+                      (p.result ? "" : "pg-placeholder") +
+                      (running ? " pg-dim" : "")
+                    }
+                  >
                     {p.result
-                      ? resultText.trim()
-                      : "Choose Run or Test to try your code. Nothing runs automatically."}
+                      ? resultText.trim() || "(no output)"
+                      : `Press Run (${modKey}Enter) or Test. Nothing runs until you do.`}
                   </pre>
                   {p.secure?.runs
                     .slice()
                     .reverse()
                     .map((run) => (
-                      <details key={run.id} className="gf-shared-result">
+                      <details key={run.id} className="pg-shared-result">
                         <summary>
                           {run.name} · {run.phase} ·{" "}
                           {run.succeeded ? "passed" : "failed"} ·{" "}
@@ -611,7 +786,7 @@ export function PlaygroundWorkbench(p: Props) {
                     .slice()
                     .reverse()
                     .map((run) => (
-                      <details key={run.id} className="gf-shared-result">
+                      <details key={run.id} className="pg-shared-result">
                         <summary>
                           {run.device} · {run.phase} · {run.status} · revision{" "}
                           {run.revision}
@@ -628,78 +803,83 @@ export function PlaygroundWorkbench(p: Props) {
                   {p.room?.requests?.some(
                     (r) => r.revision === p.room!.revision,
                   ) && (
-                    <p className="gf-inline-note">
-                      A collaborator requested a run. Review the source, then
-                      choose Run or Test.
+                    <p className="pg-note">
+                      A collaborator asked for a run. Read the source, then
+                      press Run or Test.
                     </p>
                   )}
                 </>
               )}
               {tab === "input" && (
-                <label className="gf-input-label">
-                  Standard input
+                <label className="pg-input">
+                  <span>Standard input</span>
                   <textarea
-                    aria-label="Standard input"
                     value={p.stdin}
                     onChange={(e) => p.onStdin(e.target.value)}
                     maxLength={65536}
-                    placeholder="Input for fmt.Scan or bufio.Scanner…"
+                    spellCheck={false}
+                    placeholder={
+                      "Lines for fmt.Scan or bufio.Scanner, for example:\nGopher"
+                    }
                   />
                   <small>
-                    Provided when Run starts, followed by EOF. Not uploaded to a
-                    room.
+                    Given to the program when Run starts, followed by end of
+                    input. Never uploaded to a room.
                   </small>
                 </label>
               )}
-              {tab === "problems" && (
-                <>
-                  <h2>Go diagnostics</h2>
-                  {diagnostics.length ? (
-                    diagnostics.map((m, i) => (
-                      <button
-                        className="gf-diagnostic"
-                        key={i}
-                        onClick={() => p.onOpen(m[1], Number(m[2]))}
-                      >
-                        <span>
-                          {m[1]}:{m[2]}
-                        </span>
-                        {m[3]}
-                      </button>
-                    ))
-                  ) : (
-                    <p className="gf-muted">
-                      No source diagnostics in the last result. Use Check to
-                      compile without running.
-                    </p>
-                  )}
-                </>
-              )}
+              {tab === "problems" &&
+                (diagnostics.length ? (
+                  <ul className="pg-problems">
+                    {diagnostics.map((m, i) => (
+                      <li key={i}>
+                        <button
+                          type="button"
+                          onClick={() => p.onOpen(m[1], Number(m[2]))}
+                        >
+                          <span>
+                            {m[1]}:{m[2]}
+                          </span>
+                          {m[3]}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="pg-quiet">
+                    No problems in the last result. Check compiles without
+                    running.
+                  </p>
+                ))}
               {tab === "debug" && (
-                <>
-                  <div className="gf-debug-controls">
+                <div className="pg-debug">
+                  <div className="pg-debug-controls">
                     {p.compiler.pause ? (
                       <>
                         <button
-                          className="gf-button gf-primary"
+                          type="button"
+                          className="pg-chip pg-chip-strong"
                           onClick={() => p.compiler.command("continue")}
                         >
-                          ▶ Continue
+                          Continue
                         </button>
                         <button
-                          className="gf-button"
-                          onClick={() => p.compiler.command("into")}
-                        >
-                          Step into
-                        </button>
-                        <button
-                          className="gf-button"
+                          type="button"
+                          className="pg-chip"
                           onClick={() => p.compiler.command("over")}
                         >
                           Step over
                         </button>
                         <button
-                          className="gf-button"
+                          type="button"
+                          className="pg-chip"
+                          onClick={() => p.compiler.command("into")}
+                        >
+                          Step into
+                        </button>
+                        <button
+                          type="button"
+                          className="pg-chip"
                           onClick={() => p.compiler.command("out")}
                         >
                           Step out
@@ -707,42 +887,48 @@ export function PlaygroundWorkbench(p: Props) {
                       </>
                     ) : p.compiler.debugging ? (
                       <button
-                        className="gf-button"
+                        type="button"
+                        className="pg-chip"
                         onClick={p.compiler.requestPause}
                       >
-                        Ⅱ Pause
+                        Pause
                       </button>
                     ) : (
                       <button
-                        className="gf-button gf-debug-button"
-                        disabled={p.compiler.running}
+                        type="button"
+                        className="pg-chip pg-chip-strong"
+                        disabled={running}
                         onClick={() => p.onRun("debug")}
                       >
-                        ◉ Start Debug
+                        Start debugging
                       </button>
                     )}
                     {p.compiler.debugging && (
                       <button
-                        className="gf-button"
+                        type="button"
+                        className="pg-chip"
                         onClick={() => p.compiler.stop()}
                       >
-                        ■ Stop
+                        Stop
                       </button>
                     )}
+                    <span className="pg-debug-where">
+                      {p.compiler.pause
+                        ? `${p.compiler.pause.reason} · ${p.compiler.pause.point.file}:${p.compiler.pause.point.line} · goroutine ${p.compiler.pause.goroutine}`
+                        : p.compiler.debugging
+                          ? "Running the debug snapshot…"
+                          : "Click left of a line number to add a breakpoint."}
+                    </span>
                   </div>
-                  <p className="gf-debug-location">
-                    {p.compiler.pause
-                      ? `${p.compiler.pause.reason} · ${p.compiler.pause.point.file}:${p.compiler.pause.point.line} · goroutine ${p.compiler.pause.goroutine}`
-                      : p.compiler.debugging
-                        ? "Running the immutable debug snapshot."
-                        : "Click beside a line number to set a breakpoint. Debug pauses at the first statement."}
-                  </p>
-                  <div className="gf-debug-columns">
+                  <div className="pg-debug-columns">
                     <section>
-                      <h3>CALL STACK</h3>
+                      <h3>Call stack</h3>
                       {p.compiler.pause?.frames.map((f, i) => (
                         <button
-                          className={`gf-stack-frame ${frame === i ? "gf-frame-selected" : ""}`}
+                          type="button"
+                          className={
+                            "pg-frame" + (frame === i ? " pg-frame-on" : "")
+                          }
                           key={f.id + ":" + i}
                           onClick={() => {
                             setFrame(i);
@@ -756,27 +942,21 @@ export function PlaygroundWorkbench(p: Props) {
                         </button>
                       ))}
                       {!p.compiler.pause && (
-                        <p className="gf-muted">No paused frames</p>
+                        <p className="pg-quiet">Nothing paused.</p>
                       )}
                     </section>
                     <section>
                       <h3>
-                        LOCALS
+                        Locals
                         {currentFrame ? " · " + currentFrame.function : ""}
                       </h3>
                       {p.compiler.pause && frame === 0 ? (
-                        <table className="gf-locals">
-                          <thead>
-                            <tr>
-                              <th>Name</th>
-                              <th>Value</th>
-                            </tr>
-                          </thead>
+                        <table className="pg-locals">
                           <tbody>
                             {Object.entries(p.compiler.pause.locals).map(
                               ([key, value]) => (
                                 <tr key={key}>
-                                  <td>{key}</td>
+                                  <th scope="row">{key}</th>
                                   <td>{value}</td>
                                 </tr>
                               ),
@@ -784,403 +964,642 @@ export function PlaygroundWorkbench(p: Props) {
                           </tbody>
                         </table>
                       ) : (
-                        <p className="gf-muted">
+                        <p className="pg-quiet">
                           {frame > 0
-                            ? "Caller-frame locals are not captured. Select the current frame."
-                            : "Pause to inspect current-frame values."}
+                            ? "Only the current frame's values are captured."
+                            : "Pause to see the current frame's values."}
                         </p>
                       )}
                     </section>
-                  </div>
-                  <details className="gf-breakpoints">
-                    <summary>Breakpoints ({bpCount})</summary>
-                    {Object.entries(p.breakpoints).flatMap(([file, lines]) =>
-                      lines.map((line) => (
+                    <section>
+                      <h3>Breakpoints</h3>
+                      {Object.entries(p.breakpoints).flatMap(([file, lines]) =>
+                        lines.map((n) => (
+                          <button
+                            type="button"
+                            className="pg-breakpoint"
+                            key={file + n}
+                            disabled={p.compiler.debugging}
+                            onClick={() => p.onOpen(file, n)}
+                          >
+                            <i aria-hidden="true" />
+                            {file}:{n}
+                          </button>
+                        )),
+                      )}
+                      {bpCount ? (
                         <button
-                          key={file + line}
+                          type="button"
+                          className="pg-link"
                           disabled={p.compiler.debugging}
-                          onClick={() => p.onBreakpoint(file, line)}
+                          onClick={p.onClearBreakpoints}
                         >
-                          ● {file}:{line} ×
+                          Remove all
                         </button>
-                      )),
-                    )}
-                    {!!bpCount && (
-                      <button
-                        disabled={p.compiler.debugging}
-                        onClick={p.onClearBreakpoints}
-                      >
-                        Clear all
-                      </button>
-                    )}
-                  </details>
-                  <p className="gf-muted">
-                    Project source only. Bounded values; no watches or variable
-                    mutation. Paused time is excluded from the 30-second run
-                    budget.
+                      ) : (
+                        <p className="pg-quiet">None yet.</p>
+                      )}
+                    </section>
+                  </div>
+                  <p className="pg-quiet">
+                    Project source only. Values are bounded; no watches or
+                    edits. Paused time does not count toward the 30-second run
+                    limit.
                   </p>
-                </>
+                </div>
               )}
               {tab === "packages" && (
-                <>
-                  <div className="gf-panel-heading">
-                    <h2>Go packages</h2>
+                <div className="pg-packages">
+                  <div className="pg-row">
+                    <p>
+                      Reads the exact requirements in{" "}
+                      <button
+                        type="button"
+                        className="pg-link"
+                        onClick={() => p.onOpen("go.mod")}
+                      >
+                        go.mod
+                      </button>
+                      , downloads them from proxy.golang.org and checks go.sum
+                      and the Go checksum database. Your own code is not sent
+                      anywhere.
+                    </p>
                     <button
-                      className="gf-button gf-primary"
-                      disabled={p.compiler.running || locked}
+                      type="button"
+                      className="pg-chip pg-chip-strong"
+                      disabled={running || locked}
                       onClick={() => p.onRun("packages")}
                     >
-                      ↓ Prepare packages
+                      Prepare packages
                     </button>
                   </div>
-                  <p>
-                    Reads exact public requirements from{" "}
-                    <button
-                      className="gf-inline-button"
-                      onClick={() => p.onOpen("go.mod")}
-                    >
-                      go.mod
-                    </button>
-                    . Downloads from proxy.golang.org, verifies go.sum and the
-                    signed Go checksum log, then caches compatible source on
-                    this device. Your program source is not sent.
-                  </p>
                   {p.preparedStale && (
-                    <p className="gf-inline-note">
-                      The manifest changed. Prepare again before using this
-                      dependency set.
+                    <p className="pg-note">
+                      go.mod changed. Prepare again before you use these
+                      packages.
                     </p>
                   )}
                   {p.prepared?.modules.map((m) => (
-                    <div className="gf-package" key={m.path}>
+                    <div className="pg-package" key={m.path}>
                       <strong>{m.path}</strong>
                       <span>{m.version}</span>
                       <small>✓ {m.checksum}</small>
                     </div>
                   ))}
                   {!p.prepared && (
-                    <p className="gf-muted">
-                      No prepared dependency set in this session. Verified
-                      cached packages are also restored when Run starts.
+                    <p className="pg-quiet">
+                      Nothing prepared in this session. Packages verified
+                      earlier are restored when Run starts.
                     </p>
                   )}
-                  <p className="gf-muted">
-                    24 modules · 512 retained files · 8 MiB source. Pure Go /
-                    WASI only; no cgo, native assembly, registry scripts or
-                    guest networking. Run never installs packages.
+                  <p className="pg-quiet">
+                    Up to 24 modules, 512 files and 8 MiB of source. Pure Go
+                    only: no cgo, assembly or network access from your program.
+                    Run never installs packages.
                   </p>
-                </>
-              )}
-              {tab === "room" && (
-                <>
-                  <div className="gf-panel-heading">
-                    <h2>
-                      {p.secure
-                        ? "Encrypted live room"
-                        : p.room
-                          ? "App / MCP room"
-                          : "Code together"}
-                    </h2>
-                    {shared && (
-                      <span className="gf-success">
-                        {p.secure?.connected || p.connected
-                          ? "Connected"
-                          : "Offline · draft kept"}{" "}
-                        · {role}
-                      </span>
-                    )}
-                  </div>
-                  {!shared ? (
-                    <>
-                      <div className="gf-room-create">
-                        <label>
-                          Room type
-                          <select
-                            aria-label="Room type"
-                            value={encrypted ? "encrypted" : "compatible"}
-                            onChange={(e) =>
-                              setEncrypted(e.target.value === "encrypted")
-                            }
-                          >
-                            <option value="encrypted">
-                              Encrypted · live rooms and JavaScript MCP
-                            </option>
-                            <option value="compatible">
-                              Compatible · iPhone/iPad and remote MCP
-                            </option>
-                          </select>
-                        </label>
-                        <button
-                          className="gf-button gf-share"
-                          disabled={p.compiler.running || p.connecting}
-                          onClick={() => p.onCreate(encrypted)}
-                        >
-                          Create one-hour room
-                        </button>
-                      </div>
-                      <p>
-                        {encrypted
-                          ? "End-to-end encryption and simultaneous text merging, with named cursors and change history. Native GopherForge 1.3.3 and later support it; 1.3.2 uses Compatible rooms."
-                          : "Supports the released iPhone/iPad app and remote Claude/Codex MCP. The relay can read source and Output; source conflicts preserve your local copy."}
-                      </p>
-                      <form
-                        className="gf-room-join"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          p.onJoin(joinLink);
-                        }}
-                      >
-                        <label>
-                          Join with a room link
-                          <input
-                            aria-label="Playground link"
-                            value={joinLink}
-                            onChange={(e) => setJoinLink(e.target.value)}
-                            placeholder="https://gopherforge.app/playground#…"
-                          />
-                        </label>
-                        <button
-                          className="gf-button"
-                          disabled={
-                            !joinLink || p.compiler.running || p.connecting
-                          }
-                        >
-                          Join room
-                        </button>
-                      </form>
-                    </>
-                  ) : (
-                    <>
-                      <p>
-                        You are <strong>{p.nickname}</strong> ·{" "}
-                        <button
-                          className="gf-inline-button"
-                          onClick={p.onRenameSelf}
-                        >
-                          Change nickname
-                        </button>
-                      </p>
-                      <p>
-                        {p.secure
-                          ? "Anyone with an Edit/View link and its encryption key has that role until expiry. The encryption key stays in the link fragment and is not sent to the relay."
-                          : "Share Edit or View deliberately. This compatible room is readable by the relay and uses revision checks."}
-                      </p>
-                      {p.secure && (
-                        <details>
-                          <summary>Connect an agent with encrypted MCP</summary>
-                          <p className="gf-muted">
-                            Install GopherForge&apos;s own JavaScript companion
-                            on the agent&apos;s computer with Node.js 22+. Setup
-                            asks for its nickname and this room&apos;s complete
-                            Edit/View link, and keeps the key client-side.
-                          </p>
-                          <pre>{mcpSetup}</pre>
-                          <button
-                            className="gf-inline-button"
-                            onClick={() => void copy(mcpSetup, "mcp-setup")}
-                          >
-                            {copied === "mcp-setup"
-                              ? "Copied"
-                              : "Copy MCP setup commands"}
-                          </button>
-                          <p className="gf-muted">
-                            The agent can read/edit and show its named cursor.
-                            Run/Test requests appear in Recent changes; you
-                            review and press the local button.
-                          </p>
-                          <a href="/guide/mcp#encrypted-setup">
-                            Encrypted MCP, npm and client configuration →
-                          </a>
-                        </details>
-                      )}
-                      {p.room && (
-                        <details>
-                          <summary>
-                            Connect an AI with compatible remote MCP
-                          </summary>
-                          <p className="gf-muted">
-                            Use a compatible MCP client. Share Edit for changes
-                            or View for reading; keep Owner private.
-                          </p>
-                          <p>
-                            <code>https://gopherforge.app/mcp</code>{" "}
-                            <button
-                              className="gf-inline-button"
-                              onClick={() =>
-                                void copy(
-                                  "https://gopherforge.app/mcp",
-                                  "mcp-endpoint",
-                                )
-                              }
-                            >
-                              {copied === "mcp-endpoint"
-                                ? "Copied"
-                                : "Copy endpoint"}
-                            </button>
-                          </p>
-                          <p className="gf-muted">
-                            Ask the assistant to call playground_join with a
-                            nickname, read the current revision, make a small
-                            patch and request Test. You review the change and
-                            press Test locally.
-                          </p>
-                          <a href="/guide/mcp">
-                            Complete connection and sharing guide →
-                          </a>
-                        </details>
-                      )}
-                      {!!(
-                        p.secure?.changes.length || p.room?.changes?.length
-                      ) && (
-                        <details>
-                          <summary>Recent changes</summary>
-                          {(p.secure?.changes ?? p.room?.changes ?? [])
-                            .slice(-8)
-                            .reverse()
-                            .map((change) => (
-                              <p className="gf-muted" key={change.id}>
-                                <strong>{change.name}</strong>{" "}
-                                {change.kind === "request run"
-                                  ? "requested Run for"
-                                  : change.kind === "request test"
-                                    ? "requested Test for"
-                                    : "changed"}{" "}
-                                {change.paths.join(", ")}
-                              </p>
-                            ))}
-                        </details>
-                      )}
-                      {(["edit", "view"] as const).map(
-                        (role) =>
-                          secureLinks[role] && (
-                            <label className="gf-share-link" key={role}>
-                              {role === "edit" ? "Edit link" : "View link"}
-                              <div>
-                                <input
-                                  aria-label={role + " link"}
-                                  readOnly
-                                  value={
-                                    p.secure
-                                      ? secureLinks[role]
-                                      : location.origin +
-                                        "/playground#cap=" +
-                                        secureLinks[role]
-                                  }
-                                  onFocus={(e) => e.currentTarget.select()}
-                                />
-                                <button
-                                  className="gf-button"
-                                  onClick={() =>
-                                    copy(
-                                      p.secure
-                                        ? secureLinks[role]!
-                                        : location.origin +
-                                            "/playground#cap=" +
-                                            secureLinks[role],
-                                      role,
-                                    )
-                                  }
-                                >
-                                  {copied === role ? "Copied" : "Copy"}
-                                </button>
-                              </div>
-                            </label>
-                          ),
-                      )}
-                      {p.room && (
-                        <>
-                          <button
-                            className="gf-button"
-                            disabled={locked || p.conflict}
-                            onClick={p.onPublish}
-                          >
-                            Publish current edits
-                          </button>
-                          {(p.links.edit ?? p.links.view) && (
-                            <a
-                              className="gf-button"
-                              href={
-                                "gopherforge://playground#cap=" +
-                                (p.links.edit ?? p.links.view)
-                              }
-                            >
-                              Open in app ↗
-                            </a>
-                          )}
-                        </>
-                      )}
-                      <div className="gf-room-actions">
-                        <button
-                          className="gf-button"
-                          disabled={p.compiler.running}
-                          onClick={p.onLeave}
-                        >
-                          Leave · keep source
-                        </button>
-                        {secureLinks.owner && (
-                          <button
-                            className="gf-button"
-                            disabled={p.compiler.running}
-                            onClick={p.onClose}
-                          >
-                            Close room
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-                  {p.conflict && (
-                    <div className="gf-inline-note">
-                      <strong>
-                        Your local draft differs from shared source.
-                      </strong>
-                      <p>
-                        Export your copy, then load the latest version and
-                        reapply your changes.
-                      </p>
-                      <button className="gf-button" onClick={p.onLoadLatest}>
-                        Load latest shared source
-                      </button>
-                    </div>
-                  )}
-                  {!!p.secure?.conflicts && (
-                    <p className="gf-inline-note">
-                      Concurrent file names collided. Both copies were kept
-                      under conflict names; rename or remove the extra copy.
-                    </p>
-                  )}
-                  {!!p.secure?.deleted.length && (
-                    <details>
-                      <summary>
-                        Recover deleted files ({p.secure.deleted.length})
-                      </summary>
-                      {p.secure.deleted.map((f) => (
-                        <button
-                          className="gf-button"
-                          key={f.id}
-                          onClick={() => p.onRestore(f.id)}
-                        >
-                          Restore {f.path}
-                        </button>
-                      ))}
-                    </details>
-                  )}
-                  <p className="gf-muted">
-                    A temporary room is not a backup. Export your source before
-                    expiry. <a href="/guide/mcp">MCP and native setup ↗</a>
-                  </p>
-                </>
+                </div>
               )}
             </div>
           </div>
+          <footer className="pg-status">
+            <span
+              className={
+                "pg-status-mode" +
+                (running ? " pg-busy" : shared ? " pg-shared" : "")
+              }
+            >
+              <i aria-hidden="true" />
+              {p.compiler.pause ? (
+                "Paused"
+              ) : running ? (
+                p.compiler.stage
+              ) : shared ? (
+                `${p.secure ? "Encrypted room" : "App / MCP room"} · ${role} · until ${new Date(
+                  shared.expiresAt,
+                ).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}`
+              ) : (
+                <>
+                  Local draft
+                  <span className="pg-hide-narrow">
+                    &nbsp;· nothing is uploaded until you share
+                  </span>
+                </>
+              )}
+            </span>
+            <span className="pg-status-end">
+              <span>
+                Ln {line}, Col {column}
+              </span>
+              <span>{p.active.endsWith(".go") ? "Go" : "Text"}</span>
+              <span className="pg-hide-narrow">{toolchain.version}</span>
+            </span>
+          </footer>
         </section>
+
+        {shareOpen && (
+          <aside
+            id="pg-share"
+            className="pg-share"
+            aria-label="Share and collaborate"
+          >
+            <div className="pg-share-head">
+              <h2>
+                {p.secure
+                  ? "Encrypted live room"
+                  : p.room
+                    ? "App / MCP room"
+                    : "Code together"}
+              </h2>
+              <button
+                type="button"
+                className="pg-btn pg-btn-icon pg-btn-ghost"
+                aria-label="Close the share panel"
+                onClick={() => setShareOpen(false)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+            {!shared ? (
+              <>
+                <p>
+                  Open a one-hour room and send its link. Everyone edits the
+                  same files with named cursors. Run and Test still need each
+                  person&apos;s own button press.
+                </p>
+                <fieldset className="pg-choices">
+                  <legend>Room type</legend>
+                  <label
+                    className={"pg-choice" + (encrypted ? " pg-choice-on" : "")}
+                  >
+                    <input
+                      type="radio"
+                      name="pg-room"
+                      checked={encrypted}
+                      onChange={() => setEncrypted(true)}
+                    />
+                    <span>
+                      <strong>Encrypted</strong>
+                      <small>
+                        End-to-end encrypted with live merging and change
+                        history. The key stays in the link. GopherForge 1.3.3
+                        and later, and the JavaScript MCP companion.
+                      </small>
+                    </span>
+                  </label>
+                  <label
+                    className={
+                      "pg-choice" + (!encrypted ? " pg-choice-on" : "")
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name="pg-room"
+                      checked={!encrypted}
+                      onChange={() => setEncrypted(false)}
+                    />
+                    <span>
+                      <strong>Compatible</strong>
+                      <small>
+                        For GopherForge 1.3.2 and remote MCP clients. The relay
+                        can read the source and output.
+                      </small>
+                    </span>
+                  </label>
+                </fieldset>
+                <button
+                  type="button"
+                  className="pg-btn pg-btn-primary pg-wide"
+                  disabled={running || p.connecting}
+                  onClick={() => p.onCreateRoom(encrypted)}
+                >
+                  Create a one-hour room
+                </button>
+                <form
+                  className="pg-join"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    p.onJoin(joinLink);
+                  }}
+                >
+                  <label htmlFor="pg-join-link">Or join with a link</label>
+                  <div>
+                    <input
+                      id="pg-join-link"
+                      value={joinLink}
+                      onChange={(e) => setJoinLink(e.target.value)}
+                      placeholder="https://gopherforge.app/playground#…"
+                    />
+                    <button
+                      type="submit"
+                      className="pg-btn"
+                      disabled={!joinLink || running || p.connecting}
+                    >
+                      Join
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
+                <p
+                  className={
+                    "pg-pill" +
+                    (p.secure?.connected || p.connected ? "" : " pg-pill-off")
+                  }
+                >
+                  {p.secure?.connected || p.connected
+                    ? "Connected"
+                    : "Offline · your draft is kept"}{" "}
+                  · {role}
+                </p>
+                <div className="pg-people">
+                  <h3>People</h3>
+                  <p>
+                    <strong>{p.nickname || "You"}</strong> (you) ·{" "}
+                    <button
+                      type="button"
+                      className="pg-link"
+                      onClick={p.onRenameSelf}
+                    >
+                      Change name
+                    </button>
+                  </p>
+                  {peers.map((peer, i) => (
+                    <p key={peer.name + i}>
+                      <i
+                        style={{ background: peer.color }}
+                        aria-hidden="true"
+                      />
+                      {peer.name}
+                    </p>
+                  ))}
+                  {p.room?.participants.map((peer, i) => (
+                    <p key={peer.name + i}>
+                      <i aria-hidden="true" />
+                      {peer.name} <small>{peer.kind}</small>
+                    </p>
+                  ))}
+                </div>
+                {(["edit", "view"] as const).map(
+                  (kind) =>
+                    secureLinks[kind] && (
+                      <div className="pg-link-field" key={kind}>
+                        <label htmlFor={"pg-link-" + kind}>
+                          {kind === "edit" ? "Edit link" : "View link"}
+                        </label>
+                        <div>
+                          <input
+                            id={"pg-link-" + kind}
+                            readOnly
+                            value={
+                              p.secure
+                                ? secureLinks[kind]
+                                : location.origin +
+                                  "/playground#cap=" +
+                                  secureLinks[kind]
+                            }
+                            onFocus={(e) => e.currentTarget.select()}
+                          />
+                          <button
+                            type="button"
+                            className="pg-btn"
+                            onClick={() =>
+                              copy(
+                                p.secure
+                                  ? secureLinks[kind]!
+                                  : location.origin +
+                                      "/playground#cap=" +
+                                      secureLinks[kind],
+                                kind,
+                              )
+                            }
+                          >
+                            {copied === kind ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                      </div>
+                    ),
+                )}
+                <p className="pg-quiet">
+                  {p.secure
+                    ? "Anyone with a link has its role until the room expires. The encryption key stays in the link and is never sent to the relay."
+                    : "Share Edit or View on purpose and keep Owner to yourself. This room is readable by the relay."}
+                </p>
+                {p.secure && (
+                  <details className="pg-details">
+                    <summary>Connect an AI agent (encrypted MCP)</summary>
+                    <p>
+                      Install GopherForge&apos;s JavaScript companion on the
+                      agent&apos;s computer (Node.js 22 or later). Setup asks
+                      for a nickname and this room&apos;s Edit or View link, and
+                      keeps the key on that computer.
+                    </p>
+                    <pre>{mcpSetup}</pre>
+                    <button
+                      type="button"
+                      className="pg-link"
+                      onClick={() => void copy(mcpSetup, "mcp-setup")}
+                    >
+                      {copied === "mcp-setup"
+                        ? "Copied"
+                        : "Copy the setup commands"}
+                    </button>
+                    <p>
+                      The agent can read, edit and show its cursor. Its Run or
+                      Test requests appear under Recent changes; you review them
+                      and press the button yourself.{" "}
+                      <a href="/guide/mcp#encrypted-setup">
+                        Encrypted MCP setup
+                      </a>
+                    </p>
+                  </details>
+                )}
+                {p.room && (
+                  <details className="pg-details">
+                    <summary>Connect an AI agent (remote MCP)</summary>
+                    <p>
+                      <code>https://gopherforge.app/mcp</code>{" "}
+                      <button
+                        type="button"
+                        className="pg-link"
+                        onClick={() =>
+                          void copy(
+                            "https://gopherforge.app/mcp",
+                            "mcp-endpoint",
+                          )
+                        }
+                      >
+                        {copied === "mcp-endpoint" ? "Copied" : "Copy"}
+                      </button>
+                    </p>
+                    <p>
+                      Ask the assistant to call playground_join with a nickname,
+                      read the current revision, make a small change and request
+                      Test. You review it and press Test here.{" "}
+                      <a href="/guide/mcp">MCP guide</a>
+                    </p>
+                  </details>
+                )}
+                {!!(p.secure?.changes.length || p.room?.changes?.length) && (
+                  <details className="pg-details" open>
+                    <summary>Recent changes</summary>
+                    {(p.secure?.changes ?? p.room?.changes ?? [])
+                      .slice(-8)
+                      .reverse()
+                      .map((change) => (
+                        <p key={change.id}>
+                          <strong>{change.name}</strong>{" "}
+                          {change.kind === "request run"
+                            ? "asked for Run on"
+                            : change.kind === "request test"
+                              ? "asked for Test on"
+                              : "changed"}{" "}
+                          {change.paths.join(", ")}
+                        </p>
+                      ))}
+                  </details>
+                )}
+                {p.conflict && (
+                  <div className="pg-note">
+                    <strong>Your draft differs from the shared source.</strong>
+                    <p>
+                      Export your copy, then load the latest version and reapply
+                      your change.
+                    </p>
+                    <button
+                      type="button"
+                      className="pg-btn"
+                      onClick={p.onLoadLatest}
+                    >
+                      Load the latest shared source
+                    </button>
+                  </div>
+                )}
+                {!!p.secure?.conflicts && (
+                  <p className="pg-note">
+                    Two people created the same file name. Both copies were kept
+                    under conflict names; rename or remove one.
+                  </p>
+                )}
+                {!!p.secure?.deleted.length && (
+                  <details className="pg-details">
+                    <summary>
+                      Recover deleted files ({p.secure.deleted.length})
+                    </summary>
+                    {p.secure.deleted.map((f) => (
+                      <button
+                        type="button"
+                        className="pg-btn"
+                        key={f.id}
+                        onClick={() => p.onRestore(f.id)}
+                      >
+                        Restore {f.path}
+                      </button>
+                    ))}
+                  </details>
+                )}
+                <div className="pg-share-actions">
+                  {p.room && (
+                    <button
+                      type="button"
+                      className="pg-btn"
+                      disabled={locked || p.conflict}
+                      onClick={p.onPublish}
+                    >
+                      Publish edits
+                    </button>
+                  )}
+                  {p.room && (p.links.edit ?? p.links.view) && (
+                    <a
+                      className="pg-btn"
+                      href={
+                        "gopherforge://playground#cap=" +
+                        (p.links.edit ?? p.links.view)
+                      }
+                    >
+                      Open in the app
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="pg-btn"
+                    disabled={running}
+                    onClick={p.onLeave}
+                  >
+                    Leave, keep the files
+                  </button>
+                  {secureLinks.owner && (
+                    <button
+                      type="button"
+                      className="pg-btn pg-btn-danger"
+                      disabled={running}
+                      onClick={p.onClose}
+                    >
+                      Close the room
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+            <p className="pg-quiet">
+              A room is not a backup: export a ZIP before it expires.{" "}
+              <a href="/guide/mcp">Rooms, MCP and the app</a>
+            </p>
+          </aside>
+        )}
       </div>
+
+      {p.message && (
+        <div className="pg-toast" role="status">
+          <span>{p.message}</span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => p.onMessage("")}
+          >
+            <CloseIcon />
+          </button>
+        </div>
+      )}
+      {more && (
+        <PopoverMenu
+          label="More actions"
+          items={moreItems}
+          at={more}
+          anchor={moreButton.current}
+          onClose={() => setMore(null)}
+        />
+      )}
+      <input
+        ref={upload}
+        type="file"
+        accept=".zip,.json"
+        hidden
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) p.onImport(file);
+        }}
+      />
+
+      {newProject && (
+        <Modal label="New project" onClose={() => setNewProject(null)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              p.onNewProject(newProject);
+              setNewProject(null);
+            }}
+          >
+            <h2>Start a new project</h2>
+            <p>
+              This replaces the files in the editor.{" "}
+              <button type="button" className="pg-link" onClick={p.onExport}>
+                Export a ZIP
+              </button>{" "}
+              first to keep them.
+            </p>
+            <fieldset className="pg-choices">
+              <legend className="pg-sr-only">Starting point</legend>
+              {(Object.keys(starters) as StarterKind[]).map((key) => (
+                <label
+                  key={key}
+                  className={
+                    "pg-choice" + (newProject === key ? " pg-choice-on" : "")
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="pg-starter"
+                    checked={newProject === key}
+                    onChange={() => setNewProject(key)}
+                  />
+                  <span>
+                    <strong>{starters[key].label}</strong>
+                    <small>{starters[key].detail}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <div className="pg-modal-actions">
+              <button
+                type="button"
+                className="pg-btn"
+                onClick={() => setNewProject(null)}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="pg-btn pg-btn-primary">
+                Create project
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {pendingDelete && (
+        <Modal label="Delete" onClose={() => setPendingDelete(null)}>
+          <h2>Delete {baseName(pendingDelete)}?</h2>
+          <p>
+            {deleting.length > 1 || !Object.hasOwn(p.files, pendingDelete)
+              ? `${pendingDelete}/ and the ${deleting.length} ${deleting.length === 1 ? "file" : "files"} in it will be removed.`
+              : `${pendingDelete} will be removed.`}{" "}
+            {p.secure
+              ? "Encrypted rooms keep deleted files for recovery."
+              : "Export a ZIP first if you might need it."}
+          </p>
+          <div className="pg-modal-actions">
+            <button
+              type="button"
+              className="pg-btn"
+              autoFocus
+              onClick={() => setPendingDelete(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="pg-btn pg-btn-danger"
+              onClick={() => {
+                p.onDelete(pendingDelete);
+                setPendingDelete(null);
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </Modal>
+      )}
+      {p.confirmation && (
+        <Modal label="Replace the files" onClose={p.onDismissConfirmation}>
+          <h2>Replace the files?</h2>
+          <p>{p.confirmation.message}</p>
+          <div className="pg-modal-actions">
+            <button
+              type="button"
+              className="pg-btn"
+              onClick={p.onDismissConfirmation}
+            >
+              Keep my files
+            </button>
+            <button
+              type="button"
+              className="pg-btn pg-btn-primary"
+              onClick={() => {
+                p.confirmation!.action();
+                p.onDismissConfirmation();
+              }}
+            >
+              Replace
+            </button>
+          </div>
+        </Modal>
+      )}
       {p.identityRequest && (
-        <dialog
-          ref={identityModal}
-          className="gf-modal"
-          onCancel={p.onCancelIdentity}
-        >
+        <Modal label="Your name" onClose={p.onCancelIdentity}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -1193,17 +1612,15 @@ export function PlaygroundWorkbench(p: Props) {
               }
             }}
           >
-            <h2>How should we call you?</h2>
+            <h2>What should others call you?</h2>
             <p>
-              {p.identityRequest.reason}. Your nickname appears beside your
-              cursor and changes. It is a display label, not a verified
-              identity.
+              {p.identityRequest.reason}. The name appears beside your cursor
+              and your changes. It is a label, not a verified identity.
             </p>
-            <label>
-              Nickname
+            <label className="pg-field">
+              <span>Nickname</span>
               <input
                 autoFocus
-                aria-label="Nickname"
                 maxLength={32}
                 value={identityName}
                 onChange={(e) => setIdentityName(e.target.value)}
@@ -1211,104 +1628,25 @@ export function PlaygroundWorkbench(p: Props) {
                 placeholder="For example, Alex"
               />
             </label>
-            {identityError && <p role="alert">{identityError}</p>}
-            <div className="gf-modal-actions">
+            {identityError && (
+              <p className="pg-error" role="alert">
+                {identityError}
+              </p>
+            )}
+            <div className="pg-modal-actions">
               <button
-                className="gf-button"
                 type="button"
+                className="pg-btn"
                 onClick={p.onCancelIdentity}
               >
                 Cancel
               </button>
-              <button className="gf-button gf-primary" type="submit">
+              <button type="submit" className="pg-btn pg-btn-primary">
                 Continue
               </button>
             </div>
           </form>
-        </dialog>
-      )}
-      {p.confirmation && (
-        <dialog
-          ref={modal}
-          className="gf-modal"
-          onCancel={p.onDismissConfirmation}
-        >
-          <h2>Replace source?</h2>
-          <p>{p.confirmation.message}</p>
-          <div className="gf-modal-actions">
-            <button className="gf-button" onClick={p.onDismissConfirmation}>
-              Keep current source
-            </button>
-            <button
-              className="gf-button gf-primary"
-              onClick={() => {
-                p.confirmation!.action();
-                p.onDismissConfirmation();
-              }}
-            >
-              Replace source
-            </button>
-          </div>
-        </dialog>
-      )}
-      {fileDialog && (
-        <dialog
-          ref={fileModal}
-          className="gf-modal"
-          onCancel={() => setFileDialog(null)}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              p.onFileAction(
-                fileDialog.action,
-                fileDialog.path,
-                fileDialog.value,
-              );
-              setFileDialog(null);
-            }}
-          >
-            <h2>
-              {fileDialog.action === "delete"
-                ? "Delete source?"
-                : fileDialog.action === "rename"
-                  ? "Rename / move"
-                  : fileDialog.action === "duplicate"
-                    ? "Duplicate file"
-                    : "Create source"}
-            </h2>
-            {fileDialog.action === "delete" ? (
-              <p>
-                Delete {fileDialog.path} and its contents? Export a copy if you
-                need it. Encrypted rooms also keep deleted files in recovery.
-              </p>
-            ) : (
-              <label>
-                Relative path
-                <input
-                  autoFocus
-                  value={fileDialog.value}
-                  onChange={(e) =>
-                    setFileDialog({ ...fileDialog, value: e.target.value })
-                  }
-                  placeholder="mathx/math.go"
-                />
-              </label>
-            )}
-            <div className="gf-modal-actions">
-              <button
-                className="gf-button"
-                type="button"
-                onClick={() => setFileDialog(null)}
-              >
-                Cancel
-              </button>
-              <button className="gf-button gf-primary" type="submit">
-                {fileDialog.action === "delete" ? "Delete" : "Save"}
-              </button>
-            </div>
-          </form>
-        </dialog>
+        </Modal>
       )}
     </div>
   );

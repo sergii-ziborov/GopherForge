@@ -7,27 +7,55 @@ import { pageMetadata } from "@/lib/page-metadata";
 export const metadata: Metadata = pageMetadata(
   "/playground",
   "Online Go Playground — Run, Debug & Collaborate",
-  "Run, debug, test and format Go locally in your browser. Edit multiple files, prepare Go modules and connect your AI agent through GopherForge's encrypted MCP.",
+  "Run, test, debug and format Go in your browser. Create files, folders and packages, use Go modules, and code together in encrypted rooms or with your AI agent.",
 );
 export default function PlaygroundPage() {
   return (
     <>
       <Playground />
-      <section className="page">
-        <h2>A Go compiler in your browser</h2>
-        <p>
-          Write a multi-file Go project, run tests, step through source and
-          inspect Output. Compilation and execution happen locally in a browser
-          worker. Your draft stays on this device until you deliberately share
-          it. No account is required.
+      <section className="pg-about" aria-labelledby="pg-about-title">
+        <p className="eyebrow">GO PLAYGROUND · RUNS ON YOUR DEVICE</p>
+        <h2 id="pg-about-title">
+          A Go compiler <em>in your browser</em>
+        </h2>
+        <p className="pg-about-lede">
+          Write a real multi-file Go project, run it, test it and step through
+          it. The Go 1.27 compiler runs locally in a browser worker, so your
+          code is not uploaded until you deliberately share a room. No account
+          is needed, and your draft stays in this browser.
         </p>
-        <p>
-          Encrypted rooms connect browser participants, native GopherForge 1.3.3
-          or newer and your agent through the{" "}
-          <Link href="/guide/mcp">GopherForge JavaScript MCP companion</Link>.
-          See the <Link href="/guide#browser-playground">Playground guide</Link>{" "}
-          for limits, packages and recovery, or start with{" "}
-          <Link href="/learn/units/core">Go fundamentals</Link>.
+        <div className="pg-about-grid">
+          <div>
+            <h3>Files, folders and packages</h3>
+            <p>
+              Create files, folders and Go packages straight in the file tree.
+              New files get the right package clause, test files get a test to
+              fill in, and a package is importable as soon as it exists.
+            </p>
+          </div>
+          <div>
+            <h3>Run, test and debug</h3>
+            <p>
+              Run with standard input, run go test, check, gofmt and build a
+              .wasm file. The debugger pauses at breakpoints and shows the call
+              stack and local values.
+            </p>
+          </div>
+          <div>
+            <h3>Code together</h3>
+            <p>
+              Share an end-to-end encrypted one-hour room with named cursors, or
+              connect an AI agent through the{" "}
+              <Link href="/guide/mcp">GopherForge MCP companion</Link>. Code
+              only runs when someone presses Run on their own device.
+            </p>
+          </div>
+        </div>
+        <p className="small-note" style={{ marginTop: 28 }}>
+          Limits, packages and recovery are in the{" "}
+          <Link href="/guide#browser-playground">Playground guide</Link>. New to
+          Go? Start with <Link href="/learn/units/core">Go fundamentals</Link>{" "}
+          or browse the <Link href="/templates">project templates</Link>.
         </p>
       </section>
       <StructuredData
