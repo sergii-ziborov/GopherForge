@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ProjectTree, type CreateKind } from "./ProjectTree";
 import { DatabaseView } from "./PlaygroundDatabase";
+import FlightReplay, { decodeFlight } from "./FlightReplay";
 import {
   PopoverMenu,
   type MenuItem,
@@ -287,6 +288,14 @@ export function PlaygroundWorkbench(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.message]);
 
+  const flights = useMemo(
+    () =>
+      Object.entries(p.result?.flights ?? {}).flatMap(([path, bytes]) => {
+        const recording = decodeFlight(bytes);
+        return recording ? [{ path, recording }] : [];
+      }),
+    [p.result],
+  );
   const resultText = (p.result?.stdout ?? "") + "\n" + (p.result?.stderr ?? ""),
     diagnostics = [
       ...resultText.matchAll(
@@ -782,6 +791,14 @@ export function PlaygroundWorkbench(p: Props) {
                       {p.compiler.stage}
                     </p>
                   )}
+                  {!running &&
+                    flights.map((f) => (
+                      <FlightReplay
+                        key={f.path + p.result!.durationMs}
+                        name={f.path}
+                        recording={f.recording}
+                      />
+                    ))}
                   <pre
                     aria-label="Program output"
                     className={

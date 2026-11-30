@@ -13,7 +13,7 @@ export const templateURL = (id: string) =>
   `${templatesURL}/${encodeURIComponent(id)}`;
 
 export const templateStatus = (t: { available: string }) =>
-  t.available === "now" ? "In the app now" : "Coming in 1.3.5";
+  t.available === "now" ? "In the app now" : "Coming in 1.3.7";
 
 export const codeLanguage = (file: string) =>
   file.endsWith(".go")

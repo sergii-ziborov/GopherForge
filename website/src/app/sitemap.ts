@@ -45,6 +45,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/downloads",
     "/guide/mcp",
     "/playground",
+    "/terminal",
     "/support",
     "/privacy",
     "/terms",
@@ -64,6 +65,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         "/downloads",
         "/guide/mcp",
         "/playground",
+        "/terminal",
         "/privacy",
         "/terms",
       ].includes(path)

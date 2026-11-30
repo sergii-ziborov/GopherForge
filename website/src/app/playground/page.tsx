@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 export const metadata: Metadata = pageMetadata(
   "/playground",
   "Online Go Playground — Run, Debug & Collaborate",
-  "Run, test, debug and format Go in your browser. Start from Gin, chi, Cobra or SQLite templates, edit SQLite databases, use Go modules, and code together in encrypted rooms.",
+  "Run, test, debug and format Go in your browser. Start from Gin, chi, Cobra, SQLite or drone templates, use Go modules, and code together in encrypted rooms.",
 );
 export default function PlaygroundPage() {
   return (
@@ -40,7 +40,9 @@ export default function PlaygroundPage() {
               <Link href="/templates">project templates</Link>: a Gin REST API,
               chi, Cobra, net/http and more. Add a SQLite database from the file
               tree, edit its tables and run SQL beside your Go code. Learn it in
-              the <Link href="/courses/sqlite">SQLite course</Link>.
+              the <Link href="/courses/sqlite">SQLite course</Link>. The Drone
+              flight template flies a simulated quadcopter and replays the
+              flight under Output.
             </p>
           </div>
           <div>

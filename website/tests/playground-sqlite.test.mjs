@@ -307,7 +307,7 @@ test("a ZIP export carries databases and imports them back", () => {
 });
 
 test("every Playground template is a valid project, copied from the app's catalog", () => {
-  assert.equal(catalog.templates.length, 11);
+  assert.equal(catalog.templates.length, 12);
   for (const t of catalog.templates) {
     validateSource(t.files);
     assert.ok(Object.hasOwn(t.files, t.entry), t.id + " has its entry file");
@@ -323,6 +323,10 @@ test("every Playground template is a valid project, copied from the app's catalo
   );
   const sqlite = catalog.templates.find((t) => t.id === "sqlite-app");
   assert.ok(hasSQLiteDriver(sqlite.files, driver));
+  const drone = catalog.templates.find((t) => t.id === "drone-flight");
+  assert.equal(drone.dependency, "drone");
+  assert.match(drone.files["go.mod"], /gopherforge\.app\/drone v0\.0\.0-gopherforge/);
+  assert.ok(drone.files["vendor/gopherforge.app/drone/drone.go"].includes("package drone"));
   if (existsSync(new URL("../GopherForge/Projects/Templates", site)))
     execFileSync(
       "python3",
@@ -331,4 +335,9 @@ test("every Playground template is a valid project, copied from the app's catalo
         cwd: new URL(".", site),
       },
     );
+  // The app's vendored simulator is generated from packages/drone.
+  if (existsSync(new URL("../packages/drone", site)))
+    execFileSync("python3", ["../scripts/sync_drone_vendor.py", "--check"], {
+      cwd: new URL(".", site),
+    });
 });

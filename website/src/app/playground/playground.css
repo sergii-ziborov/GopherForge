@@ -856,6 +856,114 @@
 .pg-note p {
   margin: 6px 0 !important;
 }
+.pg-flight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 8px 14px;
+  max-width: 920px;
+  margin-bottom: 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid #233f3a;
+  border-radius: 12px;
+  background: #0c1a18;
+}
+.pg-flight header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: #d6eadf;
+  font-size: 0.8rem;
+}
+.pg-flight header code {
+  color: #7ea399;
+  font-size: 0.72rem;
+}
+.pg-flight-view {
+  min-width: 0;
+}
+.pg-flight-map {
+  display: block;
+  width: 100%;
+  height: 240px;
+  border-radius: 8px;
+  background: #10211f;
+}
+.pg-flight-alt {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-top: 6px;
+  border-radius: 6px;
+  background: #10211f;
+}
+.pg-flight-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.pg-flight-hud {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font:
+    0.76rem ui-monospace,
+    monospace;
+}
+.pg-flight-stat {
+  display: contents;
+}
+.pg-flight-stat span {
+  color: #7ea399;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+}
+.pg-flight-stat b {
+  color: #d6eadf;
+  font-weight: 600;
+}
+.pg-flight-event {
+  margin: 0 !important;
+  color: #e5b567;
+  font:
+    0.72rem/1.45 ui-monospace,
+    monospace;
+}
+.pg-flight-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+.pg-flight-controls button,
+.pg-flight-controls select {
+  min-width: 32px;
+  height: 28px;
+  border: 1px solid #2c4c46;
+  border-radius: 7px;
+  background: #142a27;
+  color: #d6eadf;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.pg-flight-controls input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--gf-accent);
+}
+@media (max-width: 640px) {
+  .pg-flight {
+    grid-template-columns: 1fr;
+  }
+  .pg-flight-hud {
+    grid-template-columns: repeat(5, auto);
+  }
+  .pg-flight-stat {
+    display: block;
+  }
+}
 .pg-shared-result {
   margin-top: 10px;
   padding-top: 8px;

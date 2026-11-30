@@ -157,10 +157,17 @@ test("dedicated courses cover their units, link real lessons and match the app c
     build59.find((c) => c.id === "sqlite")?.fileName,
     "sqlite-2026-11-29.1.gfcourse.json",
   );
+  // Build 61 (1.3.6) pins SQLite 2026-11-30.1 and no Kubernetes course yet.
+  const build61 = await read("../src/content/course-downloads-1.3.6-61.json");
+  assert.equal(
+    build61.find((c) => c.id === "sqlite")?.fileName,
+    "sqlite-2026-11-30.1.gfcourse.json",
+  );
+  assert.equal(build61.some((c) => c.id === "kubernetes"), false);
   const { directions } = await import("../src/lib/course-map.ts");
   assert.deepEqual(
     data.courses.map((c) => c.id),
-    ["gin", "blockchain", "security", "gamedev", "sqlite"],
+    ["gin", "blockchain", "security", "gamedev", "sqlite", "kubernetes", "drones"],
   );
   const owned = data.courses.flatMap((c) => c.units);
   assert.equal(new Set(owned).size, owned.length);
@@ -200,6 +207,7 @@ test("dedicated courses cover their units, link real lessons and match the app c
     ...build57,
     ...build58,
     ...build59,
+    ...build61,
     ...catalog,
   ]) {
     const file = (name) =>

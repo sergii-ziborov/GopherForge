@@ -3,13 +3,14 @@ import courses from "@/content/course-downloads.json";
 import current from "@/content/course-downloads-1.3.3.json";
 import build58 from "@/content/course-downloads-1.3.4-58.json";
 import build59 from "@/content/course-downloads-1.3.5-59.json";
+import build61 from "@/content/course-downloads-1.3.6-61.json";
 import { pageMetadata } from "@/lib/page-metadata";
 import { Breadcrumbs } from "@/components/StructuredData";
 
 export const metadata = pageMetadata(
   "/downloads",
-  "Complete Go, Gin, SQLite, Security and DevOps Course Downloads",
-  "Download complete GopherForge courses for explicit offline installation: Go, DevOps terminal labs, interview preparation and the dedicated Gin, blockchain, security, game-development and SQLite courses. Versioned files with SHA-256 checksums.",
+  "Complete Go, Gin, SQLite, Kubernetes and Drone Course Downloads",
+  "Download complete GopherForge courses for offline use: Go, DevOps, interview prep, Gin, SQLite, Kubernetes, drones, blockchain, security and games, with SHA-256 checksums.",
 );
 
 type CourseFile = (typeof courses)[number];
@@ -55,10 +56,12 @@ export default function Downloads() {
   const build58Files = new Set(build58.map((c) => c.fileName));
   // Files only 1.3.3 pins; the files it shares with 1.3.4 are listed once.
   const earlier = current.filter((c) => !build58Files.has(c.fileName));
-  // 1.3.5 accepts only the files its own bundled catalog pins.
+  // Each build accepts only the files its own bundled catalog pins.
   const build59Files = new Set(build59.map((c) => c.fileName));
-  const later = build59.filter((c) => !build58Files.has(c.fileName));
-  const next = courses.filter((c) => !build59Files.has(c.fileName));
+  const older = build58.filter((c) => !build59Files.has(c.fileName));
+  const build61Files = new Set(build61.map((c) => c.fileName));
+  const review = build61.filter((c) => !build59Files.has(c.fileName));
+  const next = courses.filter((c) => !build61Files.has(c.fileName));
   return (
     <div className="page downloads-page">
       <Breadcrumbs
@@ -74,40 +77,52 @@ export default function Downloads() {
       </p>
       <p>
         Complete course downloads are part of the App Store app since 1.3.3. The
-        current version, 1.3.4 (58), also installs the dedicated Gin,
-        blockchain, security and game-development courses. The Go compiler stays
-        part of the app.
+        current version, 1.3.5 (59), installs the Go, DevOps and Interview
+        courses and the dedicated Gin, SQLite, blockchain, security and
+        game-development courses. The Go compiler stays part of the app.
       </p>
-      <h2>For 1.3.4</h2>
+      <h2>For 1.3.5</h2>
       <p>
-        Import these files into 1.3.4; the app accepts only the revisions in its
+        Import these files into 1.3.5; the app accepts only the revisions in its
         own pinned catalog. The <Link href="/courses">dedicated courses</Link>{" "}
-        are separate downloads, and the Go course revision no longer carries
-        their units.
+        are separate downloads, and the Go course revision does not carry their
+        units.
       </p>
-      <CourseCards items={build58} />
-      {later.length > 0 && (
+      <CourseCards items={build59} />
+      {review.length > 0 && (
         <>
-          <h2>With 1.3.5, now in App Review</h2>
+          <h2>With 1.3.6, now in App Review</h2>
           <p>
-            The <Link href="/courses/sqlite">SQLite course</Link> installs in
-            1.3.5, together with project templates, SQLite projects and a
-            database browser per project. 1.3.4 (58) does not list it and
-            declines the file on import. Every lesson is already readable on the
+            1.3.6 (61) pins these newer revisions; 1.3.5 declines them on import
+            and keeps the files above. The lessons are already readable on the
             web.
           </p>
-          <CourseCards items={later} />
+          <CourseCards items={review} />
         </>
       )}
       {next.length > 0 && (
         <>
-          <h2>With the next app update</h2>
+          <h2>Planned for 1.3.7</h2>
           <p>
-            These newer revisions install in the app update after 1.3.5. 1.3.5
-            (59) accepts only the files above and declines these on import. The
-            updated lessons are already readable on the web.
+            The <Link href="/courses/kubernetes">Kubernetes</Link> course with
+            its simulated-cluster labs and the{" "}
+            <Link href="/courses/drones">Drones with Go</Link> course install in
+            a later app update. Earlier versions do not list them and decline
+            the files on import. Every lesson is readable on the web; the
+            cluster labs run in the <Link href="/terminal">browser terminal</Link>{" "}
+            and the drone programs in the <a href="/playground">Playground</a>.
           </p>
           <CourseCards items={next} />
+        </>
+      )}
+      {older.length > 0 && (
+        <>
+          <h2>For 1.3.4</h2>
+          <p>
+            If you have not updated from 1.3.4 (58), it pins these revisions;
+            its other files are the same as for 1.3.5.
+          </p>
+          <CourseCards items={older} />
         </>
       )}
       {earlier.length > 0 && (

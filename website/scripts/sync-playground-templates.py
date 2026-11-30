@@ -24,10 +24,12 @@ CATALOG = [
     APP / "Projects/Templates/ProjectTemplateCatalogWeb.swift",
     APP / "Projects/Templates/ProjectTemplateCatalogTools.swift",
     APP / "Projects/Templates/ProjectTemplateCatalogData.swift",
+    APP / "Projects/Templates/ProjectTemplateCatalogRobotics.swift",
 ]
 GIN_VENDOR = APP / "Examples/GoExampleGinVendor.swift"
 GIN_REPLAY = APP / "Examples/GoExampleGinReplay.swift"
 SQLITE_VENDOR = APP / "Examples/GoSQLiteVendor.swift"
+DRONE_VENDOR = APP / "Examples/GoDroneVendor.swift"
 GO_LANGUAGE = APP / "Compiler/Toolchain/GoLanguage.swift"
 
 # The Playground shows databases in Files, not in the app's Project >
@@ -69,6 +71,20 @@ ESCAPES = {"t": "\t", "n": "\n", "r": "\r", '"': '"', "'": "'", "\\": "\\", "0":
 def literal(text, at, values=None):
     """Reads the Swift string literal starting at text[at]; returns (value, end)."""
     values = values or {}
+    if text.startswith('#"""', at):
+        # A raw multi-line literal: no escapes, closed by """#.
+        start = text.index("\n", at) + 1
+        close = re.compile(r'\n([ \t]*)"""#').search(text, start - 1)
+        indent = close.group(1)
+        lines = []
+        for line in text[start : close.start()].split("\n"):
+            if line.strip() == "":
+                lines.append("")
+            elif line.startswith(indent):
+                lines.append(line[len(indent) :])
+            else:
+                raise ValueError("Under-indented line in a raw literal: " + line)
+        return "\n".join(lines), close.end()
     if text.startswith('"""', at):
         start = text.index("\n", at) + 1
         close = re.compile(r'\n([ \t]*)"""').search(text, start - 1)
@@ -189,6 +205,17 @@ def main():
         assert before in sqlite_files[key], (key, before)
         sqlite_files[key] = sqlite_files[key].replace(before, after)
 
+    drone_text = DRONE_VENDOR.read_text()
+    drone_module = re.search(r'static let modulePath = "([^"]+)"', drone_text).group(1)
+    drone_version = re.search(r'static let version = "([^"]+)"', drone_text).group(1)
+    drone_names = {"modulePath": drone_module, "version": drone_version}
+    drone_sources, _ = dictionary(
+        drone_text, re.search(r"static let sources: \[String: String\] = ", drone_text).end(), drone_names
+    )
+    drone_files = {"vendor/" + drone_module + "/" + n: src for n, src in drone_sources.items()}
+    drone_files["vendor/" + drone_module + "/README.md"] = static_string(DRONE_VENDOR, "readme", drone_names)
+    drone_stanza = static_string(DRONE_VENDOR, "modulesStanza", drone_names)
+
     gin_text = GIN_VENDOR.read_text()
     gin_module = re.search(r'static let modulePath = "([^"]+)"', gin_text).group(1)
     gin_version = re.search(r'static let version = "([^"]+)"', gin_text).group(1)
@@ -225,7 +252,13 @@ def main():
                 value, i = values[gin_text[i:end].strip()], end
             out[key] = value
 
-    sections = {"basics": "Basics", "web": "Web and APIs", "commandLine": "Command line", "data": "Data"}
+    sections = {
+        "basics": "Basics",
+        "web": "Web and APIs",
+        "commandLine": "Command line",
+        "data": "Data",
+        "robotics": "Robotics and simulation",
+    }
     order = re.search(r"static let all: \[ProjectTemplate\] = \[(.*?)\]", CATALOG[0].read_text(), re.S).group(1)
     order = [n.strip() for n in order.replace("\n", " ").split(",") if n.strip()]
 
@@ -251,7 +284,7 @@ def main():
                 "summary": field("summary"),
                 "section": section,
                 "entry": field("entryFile"),
-                "dependency": {"bundledGin": "gin", "bundledSQLite": "sqlite"}.get(deps, deps),
+                "dependency": {"bundledGin": "gin", "bundledSQLite": "sqlite", "bundledDrone": "drone"}.get(deps, deps),
             }
             if deps == "none":
                 files["go.mod"] = go_mod(module, minimal_go)
@@ -261,6 +294,10 @@ def main():
                 files["go.mod"] = go_mod(module, minimal_go, [(sqlite_module, sqlite_version, False)])
                 files["vendor/modules.txt"] = stanza
                 files.update(sqlite_files)
+            elif deps == "bundledDrone":
+                files["go.mod"] = go_mod(module, minimal_go, [(drone_module, drone_version, False)])
+                files["vendor/modules.txt"] = drone_stanza
+                files.update(drone_files)
             elif deps == "modules":
                 reqs = [
                     (p, v, i == "true")

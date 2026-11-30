@@ -50,11 +50,13 @@ test("template pages match the app catalog and quote its code verbatim", async (
     web: "web",
     commandLine: "command-line",
     data: "data",
+    robotics: "robotics",
   };
   const dependencies = {
     none: "none",
     bundledGin: "bundled-gin",
     bundledSQLite: "bundled-sqlite",
+    bundledDrone: "bundled-drone",
     modules: "modules",
   };
   for (const t of data.templates) {
@@ -125,7 +127,7 @@ test("templates are in the sitemap, footer and homepage", async () => {
   assert.ok(sitemap.includes('"/templates"'));
   assert.ok(sitemap.includes("projectTemplates.map((t) => templateURL(t.id))"));
   assert.ok(sitemap.includes("templatesReviewedOn"));
-  assert.equal(data.reviewedOn, "2026-11-30");
+  assert.equal(data.reviewedOn, "2026-12-01");
   assert.ok(
     (await read("../src/app/layout.tsx")).includes('href="/templates"'),
   );

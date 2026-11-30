@@ -98,4 +98,24 @@ export const directions = [
       "database/sql and drivers, pragmas, types and keys, transactions, WAL and locking, UPSERT, JSON, FTS5, query plans, migrations and a tested repository.",
     units: ["sqlite-foundations", "sqlite-data", "sqlite-project"],
   },
+  {
+    id: "kubernetes",
+    title: "Kubernetes for Go developers",
+    description:
+      "The control plane, Pods and Deployments, rollouts and probes, Services, Ingress and NetworkPolicy, configuration and RBAC, autoscaling and debugging, practised in a simulated cluster.",
+    units: [
+      "k8s-foundations",
+      "k8s-workloads",
+      "k8s-networking",
+      "k8s-config",
+      "k8s-operations",
+    ],
+  },
+  {
+    id: "drones",
+    title: "Drones with Go",
+    description:
+      "MAVLink and telemetry, coordinates and sensor noise, PID and cascaded control, Kalman filters, missions, geofences, failsafes, path planning and fleets, flown in a simulator.",
+    units: ["drones-foundations", "drones-control", "drones-missions"],
+  },
 ] as const;

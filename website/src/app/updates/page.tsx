@@ -5,7 +5,7 @@ import { releases } from "@/lib/releases";
 export const metadata: Metadata = pageMetadata(
   "/updates",
   "Version history",
-  "GopherForge release history: 1.3.5 in App Review with project templates, SQLite projects and a SQLite course; App Store 1.3.4 with dedicated Gin, blockchain, security and game-development courses.",
+  "GopherForge release history: 1.3.6 in App Review fixes SQLite on devices; App Store 1.3.5 adds project templates and a SQLite course; Kubernetes and drones next.",
 );
 export default function Updates() {
   return (
@@ -16,11 +16,61 @@ export default function Updates() {
         <br />
         <em>What’s next.</em>
       </h1>
-      <section className="release" id="v135">
+      <section className="release" id="v137">
+        <span className="release-badge">
+          PLANNED FOR 1.3.7 · LESSONS FREE ON THE WEB NOW
+        </span>
+        <h2>A Kubernetes course with a simulated cluster, and Go for drones.</h2>
+        <p>
+          The <Link href="/courses/kubernetes">Kubernetes course</Link> has 30
+          lessons in five units, from Pods and Deployments to Services, Ingress,
+          NetworkPolicy, ConfigMaps, autoscaling and node maintenance. Every
+          lesson ends in the DevOps terminal, which now carries a simulated
+          cluster: a scheduler, rolling updates, probes, CrashLoopBackOff,
+          endpoints and simulated traffic, plus Docker, Git, Helm and systemd
+          commands. Ten graded cluster labs and a free cluster playground go
+          with it. It is a teaching
+          model, not Kubernetes, and it runs on the device.
+        </p>
+        <p>
+          The <Link href="/courses/drones">Drones with Go course</Link> uses a
+          bundled flight simulator, <code>gopherforge.app/drone</code>: thrust,
+          drag, wind, a battery, an autopilot and failsafes. Programs record
+          their flights, and Output replays them as an animation. A new{" "}
+          <Link href="/templates/drone-flight">Drone flight template</Link>{" "}
+          flies a survey square in a crosswind.
+        </p>
+        <p>
+          You do not have to wait: the lessons are on the web, the labs run in
+          the <Link href="/terminal">browser terminal</Link>, and the drone
+          template flies and replays in the <a href="/playground">Playground</a>.
+          This version has not been submitted yet.
+        </p>
+      </section>
+      <section className="release" id="v136">
         <span className="release-badge">
           NATIVE {releases.next.version} ({releases.next.build}) ·{" "}
           {releases.next.status.toUpperCase()}
         </span>
+        <h2>SQLite on iPhone and iPad, and databases in Files.</h2>
+        <p>
+          On devices, every SQLite open in 1.3.5 failed with “unable to open
+          database file”, in Go programs, new databases and the database
+          browser alike. 1.3.6 fixes it. Files gains a Databases section with
+          the project&apos;s SQLite files beside its source: tap one to browse
+          its tables or run SQL. Add → New database creates one and adds the
+          bundled <code>gopherforge.app/sqlite</code> driver to the project if
+          it is missing, and the SQLite app template starts with its tasks.db
+          listed.
+        </p>
+        <p>
+          This version is not available yet. Until Apple approves it and it is
+          released, the App Store version is{" "}
+          {`${releases.public.version} (${releases.public.build})`}.
+        </p>
+      </section>
+      <section className="release" id="v135">
+        <span className="release-badge muted">APP STORE 1.3.5 (59)</span>
         <h2>Project templates, SQLite projects and a SQLite course.</h2>
         <p>
           New projects can start from seven more{" "}
@@ -49,9 +99,8 @@ export default function Updates() {
           join the themes: Neon Ember and Sodium Haze.
         </p>
         <p>
-          This version is not available yet. Until Apple approves it and it is
-          released, the App Store version is{" "}
-          {`${releases.public.version} (${releases.public.build})`}.
+          Apple released 1.3.5 (59) after review on 30 November 2026; it
+          replaces 1.3.4 (58) on the App Store.
         </p>
         <Link className="button" href="/templates">
           Browse the project templates →

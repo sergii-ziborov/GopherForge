@@ -116,6 +116,33 @@ test("the real browser WASI pipeline runs multi-package Go, stdin, internal/exte
   assert.equal(result.exitCode, 0, JSON.stringify(result));
   assert.equal(result.stdout, "Embedded locally");
 });
+test("a drone flight runs in the browser and its recording comes back for the replay", async () => {
+  const catalog = JSON.parse(
+    await readFile(
+      new URL("../src/content/playground-templates.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const drone = catalog.templates.find((t) => t.id === "drone-flight");
+  const engine = new GoBrowser(
+    manifest,
+    (a) => readFile(new URL("../public" + a.url, import.meta.url)),
+    () => {},
+  );
+  const run = await engine.perform(drone.files, "run", "");
+  assert.equal(run.exitCode, 0, run.stderr);
+  assert.match(run.stdout, /LANDED/);
+  const bytes = run.flights?.["flight.gfflight"];
+  assert.ok(bytes, "flight.gfflight is collected");
+  const flight = JSON.parse(new TextDecoder().decode(bytes));
+  assert.equal(flight.v, 1);
+  assert.ok(flight.drones[0].frames.length > 100);
+  assert.ok(flight.drones[0].frames.every((f) => f.length >= 7));
+  const tested = await engine.perform(drone.files, "test", "");
+  assert.equal(tested.exitCode, 0, tested.stdout + tested.stderr);
+  assert.equal(tested.flights, undefined, "tests do not produce replays");
+});
+
 test("project ZIP round trips and file operations reject collisions and unsafe or oversized paths", () => {
   assert.deepEqual(
     importSource(exportSource(examples.multi.files), "project.zip"),

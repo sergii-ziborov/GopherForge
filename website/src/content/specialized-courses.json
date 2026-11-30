@@ -1,6 +1,6 @@
 {
-  "reviewedOn": "2026-11-30",
-  "appAvailability": "Every lesson is free on the web now. In the iPhone and iPad app, App Store 1.3.4 installs the Gin, blockchain, security and game-development courses as separate downloads. The SQLite course download arrives in 1.3.5, now in App Review, together with a SQLite project template and a database browser per project.",
+  "reviewedOn": "2026-12-01",
+  "appAvailability": "Every lesson is free on the web now. In the iPhone and iPad app, App Store 1.3.5 installs the Gin, SQLite, blockchain, security and game-development courses as separate downloads. The Kubernetes and Drones with Go course downloads are planned for 1.3.7; until then their labs run in the browser terminal and Playground.",
   "courses": [
     {
       "id": "gin",
@@ -90,7 +90,7 @@
       "seoTitle": "Go SQLite tutorial: database/sql, WAL, FTS5 and migrations",
       "description": "Free SQLite Go tutorial: use SQLite from Go with database/sql, choose a driver, tune WAL and busy_timeout, then build a tested repository with FTS5 search.",
       "eyebrow": "SQLITE GO TUTORIAL · DATABASE/SQL",
-      "lede": "Use SQLite from Go the way production code does: one *sql.DB, pragmas in the DSN, WAL and immediate transactions, STRICT tables, UPSERT, JSON, FTS5 and migrations. Every example is a complete program that runs with go run against the pure-Go modernc.org/sqlite driver. GopherForge 1.3.5, now in App Review, adds a SQLite project template whose Go program uses database/sql through the app's bundled gopherforge.app/sqlite driver (registered as sqlite, backed by the system SQLite on iPhone and iPad); databases a program writes under /sandbox are kept with the project; and a database browser per project with tables, schema, rows and a SQL console, plus import and export of .sqlite/.db files through Files.",
+      "lede": "Use SQLite from Go the way production code does: one *sql.DB, pragmas in the DSN, WAL and immediate transactions, STRICT tables, UPSERT, JSON, FTS5 and migrations. Every example is a complete program that runs with go run against the pure-Go modernc.org/sqlite driver. GopherForge 1.3.5 adds a SQLite project template whose Go program uses database/sql through the app's bundled gopherforge.app/sqlite driver (registered as sqlite, backed by the system SQLite on iPhone and iPad); databases a program writes under /sandbox are kept with the project; and a database browser per project with tables, schema, rows and a SQL console, plus import and export of .sqlite/.db files through Files.",
       "audience": "Go developers who want an embedded database for a CLI, a desktop or mobile app, a small web service or fast integration tests, and who want to know where SQLite behaves differently from a database server.",
       "outcomes": [
         "Open SQLite through database/sql, choose between modernc.org/sqlite, mattn/go-sqlite3 and ncruces/go-sqlite3, and configure every pooled connection through the DSN.",
@@ -104,6 +104,48 @@
       "searchLabel": "SQLite Go tutorial",
       "prerequisites": "Basic Go: structs, errors, interfaces and goroutines. Basic SQL (SELECT, INSERT, JOIN) helps; no SQLite experience is needed.",
       "keywords": ["sqlite go tutorial", "go sqlite", "golang sqlite", "database/sql sqlite", "modernc sqlite", "sqlite wal busy_timeout", "sqlite fts5 go"]
+    },
+    {
+      "id": "kubernetes",
+      "title": "Kubernetes for Go developers",
+      "seoTitle": "Kubernetes tutorial with a kubectl simulator: learn by doing",
+      "description": "Free Kubernetes tutorial with a simulated cluster: Pods, Deployments, rollouts, probes, Services, Ingress, NetworkPolicy, ConfigMaps, RBAC, autoscaling and debugging.",
+      "eyebrow": "KUBERNETES TUTORIAL · KUBECTL SIMULATOR",
+      "lede": "Learn Kubernetes the way you will use it: by running kubectl against a cluster and watching it react. Thirty lessons explain the control plane, Pods, Deployments and rolling updates, probes, resources and scheduling, Services, DNS, Ingress and NetworkPolicy, ConfigMaps, Secrets, storage and RBAC, then autoscaling, node failures, Kustomize and Helm, client-go and a production checklist. Every lesson ends with commands to try in the DevOps terminal, whose simulated cluster has a scheduler, rolling updates, probes, CrashLoopBackOff, endpoints and simulated traffic. It runs in your browser now and in GopherForge for iPhone and iPad from 1.3.7. It is a teaching model, not Kubernetes: no containers run.",
+      "audience": "Go developers who deploy to Kubernetes, or are about to, and want to understand what kubectl changes, why a rollout stalls and how traffic reaches a pod, without needing a cluster to practise on.",
+      "outcomes": [
+        "Explain the control plane and reconciliation, read any object's spec and status, and know which context and namespace every kubectl command targets.",
+        "Run Deployments with rolling updates and rollbacks, configure readiness, liveness and startup probes, and size requests and limits for the QoS you need.",
+        "Expose workloads with Services, DNS and Ingress, lock traffic down with NetworkPolicy, and debug latency, errors and saturation end to end.",
+        "Configure pods with ConfigMaps, Secrets and volumes, divide a cluster with namespaces, quotas and RBAC, and package manifests with Kustomize and Helm.",
+        "Autoscale with the HorizontalPodAutoscaler, survive node failures and drains, talk to the API from Go with client-go, and ship a Deployment that passes a production checklist."
+      ],
+      "units": ["k8s-foundations", "k8s-workloads", "k8s-networking", "k8s-config", "k8s-operations"],
+      "related": ["containers", "kubernetes", "devops"],
+      "searchLabel": "Kubernetes tutorial",
+      "prerequisites": "Comfort with a shell and with containers (an image, a port, environment variables). Go helps for the client-go lesson; no cluster is needed.",
+      "keywords": ["kubernetes tutorial", "kubectl simulator", "learn kubernetes online", "kubernetes deployment rollout", "kubernetes networking ingress", "kubernetes for go developers", "crashloopbackoff"]
+    },
+    {
+      "id": "drones",
+      "title": "Drones with Go",
+      "seoTitle": "Go drone programming: MAVLink, PID control and a flight simulator",
+      "description": "Free Go drone programming course: MAVLink telemetry, coordinates, PID and cascaded control, Kalman filters, missions, geofences, failsafes and fleets, flown in a simulator.",
+      "eyebrow": "GO DRONE PROGRAMMING · FLIGHT SIMULATOR",
+      "lede": "Write the software around a drone in Go: the ground station, the telemetry pipeline, the control loops and the mission logic. Nineteen lessons cover the architecture of a flight stack, MAVLink v2 frames and telemetry streams, WGS84, ENU and NED coordinates, sensor noise, PID and cascaded control, complementary and Kalman filters, fixed-rate loops, motor mixing, flight modes, waypoint missions, geofences, failsafes and energy budgets, path planning, fleets and scenario testing. Every program is complete and flies gopherforge.app/drone, a deterministic simulator with tilt-limited thrust, drag on airspeed, wind, a battery and wandering GPS error, and the saved flight replays as an animation in the browser Playground and, from 1.3.7, in GopherForge for iPhone and iPad.",
+      "audience": "Go developers curious about robotics and drones, and drone engineers who want Go for ground stations, fleet backends and tooling. No hardware is needed, and no prior control theory.",
+      "outcomes": [
+        "Place each piece of a drone system (flight controller, companion computer, ground station, fleet backend), and parse and check MAVLink v2 frames and telemetry streams in Go.",
+        "Convert between WGS84, ENU and NED, measure sensor error against truth, and explain why averaging does not remove GPS error that wanders.",
+        "Tune PID altitude control with anti-windup, stack position on velocity loops, and fuse sensors with complementary and Kalman filters.",
+        "Write fixed-rate control loops that do not allocate, mix thrust and torques for a quad X, and model flight modes as an explicit state machine.",
+        "Plan and fly waypoint missions, enforce geofences, budget energy for the trip home, plan around no-fly zones with A*, run fleets with goroutines and test it all with seeded scenarios."
+      ],
+      "units": ["drones-foundations", "drones-control", "drones-missions"],
+      "related": ["concurrency", "stdlib", "gamedev-systems"],
+      "searchLabel": "Go drone programming",
+      "prerequisites": "Basic Go: structs, methods, slices, goroutines and channels. High-school vectors help; the control and filtering maths is explained as it is used.",
+      "keywords": ["go drone programming", "golang drone", "mavlink go", "pid controller go", "kalman filter go", "drone simulator", "px4 ardupilot go"]
     }
   ]
 }

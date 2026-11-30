@@ -1,6 +1,6 @@
 {
-  "reviewedOn": "2026-11-30",
-  "availability": "The four starter templates in Basics are in the App Store app today. Generic collections, Gin REST API, net/http JSON API, chi router, Static website, Cobra CLI and SQLite app arrive in 1.3.5, now in App Review; the version history will show when it is released.",
+  "reviewedOn": "2026-12-01",
+  "availability": "Every template except Drone flight is in the App Store app today (1.3.5). Drone flight arrives in 1.3.7 with the Drones with Go course; it already runs in the browser Playground.",
   "verification": "Every template's Go program was compiled for GOOS=wasip1 GOARCH=wasm with Go 1.27, then run, vetted and tested before it was added to the app.",
   "sections": [
     {
@@ -22,6 +22,11 @@
       "id": "data",
       "title": "Data",
       "summary": "Go programs that keep their data in a database file next to the code."
+    },
+    {
+      "id": "robotics",
+      "title": "Robotics and simulation",
+      "summary": "Go programs that steer simulated machines: a drone autopilot you can watch fly."
     }
   ],
   "templates": [
@@ -221,7 +226,7 @@
       "id": "generics",
       "title": "Generic collections",
       "section": "basics",
-      "available": "next",
+      "available": "now",
       "dependency": "none",
       "dependencyNote": "Offline: standard library only",
       "seoTitle": "Go generics example: Map, Filter, Reduce and a generic Set",
@@ -275,7 +280,7 @@
       "id": "gin-api",
       "title": "Gin REST API",
       "section": "web",
-      "available": "next",
+      "available": "now",
       "dependency": "bundled-gin",
       "dependencyNote": "Offline: bundled Gin-compatible subset",
       "seoTitle": "Gin REST API template: a tested books API in Go",
@@ -347,7 +352,7 @@
       "id": "http-api",
       "title": "net/http JSON API",
       "section": "web",
-      "available": "next",
+      "available": "now",
       "dependency": "none",
       "dependencyNote": "Offline: standard library only",
       "seoTitle": "Go REST API example with net/http: method routes and PathValue",
@@ -409,7 +414,7 @@
       "id": "chi-api",
       "title": "chi router",
       "section": "web",
-      "available": "next",
+      "available": "now",
       "dependency": "modules",
       "dependencyNote": "Downloads github.com/go-chi/chi/v5 on first build (about 60 KB)",
       "seoTitle": "Go chi router example: nested routes, URL params and middleware",
@@ -460,7 +465,7 @@
       "id": "static-site",
       "title": "Static website",
       "section": "web",
-      "available": "next",
+      "available": "now",
       "dependency": "none",
       "dependencyNote": "Offline: standard library only",
       "seoTitle": "Go static website template: HTML, CSS, JS and html/template",
@@ -522,7 +527,7 @@
       "id": "cobra-cli",
       "title": "Cobra CLI",
       "section": "command-line",
-      "available": "next",
+      "available": "now",
       "dependency": "modules",
       "dependencyNote": "Downloads github.com/spf13/cobra on first build",
       "seoTitle": "Cobra CLI example in Go: subcommands, flags and help",
@@ -572,7 +577,7 @@
       "id": "sqlite-app",
       "title": "SQLite app",
       "section": "data",
-      "available": "next",
+      "available": "now",
       "dependency": "bundled-sqlite",
       "dependencyNote": "Offline: bundled gopherforge.app/sqlite driver, data kept with the project",
       "seoTitle": "Go SQLite example: database/sql with migrations and tests",
@@ -647,6 +652,78 @@
         {
           "label": "SQL transactions: every participating call uses the transaction",
           "href": "/learn/sql.transaction-owner"
+        }
+      ]
+    },
+    {
+      "id": "drone-flight",
+      "title": "Drone flight",
+      "section": "robotics",
+      "available": "next",
+      "dependency": "bundled-drone",
+      "dependencyNote": "Offline: bundled gopherforge.app/drone simulator; Run replays the flight under Output",
+      "seoTitle": "Go drone simulator example: autopilot mission with replay",
+      "description": "A Go drone example: arm, take off, fly a survey square in a crosswind, return home and land in a deterministic simulator, then watch the flight replay.",
+      "summary": "A survey square in a crosswind with the bundled flight simulator; the flight replays as an animation.",
+      "lede": "A quadcopter mission written in Go: arm, climb to 12 m, fly the corners of a 40 m square in a 3 m/s crosswind with gusts, come home and land. Run it and the recorded flight replays under Output.",
+      "about": [
+        "gopherforge.app/drone is a small simulator written for learning: a point-mass quadcopter with thrust, drag, wind and gusts and a draining battery, an autopilot with take-off, hold, go-to, return-to-home and land, and geofence and low-battery failsafes. It is deterministic for a given seed, so a test can check where the drone lands.",
+        "sim.Save() writes the flight to flight.gfflight. GopherForge animates it under Output: the trail on a map with the geofence and waypoints, an altitude strip, and speed, battery and flight mode as it plays. The browser Playground shows the same replay.",
+        "mission.go keeps the mission as plain data, so mission_test.go can check its geometry and fly it in a crosswind to prove the drone lands within 2 m of home. The Drones with Go course builds from here to PID control, failsafes, swarms and telemetry."
+      ],
+      "files": [
+        "go.mod",
+        "main.go",
+        "mission.go",
+        "mission_test.go",
+        "vendor/gopherforge.app/drone/README.md",
+        "vendor/gopherforge.app/drone/drone.go",
+        "vendor/modules.txt"
+      ],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "\tsim := drone.New(drone.Config{\n\t\tWind: drone.Vec3{X: 3, Y: -1}, // 3 m/s from the west, a little from the north\n\t\tGust: 1.5,\n\t\tGeofence: []drone.Vec3{\n\t\t\t{X: -60, Y: -60}, {X: 60, Y: -60}, {X: 60, Y: 60}, {X: -60, Y: 60},\n\t\t},\n\t\tCeiling: 50,\n\t\tSeed:    42,\n\t})"
+        },
+        {
+          "file": "main.go",
+          "code": "\tfor i, p := range Square(40, 12) {\n\t\tif err := d.GoTo(p); err != nil {\n\t\t\tlog.Fatal(err)\n\t\t}\n\t\tif !sim.RunUntil(90, func(float64) bool { return d.Arrived() }) {\n\t\t\tlog.Fatalf(\"waypoint %d not reached: %+v\", i+1, d.State())\n\t\t}\n\t\tst := d.State()\n\t\tfmt.Printf(\"waypoint %d %v at %.1f s, battery %.0f%%\\n\", i+1, p, sim.Time(), st.Battery)\n\t}"
+        },
+        {
+          "file": "mission.go",
+          "code": "// Square returns the corners of a square with the given side, centred on\n// home, flown counter-clockwise at one altitude.\nfunc Square(side, alt float64) []drone.Vec3 {\n\th := side / 2\n\treturn []drone.Vec3{\n\t\t{X: h, Y: -h, Z: alt},\n\t\t{X: h, Y: h, Z: alt},\n\t\t{X: -h, Y: h, Z: alt},\n\t\t{X: -h, Y: -h, Z: alt},\n\t}\n}"
+        },
+        {
+          "file": "mission_test.go",
+          "code": "func TestMissionLandsAtHomeInWind(t *testing.T) {\n\tsim := drone.New(drone.Config{Wind: drone.Vec3{X: 3}, Gust: 1.5, Seed: 42})\n\td := sim.Drone()\n\td.Arm()\n\td.TakeOff(12)\n\tsim.RunUntil(30, func(float64) bool { return d.State().Mode == drone.Hold })\n\tfor _, p := range Square(40, 12) {\n\t\td.GoTo(p)\n\t\tif !sim.RunUntil(90, func(float64) bool { return d.Arrived() }) {\n\t\t\tt.Fatalf(\"did not reach %v\", p)\n\t\t}\n\t}\n\td.ReturnHome()\n\tif !sim.RunUntil(120, func(float64) bool { return d.State().Landed }) {\n\t\tt.Fatalf(\"did not land: %+v\", d.State())\n\t}\n\tif off := d.State().Pos.Horizontal().Len(); off > 2 {\n\t\tt.Fatalf(\"landed %.1f m from home\", off)\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Drive an autopilot from Go: arm, take off, go to waypoints, return home and land.",
+        "Step a simulation with sim.RunUntil and a condition instead of sleeping.",
+        "Express positions in local east-north-up metres with a Vec3 type.",
+        "See how wind and gusts push a multicopter off its line, and how the autopilot corrects.",
+        "Keep a mission as data and test it deterministically with a fixed seed.",
+        "Record a flight and read it back as an animated replay."
+      ],
+      "server": {
+        "intro": "The simulator is plain Go with no dependencies and is vendored under vendor/gopherforge.app/drone, so the project builds anywhere with go run . and go test ./...; Save writes flight.gfflight, a JSON recording, next to the program. Flying real hardware is a different step: flight controllers such as PX4 and ArduPilot speak MAVLink, which Go programs use through libraries like github.com/bluenviron/gomavlib, and both autopilots ship a software-in-the-loop simulator to test against first.",
+        "commands": "go test ./...\ngo run .\nls -l flight.gfflight"
+      },
+      "keywords": [
+        "go drone simulator",
+        "golang drone autopilot",
+        "go quadcopter example",
+        "drone mission go"
+      ],
+      "related": [
+        {
+          "label": "Drones with Go course",
+          "href": "/courses/drones"
+        },
+        {
+          "label": "Go fundamentals",
+          "href": "/learn/units/core"
         }
       ]
     }

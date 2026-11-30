@@ -95,14 +95,14 @@ export default function AppGuide() {
           </p>
           <p className="small-note">
             App Store: {releases.public.version} ({releases.public.build}) ·
+            project templates, SQLite projects with a database browser,
             encrypted live collaboration, complete course downloads, DevOps
-            terminal labs and the dedicated Gin, blockchain, security and
-            game-development courses are available. Go 1.27.1 runs locally in
-            the app and browser. <Link href="/updates">Release details →</Link>{" "}
+            terminal labs and the dedicated Gin, SQLite, blockchain, security
+            and game-development courses are available. Go 1.27.1 runs locally
+            in the app and browser. <Link href="/updates">Release details →</Link>{" "}
             Web rooms include nicknames, visible cursors and change history.
-            Native {releases.beta.version} ({releases.beta.build}) adds project
-            templates, SQLite projects with a database browser and the SQLite
-            course; it is in private Internal QA TestFlight and App Review.
+            Native {releases.next.version} ({releases.next.build}), in App
+            Review, makes SQLite work on devices and lists databases in Files.
           </p>
         </div>
       </header>

@@ -152,17 +152,20 @@ export default function Support() {
             {releases.public.version} ({releases.public.build}) is available on
             the App Store.
           </strong>{" "}
-          Its downloadable courses, including the dedicated Gin, blockchain,
-          security and game-development courses, hold 320 teaching lessons in 38
-          units, 273 readings, 22 prediction challenges and 132 interview
-          guides, plus encrypted live rooms and a local DevOps terminal.
+          Its downloadable courses, including the dedicated Gin, SQLite,
+          blockchain, security and game-development courses, hold 339 teaching
+          lessons in 41 units, 292 readings, 22 prediction challenges and 132
+          interview guides, plus project templates, SQLite projects, encrypted
+          live rooms and a local DevOps terminal. {releases.next.version}, now
+          in App Review, makes SQLite work on iPhone and iPad devices.
         </p>
         <p>
-          The web library has 339 teaching lessons, 292 readings and 22
-          challenges in 41 units. Interview has 132 guides across 15 topics and
-          twelve interactive algorithm labs. The SQLite course installs as a
-          separate download in native {releases.next.version}, now in App
-          Review, together with project templates and SQLite projects. See{" "}
+          The web library has 388 teaching lessons, 341 readings and 22
+          challenges in 49 units. Interview has 132 guides across 15 topics and
+          twelve interactive algorithm labs. The Kubernetes and Drones with Go
+          courses are planned for the app in 1.3.7; their labs run in the{" "}
+          <Link href="/terminal">browser terminal</Link> and the{" "}
+          <a href="/playground">Playground</a> today. See{" "}
           <Link href="/updates">version history</Link> and the{" "}
           <Link href="/guide">complete app guide</Link>.
         </p>

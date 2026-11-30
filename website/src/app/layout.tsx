@@ -99,6 +99,7 @@ export default function RootLayout({
             <Link href="/learn">Course</Link>
             <Link href="/courses">Dedicated courses</Link>
             <Link href="/templates">Project templates</Link>
+            <Link href="/terminal">DevOps terminal</Link>
             <Link href="/interview">Interview</Link>
             <Link href="/news">News</Link>
             <Link href="/blog">Field notes</Link>

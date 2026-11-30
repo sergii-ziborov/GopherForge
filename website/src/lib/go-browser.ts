@@ -19,6 +19,8 @@ export type GoMode =
 export type GoResult = {
   /** Project databases the program changed or created (Run and Debug keep them). */
   databases?: Record<string, Uint8Array>;
+  /** Flights the program recorded with gopherforge.app/drone (*.gfflight). */
+  flights?: Record<string, Uint8Array>;
   stdout: string;
   stderr: string;
   exitCode: number;
@@ -77,6 +79,21 @@ export function insert(root: Tree, path: string, file: File) {
   }
   dir.set(name, file);
 }
+/** Collects up to three flight recordings (≤2 MB each) a program wrote. */
+function collectFlights(
+  dir: Tree,
+  into: Record<string, Uint8Array>,
+  prefix = "",
+): void {
+  for (const [name, node] of dir) {
+    if (Object.keys(into).length >= 3) return;
+    if (node instanceof Directory)
+      collectFlights(node.contents as Tree, into, prefix + name + "/");
+    else if (name.endsWith(".gfflight") && node.data.byteLength <= 2 << 20)
+      into[prefix + name] = node.data.slice();
+  }
+}
+
 function get(root: Tree, path: string): File {
   let node: File | Directory = new Directory(root);
   for (const part of path.split("/").filter(Boolean)) {
@@ -479,9 +496,11 @@ export class GoBrowser {
     }
     let wasm: Uint8Array | undefined;
     let sqlite: (GuestHost & { finish(): Record<string, Uint8Array> }) | undefined;
+    const flights: Record<string, Uint8Array> = {};
     const done = (result: Omit<GoResult, "durationMs">): GoResult => ({
       ...result,
       ...(sqlite ? { databases: sqlite.finish() } : {}),
+      ...(Object.keys(flights).length ? { flights } : {}),
       durationMs: performance.now() - start,
     });
     if (
@@ -542,6 +561,8 @@ export class GoBrowser {
         );
         stdout += result.stdout;
         stderr += result.stderr;
+        if (mode === "run" || mode === "debug")
+          collectFlights(work, flights);
         if (result.exitCode !== 0)
           return done({ stdout, stderr, exitCode: result.exitCode });
       }

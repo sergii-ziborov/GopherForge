@@ -220,17 +220,16 @@ export default function Home() {
                 locally in the app.
               </li>
               <li>
-                <strong>Start from a tested template.</strong> Command-line
-                tool, tabular report, worker pool and package-with-tests
-                starters today; Gin, chi, net/http, Cobra, generics, SQLite and
-                a static site in {releases.next.version}, now in App Review.{" "}
+                <strong>Start from a tested template.</strong> Gin, chi,
+                net/http, Cobra, generics, SQLite, a static site, a worker pool
+                and more, each compiled, run and tested before it shipped.{" "}
                 <Link href="/templates">Browse project templates</Link>
               </li>
               <li>
-                <strong>SQLite in your projects.</strong> Coming in{" "}
-                {releases.next.version}: database/sql through the bundled{" "}
-                <code>gopherforge.app/sqlite</code> driver, databases kept with
-                the project and a database browser for each project.{" "}
+                <strong>SQLite in your projects.</strong> database/sql through
+                the bundled <code>gopherforge.app/sqlite</code> driver,
+                databases kept with the project and a database browser for each
+                project.{" "}
                 <Link href="/courses/sqlite">Learn SQLite with Go</Link>
               </li>
             </ul>
@@ -253,13 +252,15 @@ export default function Home() {
             </div>
             <p className="small-note">
               App Store version {releases.public.version} is available now, with
-              Continue, encrypted live rooms, complete course downloads and the
-              dedicated Gin, blockchain, security and game-development courses.
-              Version {releases.next.version}, now in App Review, adds project
-              templates, SQLite projects, the SQLite course, GitHub repository
-              search and two dark-only palettes, and Auto, Light and Dark
-              appearance changes apply without a relaunch. See{" "}
-              <Link href="/updates">version history</Link> for its availability.
+              project templates, SQLite projects, encrypted live rooms, complete
+              course downloads and dedicated Gin, SQLite, blockchain, security
+              and game-development courses. Version {releases.next.version}, now
+              in App Review, makes SQLite work on iPhone and iPad devices and
+              lists a project&apos;s databases in Files. The{" "}
+              <Link href="/courses/kubernetes">Kubernetes</Link> and{" "}
+              <Link href="/courses/drones">Drones with Go</Link> courses are
+              free on the web now and planned for the app in 1.3.7. See{" "}
+              <Link href="/updates">version history</Link>.
             </p>
           </div>
         </div>

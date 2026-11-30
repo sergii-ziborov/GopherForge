@@ -29,6 +29,8 @@ export function dependencyNote(t: PlaygroundTemplate) {
       return "Offline: bundled Gin-compatible subset";
     case "sqlite":
       return "Offline: bundled SQLite driver; data kept in this browser";
+    case "drone":
+      return "Offline: bundled flight simulator; Run replays the flight under Output";
     case "modules":
       return (
         "Downloads " + (t.downloads ?? []).join(", ") + " from the Go proxy"
