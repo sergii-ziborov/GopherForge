@@ -10,6 +10,9 @@ struct DevOpsLabState: Codable, Sendable {
     var cwd: String
     /// Shell functions, kept as source so one prompt can call what another defined.
     var funcs: [String: String]?
+    /// The simulated cluster behind kubectl, traffic and curl, as the shell's
+    /// own JSON. The app stores it and never reads inside it.
+    var sim: String?
 
     static func initial(_ lab: DevOpsLab) -> Self {
         var dirs = ["/lab": true]
@@ -32,6 +35,7 @@ struct DevOpsLabState: Codable, Sendable {
               files.allSatisfy({ Self.isSafe($0.key) && $0.value.utf8.count <= 65_536 }),
               vars.allSatisfy({ $0.key.utf8.count <= 128 && $0.value.utf8.count <= 4096 }),
               funcs.allSatisfy({ $0.key.utf8.count <= 64 && $0.value.utf8.count <= 8192 }),
+              (sim?.utf8.count ?? 0) <= 786_432,
               files.values.reduce(0, { $0 + $1.utf8.count }) + vars.reduce(0, { $0 + $1.key.utf8.count + $1.value.utf8.count })
                 + funcs.reduce(0, { $0 + $1.key.utf8.count + $1.value.utf8.count }) <= 2 * 1024 * 1024 else {
             throw CourseContentError.invalid("The lab state exceeds its storage limits.")
@@ -52,6 +56,8 @@ struct DevOpsShellResult: Codable, Sendable {
     let incomplete: Bool?
     /// Stdout and stderr in the order the statements produced them.
     let output: [Chunk]?
+    /// What each lab check command printed against the resulting state.
+    let probes: [String]?
 }
 
 actor DevOpsShellRunner {
@@ -76,15 +82,15 @@ actor DevOpsShellRunner {
         return parsed
     }
 
-    func run(source: String, state: DevOpsLabState, cancellation: WasiCancellation) throws -> DevOpsShellResult {
+    func run(source: String, state: DevOpsLabState, probes: [String] = [], cancellation: WasiCancellation) throws -> DevOpsShellResult {
         guard source.utf8.count <= 16_384 else { throw CourseContentError.invalid("A lab script can contain up to 16 KiB.") }
         try state.validate()
         let module = try shellModule()
         let folder = FileManager.default.temporaryDirectory.appending(path: "DevOpsRun-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        struct Request: Encodable { let source: String; let state: DevOpsLabState }
-        try JSONEncoder().encode(Request(source: source, state: state)).write(to: folder.appending(path: "request.json"))
+        struct Request: Encodable { let source: String; let state: DevOpsLabState; let probes: [String] }
+        try JSONEncoder().encode(Request(source: source, state: state, probes: Array(probes.prefix(16)))).write(to: folder.appending(path: "request.json"))
         let (code, output) = try WasiProcessRunner(engineProvider: engineProvider).run(module: module, invocation: .init(
             arguments: ["gopherforge-shell"], environment: ["GOMEMLIMIT": "48MiB"], preopens: ["/control": folder.path],
             memoryLimitBytes: 64 * 1024 * 1024, outputLimitBytes: 65_536, cancellation: cancellation))
@@ -146,6 +152,10 @@ final class DevOpsLabSession {
     private var historyCursor: Int?
     private var historyDraft = ""
     private var lastStatus = 0
+    /// What the lab's check commands printed after the last run.
+    private(set) var probeResults: [String] = []
+    /// The lab's setup script still has to run on a fresh state.
+    private var setupPending = false
     private var cancellation: WasiCancellation?
     private let storage: URL
     private var draftSaveTask: Task<Void, Never>?
@@ -160,6 +170,8 @@ final class DevOpsLabSession {
         "printf", "pwd", "read", "readonly", "realpath", "return", "rev", "rm", "rmdir", "sed", "seq", "set", "sh",
         "sha256sum", "shift", "sleep", "sort", "source", "tail", "tee", "test", "touch", "tr", "tree", "true", "type",
         "uname", "uniq", "unset", "vi", "vim", "wc", "which", "whoami", "xargs",
+        "kubectl", "kind", "minikube", "cluster", "traffic", "curl", "wget",
+        "docker", "git", "helm", "systemctl", "journalctl", "ps", "kill", "lsof",
     ]
 
     init(lab: DevOpsLab, storage: URL? = nil) {
@@ -182,8 +194,13 @@ final class DevOpsLabSession {
                     try saved.validate(); state = saved
                 }
             } catch { needsReset = true; status = "The saved lab could not be read. Reset this lab to continue; other work is unchanged." }
+        } else if lab.setup != nil {
+            setupPending = true
         }
         welcome()
+        if setupPending || lab.checks.contains(where: { $0.command != nil }) {
+            Task { await self.drain() }
+        }
     }
 
     /// Everything the terminal shows, as plain text.
@@ -229,6 +246,12 @@ final class DevOpsLabSession {
         guard !draining else { return }
         draining = true
         defer { draining = false }
+        if setupPending, !needsReset {
+            setupPending = false
+            await runSetup()
+        } else if probeResults.isEmpty, lab.checks.contains(where: { $0.command != nil }), !needsReset {
+            _ = await execute(":", interactive: false)
+        }
         while !queued.isEmpty, !needsReset {
             await process(queued.removeFirst())
         }
@@ -257,6 +280,19 @@ final class DevOpsLabSession {
         remember(command)
         let head = trimmed.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
         if let result { show(result, listing: ["ls", "tree"].contains(head) && !trimmed.contains("|")) }
+    }
+
+    /// Prepares a lab's starting point (for example a cluster with a broken
+    /// Deployment) without showing the commands, as if it had always been so.
+    private func runSetup() async {
+        guard let setup = lab.setup else { return }
+        append(.notice, "Preparing the lab…")
+        if let result = await execute(setup, interactive: false), result.status != 0 {
+            append(.error, "The lab setup failed: " + (result.stderr.isEmpty ? result.stdout : result.stderr))
+        }
+        if let index = entries.lastIndex(where: { $0.kind == .notice && $0.text == "Preparing the lab…" }) {
+            entries.remove(at: index)
+        }
     }
 
     /// Runs the guided lab's script as one command.
@@ -290,9 +326,11 @@ final class DevOpsLabSession {
         let token = WasiCancellation(); cancellation = token
         defer { isRunning = false; cancellation = nil }
         do {
-            let result = try await DevOpsShellRunner.shared.run(source: script, state: state, cancellation: token)
+            let probes = lab.checks.compactMap(\.command)
+            let result = try await DevOpsShellRunner.shared.run(source: script, state: state, probes: probes, cancellation: token)
             if result.incomplete == true, interactive { return result }
             try persist(result.state); state = result.state
+            probeResults = result.probes ?? []
             return result
         } catch {
             append(.error, error.localizedDescription)
@@ -495,9 +533,14 @@ final class DevOpsLabSession {
         do {
             let fresh = DevOpsLabState.initial(lab); try fresh.validate(); try persist(fresh)
             state = fresh; needsReset = false; status = nil; continuation = nil
+            probeResults = []
             entries.removeAll()
             welcome()
             append(.notice, lab.checks.isEmpty ? "The playground was reset to its starting files." : "This lab was reset to its starting files.")
+            if lab.setup != nil {
+                setupPending = true
+                Task { await drain() }
+            }
         }
         catch { status = error.localizedDescription }
     }
@@ -541,8 +584,22 @@ final class DevOpsLabSession {
         func exact(_ left: String?, _ right: String?) -> Bool {
             guard let left, let right else { return false }; return left.utf8.elementsEqual(right.utf8)
         }
+        var probeIndex = 0
         return lab.checks.map { check in
-            let data = state.files["/lab/" + check.path]
+            if check.command != nil {
+                let output = probeIndex < probeResults.count ? probeResults[probeIndex] : nil
+                probeIndex += 1
+                let passed: Bool
+                if let expected = check.equals {
+                    passed = output == expected.trimmingCharacters(in: .whitespacesAndNewlines)
+                } else if let needle = check.contains {
+                    passed = output?.contains(needle) == true
+                } else {
+                    passed = output?.isEmpty == false
+                }
+                return (check.description, passed)
+            }
+            let data = state.files["/lab/" + (check.path ?? "")]
             let passed: Bool
             if let expected = check.equals { passed = exact(data, expected) }
             else if let other = check.sameAs { passed = exact(data, lab.initialFiles[other]) }

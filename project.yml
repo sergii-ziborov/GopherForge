@@ -81,6 +81,7 @@ targets:
           - Resources/LessonGuides.json
           - Resources/InterviewPrep.json
           - Resources/DevOpsLabs.json
+          - Resources/KubernetesLabs.json
       - path: build/Resources/Toolchain
         type: folder
         buildPhase: resources

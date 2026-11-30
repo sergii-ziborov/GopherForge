@@ -1,0 +1,256 @@
+[
+ {
+  "id": "k8s-playground",
+  "title": "Kubernetes playground",
+  "objective": "A simulated cluster with three nodes, metrics and an ingress controller, to try anything from the course.",
+  "instructions": "A simulated Kubernetes cluster runs in this terminal: one control-plane node and two workers, metrics-server and ingress-nginx. Nothing here is a real container, but kubectl, traffic and curl behave like the real thing. Start with kubectl get nodes, deploy something (kubectl create deployment web --image=gopherforge/web:v1 --replicas=3 --port=8080), expose it, and send it traffic (traffic run svc/web --rps 200). cluster status and cluster config shape the cluster; cluster node fail kind-worker takes a node down; help kubectl and help traffic list the commands. Reset rebuilds the cluster.",
+  "initialFiles": {},
+  "starter": "kubectl get nodes\nkubectl get pods -A\n",
+  "checks": [],
+  "setup": "cluster create --workers 2 --ingress >/dev/null"
+ },
+ {
+  "id": "k8s-first-deployment",
+  "title": "Deploy and expose a service",
+  "objective": "Run three replicas of a web app and reach them through a Service by name.",
+  "instructions": "Create a Deployment named web from the image gopherforge/web:v1 with 3 replicas; the app listens on port 8080. Then create a ClusterIP Service named web on port 80 that sends traffic to port 8080. Useful commands: kubectl create deployment, kubectl expose, kubectl rollout status, kubectl get endpoints web. The checks also call http://web from inside the cluster.",
+  "initialFiles": {},
+  "starter": "kubectl create deployment web --image=gopherforge/web:v1 --replicas=3 --port=8080\nkubectl rollout status deployment/web\n# now expose it on port 80 → 8080\n",
+  "checks": [
+   {
+    "description": "Deployment web has 3 ready replicas",
+    "command": "kubectl get deploy web -o jsonpath='{.status.readyReplicas}'",
+    "equals": "3",
+    "path": null
+   },
+   {
+    "description": "Service web listens on port 80",
+    "command": "kubectl get svc web -o jsonpath='{.spec.ports[0].port}'",
+    "equals": "80",
+    "path": null
+   },
+   {
+    "description": "http://web answers from inside the cluster",
+    "command": "kubectl run check --rm -it --image=busybox --restart=Never -- wget -qO- http://web",
+    "contains": "gopherforge web",
+    "path": null
+   }
+  ],
+  "setup": "kind create cluster >/dev/null"
+ },
+ {
+  "id": "k8s-imagepull",
+  "title": "Fix an ImagePullBackOff",
+  "objective": "Find why the shop Deployment's pods never start and fix the image.",
+  "instructions": "The shop Deployment was released with a typo in its image tag and none of its two pods ever ran. Find the cause with kubectl get pods, kubectl describe pod and the Events at the bottom, then point the Deployment at an nginx tag that exists (for example nginx:1.27) and wait for the rollout.",
+  "initialFiles": {},
+  "starter": "kubectl get pods\nkubectl describe pod -l app=shop | tail -n 8\n",
+  "checks": [
+   {
+    "description": "shop has 2 ready replicas",
+    "command": "kubectl get deploy shop -o jsonpath='{.status.readyReplicas}'",
+    "equals": "2",
+    "path": null
+   },
+   {
+    "description": "shop runs an nginx image that exists",
+    "command": "kubectl get deploy shop -o jsonpath='{.spec.template.spec.containers[0].image}'",
+    "contains": "nginx:1.2",
+    "path": null
+   }
+  ],
+  "setup": "kind create cluster >/dev/null\nkubectl create deployment shop --image=nginx:1.99 --replicas=2 >/dev/null\ncluster tick 20s >/dev/null"
+ },
+ {
+  "id": "k8s-crashloop",
+  "title": "Fix a CrashLoopBackOff",
+  "objective": "Read the crashing container's log and give the database what it needs, from a Secret.",
+  "instructions": "The db Deployment (postgres:16) keeps restarting. Read why with kubectl logs deploy/db --previous. Store the password in a Secret named db (key POSTGRES_PASSWORD), wire it into the Deployment (kubectl set env deploy/db --from=secret/db, or a secretKeyRef in a manifest) and wait for the rollout.",
+  "initialFiles": {},
+  "starter": "kubectl get pods -l app=db\nkubectl logs deploy/db --previous\n",
+  "checks": [
+   {
+    "description": "db has a ready replica",
+    "command": "kubectl get deploy db -o jsonpath='{.status.readyReplicas}'",
+    "equals": "1",
+    "path": null
+   },
+   {
+    "description": "the password comes from a Secret, not a literal",
+    "command": "kubectl get deploy db -o jsonpath='{.spec.template.spec.containers[0].envFrom[*].secretRef.name}{.spec.template.spec.containers[0].env[*].valueFrom.secretKeyRef.name}'",
+    "contains": "db",
+    "path": null
+   }
+  ],
+  "setup": "kind create cluster >/dev/null\nkubectl create deployment db --image=postgres:16 >/dev/null\ncluster tick 40s >/dev/null"
+ },
+ {
+  "id": "k8s-rollback",
+  "title": "Roll back a stalled rollout",
+  "objective": "Notice a rollout that cannot finish and return the Deployment to the version that worked.",
+  "instructions": "web was updated to gopherforge/web:v2-broken a moment ago. Its new pods never become Ready, the rollout stalls, and the old pods are still serving. Confirm it with kubectl rollout status deployment/web --timeout=20s and kubectl describe pod, look at kubectl rollout history, then roll back with kubectl rollout undo and wait until all 4 replicas run v1 again.",
+  "initialFiles": {},
+  "starter": "kubectl rollout status deployment/web --timeout=20s\nkubectl get pods -l app=web\nkubectl rollout history deployment/web\n",
+  "checks": [
+   {
+    "description": "web runs gopherforge/web:v1",
+    "command": "kubectl get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}'",
+    "equals": "gopherforge/web:v1",
+    "path": null
+   },
+   {
+    "description": "all 4 replicas are updated and ready",
+    "command": "kubectl get deploy web -o jsonpath='{.status.updatedReplicas}/{.status.readyReplicas}'",
+    "equals": "4/4",
+    "path": null
+   }
+  ],
+  "setup": "kind create cluster >/dev/null\ncat > /lab/.web.yaml <<'EOF'\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web\n  labels:\n    app: web\nspec:\n  replicas: 4\n  selector:\n    matchLabels:\n      app: web\n  template:\n    metadata:\n      labels:\n        app: web\n    spec:\n      containers:\n      - name: web\n        image: gopherforge/web:v1\n        ports:\n        - containerPort: 8080\n        readinessProbe:\n          httpGet:\n            path: /readyz\n            port: 8080\nEOF\nkubectl apply -f /lab/.web.yaml >/dev/null\nrm /lab/.web.yaml\nkubectl rollout status deployment/web >/dev/null\nkubectl set image deployment/web web=gopherforge/web:v2-broken >/dev/null\ncluster tick 20s >/dev/null"
+ },
+ {
+  "id": "k8s-service-port",
+  "title": "Fix a Service that refuses connections",
+  "objective": "Find why calls to http://web are refused although the pods are Running, and fix the Service.",
+  "instructions": "The web pods are Running and Ready, but the client pod cannot reach them: kubectl exec client -- wget -qO- http://web is refused. Compare the Service's targetPort (kubectl get svc web -o yaml, kubectl get endpoints web) with the port the container listens on (kubectl describe pod -l app=web), and fix the Service (kubectl patch or apply).",
+  "initialFiles": {},
+  "starter": "kubectl exec client -- wget -qO- http://web\nkubectl get endpoints web\nkubectl describe svc web\n",
+  "checks": [
+   {
+    "description": "the client gets an answer from http://web",
+    "command": "kubectl exec client -- wget -qO- http://web",
+    "contains": "gopherforge web",
+    "path": null
+   }
+  ],
+  "setup": "kind create cluster >/dev/null\nkubectl create deployment web --image=gopherforge/web:v1 --replicas=2 --port=8080 >/dev/null\nkubectl expose deployment web --port=80 --target-port=80 >/dev/null\nkubectl run client --image=busybox -- sleep 3600 >/dev/null\nkubectl rollout status deployment/web >/dev/null\nkubectl wait --for=condition=Ready pod/client >/dev/null"
+ },
+ {
+  "id": "k8s-ingress",
+  "title": "Route two apps through one Ingress",
+  "objective": "Send /api to one Service and everything else to another, by host name, through ingress-nginx.",
+  "instructions": "The cluster runs ingress-nginx and two Services: web (port 80, the website) and api (port 80, a small API). Create an Ingress named shop for the host shop.local with two Prefix paths: /api to the api Service and / to the web Service (ingressClassName: nginx). Test with curl -H 'Host: shop.local' http://localhost/ and http://localhost/api.",
+  "initialFiles": {
+   "shop-ingress.yaml": "apiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: shop\nspec:\n  ingressClassName: nginx\n  rules:\n  - host: shop.local\n    http:\n      paths:\n      # add a /api path to the api Service here, and / to web\n"
+  },
+  "starter": "cat shop-ingress.yaml\n# edit it with: nano shop-ingress.yaml\nkubectl get svc\n",
+  "checks": [
+   {
+    "description": "shop.local/ is served by web",
+    "command": "curl -s -H 'Host: shop.local' http://localhost/",
+    "contains": "gopherforge web",
+    "path": null
+   },
+   {
+    "description": "shop.local/api is served by api",
+    "command": "curl -s -H 'Host: shop.local' http://localhost/api",
+    "equals": "api says hello",
+    "path": null
+   }
+  ],
+  "setup": "cluster create --ingress >/dev/null\nkubectl create deployment web --image=gopherforge/web:v1 --port=8080 >/dev/null\nkubectl expose deployment web --port=80 --target-port=8080 >/dev/null\nkubectl create deployment api --image=hashicorp/http-echo --port=5678 -- /http-echo '-text=api says hello' >/dev/null\nkubectl expose deployment api --port=80 --target-port=5678 >/dev/null\nkubectl rollout status deployment/web >/dev/null\nkubectl rollout status deployment/api >/dev/null"
+ },
+ {
+  "id": "k8s-network-policy",
+  "title": "Allow only the frontend to call the API",
+  "objective": "Write a NetworkPolicy that lets pods labelled role=frontend reach the api pods and blocks the rest.",
+  "instructions": "Pods frontend (labelled role=frontend) and other can both call http://api right now. Write a NetworkPolicy that selects the api pods (app=api) and allows ingress only from pods labelled role=frontend. Check with kubectl exec frontend -- wget -qO- http://api and kubectl exec other -- curl -sS -m 2 http://api.",
+  "initialFiles": {},
+  "starter": "kubectl exec frontend -- wget -qO- http://api\nkubectl exec other -- wget -qO- http://api\nkubectl get pods --show-labels\n",
+  "checks": [
+   {
+    "description": "frontend can call the api",
+    "command": "kubectl exec frontend -- wget -qO- http://api",
+    "contains": "gopherforge web",
+    "path": null
+   },
+   {
+    "description": "other is blocked",
+    "command": "kubectl exec other -- curl -s -m 2 http://api || echo blocked",
+    "equals": "blocked",
+    "path": null
+   }
+  ],
+  "setup": "kind create cluster >/dev/null\nkubectl create deployment api --image=gopherforge/web:v1 --replicas=2 --port=8080 >/dev/null\nkubectl expose deployment api --port=80 --target-port=8080 >/dev/null\nkubectl run frontend --image=busybox --labels=role=frontend -- sleep 3600 >/dev/null\nkubectl run other --image=busybox --labels=role=batch -- sleep 3600 >/dev/null\nkubectl rollout status deployment/api >/dev/null\nkubectl wait --for=condition=Ready pod/frontend pod/other >/dev/null"
+ },
+ {
+  "id": "k8s-autoscaling",
+  "title": "Autoscale under load",
+  "objective": "Let a HorizontalPodAutoscaler add replicas while traffic is running.",
+  "instructions": "web runs one replica with a CPU request of 100m and receives 300 requests per second in the background (traffic status). Create a HorizontalPodAutoscaler for the web Deployment: minimum 1, maximum 8, target 50% CPU. Then let time pass with cluster tick 2m and watch kubectl get hpa web and kubectl get events --for hpa/web.",
+  "initialFiles": {},
+  "starter": "traffic status\nkubectl top pods\nkubectl get deploy web\n",
+  "checks": [
+   {
+    "description": "an HPA targets web",
+    "command": "kubectl get hpa web -o jsonpath='{.spec.scaleTargetRef.name}'",
+    "equals": "web",
+    "path": null
+   },
+   {
+    "description": "web scaled out to at least 3 replicas",
+    "command": "[ $(kubectl get deploy web -o jsonpath='{.spec.replicas}') -ge 3 ] && echo scaled",
+    "equals": "scaled",
+    "path": null
+   }
+  ],
+  "setup": "cluster create >/dev/null\nkubectl create deployment web --image=gopherforge/web:v1 --port=8080 >/dev/null\nkubectl set resources deployment web --requests=cpu=100m --limits=cpu=200m >/dev/null\nkubectl expose deployment web --port=80 --target-port=8080 >/dev/null\nkubectl rollout status deployment/web >/dev/null\ntraffic start svc/web --rps 300 >/dev/null"
+ },
+ {
+  "id": "k8s-drain",
+  "title": "Drain a node for maintenance",
+  "objective": "Move every workload off kind-worker2 so it can be patched, keeping the app available.",
+  "instructions": "The cluster has three workers and web runs three replicas. kind-worker2 needs maintenance: cordon it and evict its pods with kubectl drain (DaemonSet pods such as kube-proxy stay; that needs --ignore-daemonsets). Afterwards the node is unschedulable, no web pod runs on it, and web still has 3 ready replicas.",
+  "initialFiles": {},
+  "starter": "kubectl get nodes\nkubectl get pods -o wide -l app=web\n",
+  "checks": [
+   {
+    "description": "kind-worker2 is unschedulable",
+    "command": "kubectl get node kind-worker2 -o jsonpath='{.spec.unschedulable}'",
+    "equals": "true",
+    "path": null
+   },
+   {
+    "description": "no web pod runs on kind-worker2",
+    "command": "kubectl get pods -l app=web --field-selector spec.nodeName=kind-worker2 -o name | wc -l",
+    "equals": "0",
+    "path": null
+   },
+   {
+    "description": "web still has 3 ready replicas",
+    "command": "kubectl get deploy web -o jsonpath='{.status.readyReplicas}'",
+    "equals": "3",
+    "path": null
+   }
+  ],
+  "setup": "cluster create --workers 3 >/dev/null\nkubectl create deployment web --image=gopherforge/web:v1 --replicas=3 --port=8080 >/dev/null\nkubectl rollout status deployment/web >/dev/null"
+ },
+ {
+  "id": "k8s-config",
+  "title": "Configure an API with a ConfigMap and a Secret",
+  "objective": "Give the api its settings from a ConfigMap and its database URL from a Secret.",
+  "instructions": "The api Deployment (gopherforge/api:v1) crashes because DATABASE_URL is missing (kubectl logs deploy/api --previous). Create a ConfigMap named api-config with LOG_LEVEL=info and a Secret named api-db with DATABASE_URL=postgres://app:s3cret@db:5432/app, add both to the Deployment's environment (kubectl set env --from=configmap/api-config, then --from=secret/api-db) and wait for the rollout.",
+  "initialFiles": {},
+  "starter": "kubectl get pods -l app=api\nkubectl logs deploy/api --previous\n",
+  "checks": [
+   {
+    "description": "api has a ready replica",
+    "command": "kubectl get deploy api -o jsonpath='{.status.readyReplicas}'",
+    "equals": "1",
+    "path": null
+   },
+   {
+    "description": "LOG_LEVEL comes from the api-config ConfigMap",
+    "command": "kubectl get deploy api -o jsonpath='{.spec.template.spec.containers[0].env[*].valueFrom.configMapKeyRef.name} {.spec.template.spec.containers[0].envFrom[*].configMapRef.name}'",
+    "contains": "api-config",
+    "path": null
+   },
+   {
+    "description": "DATABASE_URL comes from the api-db Secret",
+    "command": "kubectl get deploy api -o jsonpath='{.spec.template.spec.containers[0].env[*].valueFrom.secretKeyRef.name} {.spec.template.spec.containers[0].envFrom[*].secretRef.name}'",
+    "contains": "api-db",
+    "path": null
+   }
+  ],
+  "setup": "kind create cluster >/dev/null\nkubectl create deployment api --image=gopherforge/api:v1 --port=8080 >/dev/null\ncluster tick 30s >/dev/null"
+ }
+]

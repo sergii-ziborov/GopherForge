@@ -163,8 +163,8 @@ func TestHelpAndUnavailableCommandsExplainThemselves(t *testing.T) {
 	if !strings.Contains(r.Stdout, "usage: grep") {
 		t.Fatalf("%+v", r)
 	}
-	r = run("docker run nginx", initialState(), nil)
-	if r.Status != 127 || !strings.Contains(r.Stderr, "no container runtime") {
+	r = run("sudo apt install nginx", initialState(), nil)
+	if r.Status != 127 || !strings.Contains(r.Stderr, "you already own everything") {
 		t.Fatalf("%+v", r)
 	}
 	r = run("frobnicate", initialState(), nil)

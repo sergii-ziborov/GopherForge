@@ -114,13 +114,45 @@ final class ReadingLessonTests: XCTestCase {
         }
     }
 
+    /// The Kubernetes course practises in the DevOps terminal's simulated
+    /// cluster: every reading ends with a lab transcript (checked against the
+    /// emulator by packages/devops-shell) instead of a Go program.
+    func testKubernetesCourseReadingsEndInTheLabTerminal() throws {
+        let tags = GoConcept.kubernetesCourseTags
+        XCTAssertEqual(tags.count, 30)
+        let expected = ["k8s-foundations": 6, "k8s-workloads": 7, "k8s-networking": 6, "k8s-config": 5, "k8s-operations": 6]
+        for (unitID, count) in expected {
+            XCTAssertEqual(GoCourseCatalog.unit(id: unitID)?.teachingLessons.count, count, unitID)
+        }
+        XCTAssertEqual(GoCourseCatalog.lesson(after: "k8s.declarative-apply")?.id, "k8s.deployments-replicasets")
+        XCTAssertNil(GoCourseCatalog.lesson(after: "k8s.production-checklist"), "A dedicated course ends inside itself")
+        let package = try XCTUnwrap(CourseLibrary.shared.packages.first { $0.id == "kubernetes" })
+        XCTAssertEqual(package.labs.count, 11)
+        XCTAssertTrue(package.labs.allSatisfy { $0.setup != nil }, "every cluster lab prepares its own cluster")
+        for id in tags {
+            let reading = try XCTUnwrap(ReadingLessonCatalog.reading(for: id), id)
+            XCTAssertEqual(reading.conceptTag, id)
+            XCTAssertTrue(GoConcept.all.contains(id))
+            XCTAssertNotNil(LessonSymbol.byConcept[id], id)
+            XCTAssertLessThanOrEqual(reading.reviewPrompt.count, MatchingDrill.maximumPromptCharacters, id)
+            XCTAssertLessThanOrEqual(reading.reviewAnswer.count, MatchingDrill.maximumAnswerCharacters, id)
+            XCTAssertEqual(ReviewMatchCatalog.allPairs.first { $0.requiredLessonID == id }?.answer, reading.reviewAnswer, id)
+            let check = try XCTUnwrap(MistakeReviewCatalog.all.first { $0.id == "reading.question.\(id)" }, id)
+            XCTAssertEqual(Set(check.question.options).count, 3, id)
+            XCTAssertNotEqual(reading.hint, reading.nuance, id)
+            let lab = try XCTUnwrap(reading.sections.first { $0.title == "Try it in the lab terminal" }, id)
+            XCTAssertEqual(lab.language, "bash", id)
+            XCTAssertTrue(lab.code?.contains("kind create cluster") == true || lab.code?.contains("cluster create") == true, id)
+        }
+    }
+
     func testBundledReadingsAreIntegratedExactlyOnceAndPreserveOriginalCourse() {
-        // 182 earlier readings plus 110 in the dedicated courses.
-        XCTAssertEqual(ReadingLessonCatalog.all.count, 292)
-        XCTAssertEqual(GoCourseCatalog.units.count, 41)
-        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 339)
+        // 182 earlier readings, 110 in the dedicated Go courses, 30 in Kubernetes.
+        XCTAssertEqual(ReadingLessonCatalog.all.count, 322)
+        XCTAssertEqual(GoCourseCatalog.units.count, 46)
+        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 369)
         XCTAssertEqual(GoCourseCatalog.challenges.count, 22)
-        XCTAssertEqual(GoCourseCatalog.lessons.count, 361)
+        XCTAssertEqual(GoCourseCatalog.lessons.count, 391)
         for reading in ReadingLessonCatalog.all {
             XCTAssertEqual(GoCourseCatalog.lessons.filter { $0.id == reading.id }.count, 1, reading.id)
             XCTAssertEqual(GoCourseCatalog.unit(containing: reading.id)?.id, reading.unitID)
@@ -155,7 +187,9 @@ final class ReadingLessonTests: XCTestCase {
             "sre.google", "developer.hashicorp.com", "docs.github.com", "prometheus.io", "modelcontextprotocol.io", "protobuf.dev", "kafka.apache.org", "raft.github.io", "www.microsoft.com", "www.cs.columbia.edu",
             "cheatsheetseries.owasp.org", "developer.mozilla.org", "bitcoin.org", "developer.bitcoin.org",
             "docs.cosmos.network", "ebitengine.org", "gafferongames.com", "www.redblobgames.com",
-            "gameprogrammingpatterns.com", "www.sqlite.org"]
+            "gameprogrammingpatterns.com", "www.sqlite.org", "kubectl.docs.kubernetes.io", "kind.sigs.k8s.io",
+            "helm.sh", "gateway-api.sigs.k8s.io", "network-policy-api.sigs.k8s.io", "coredns.io",
+            "book.kubebuilder.io", "12factor.net"]
         for reading in ReadingLessonCatalog.all {
             XCTAssertGreaterThan(reading.introduction.count, 100, reading.id)
             XCTAssertGreaterThanOrEqual(reading.sections.count, 3, reading.id)

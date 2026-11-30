@@ -30,6 +30,7 @@ enum CourseMembership {
         Course(id: "security", units: ["security", "security-web", "security-operations"]),
         Course(id: "gamedev", units: ["gamedev-loop", "gamedev-systems"]),
         Course(id: "sqlite", units: ["sqlite-foundations", "sqlite-data", "sqlite-project"]),
+        Course(id: "kubernetes", units: ["k8s-foundations", "k8s-workloads", "k8s-networking", "k8s-config", "k8s-operations"]),
     ]
 
     static func courseID(forUnit unitID: String) -> String {
@@ -89,11 +90,18 @@ struct CourseDownload: Codable, Identifiable, Sendable {
 
 struct DevOpsLab: Codable, Identifiable, Sendable {
     struct Check: Codable, Sendable {
-        let path: String
+        /// A file under /lab whose contents are checked, or nil for a
+        /// command check.
+        let path: String?
         let description: String
         let equals: String?
         let sameAs: String?
         let sha256Of: String?
+        /// A shell command run read-only after each prompt (for example a
+        /// kubectl jsonpath query); its trimmed output is compared with
+        /// `equals`, searched for `contains`, or must not be empty.
+        var command: String? = nil
+        var contains: String? = nil
     }
     let id: String
     let title: String
@@ -102,6 +110,9 @@ struct DevOpsLab: Codable, Identifiable, Sendable {
     let initialFiles: [String: String]
     let starter: String
     let checks: [Check]
+    /// Commands run once on a fresh or reset lab, unseen, to prepare it
+    /// (for example creating a simulated cluster with a broken Deployment).
+    var setup: String? = nil
 }
 
 enum CourseContentError: LocalizedError {

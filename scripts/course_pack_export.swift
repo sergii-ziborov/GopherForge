@@ -6,7 +6,7 @@ enum GoLanguage { static func module(_ name:String)->String { "module \(name)\n\
  // unchanged course keeps its published bytes and installed copies stay current.
  static let revisions = ["go": "2026-11-18.1", "devops": "2026-11-07.1", "interview": "2026-11-07.1",
                          "gin": "2026-11-18.2", "blockchain": "2026-11-18.1", "security": "2026-11-18.1", "gamedev": "2026-11-18.1",
-                         "sqlite": "2026-11-30.1"]
+                         "sqlite": "2026-11-30.1", "kubernetes": "2026-12-01.1"]
  static func main() throws {
   let resources = URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent()
   let destination = URL(fileURLWithPath: CommandLine.arguments[2])
@@ -14,6 +14,7 @@ enum GoLanguage { static func module(_ name:String)->String { "module \(name)\n\
   let guides = try JSONDecoder().decode([LessonGuide].self, from: Data(contentsOf: resources.appending(path: "LessonGuides.json")))
   let interview = try JSONDecoder().decode(InterviewPrepBank.self, from: Data(contentsOf: resources.appending(path: "InterviewPrep.json")))
   let labs = try JSONDecoder().decode([DevOpsLab].self, from: Data(contentsOf: resources.appending(path: "DevOpsLabs.json")))
+  let clusterLabs = try JSONDecoder().decode([DevOpsLab].self, from: Data(contentsOf: resources.appending(path: "KubernetesLabs.json")))
   let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
   let courses = ["go", "devops", "interview"] + CourseMembership.specialized.map(\.id)
   // Every unit is published exactly once.
@@ -28,7 +29,7 @@ enum GoLanguage { static func module(_ name:String)->String { "module \(name)\n\
       guides: guides.filter { lessonIDs.contains($0.id) },
       hints: LessonHintCatalog.allAuthored.values.filter { lessonIDs.contains($0.id) }.sorted { $0.id < $1.id },
       solutions: Dictionary(uniqueKeysWithValues: lessonIDs.sorted().compactMap { key in LessonSolutionCatalog.solution(for: key).map { (key, $0) } }),
-      interview: id == "interview" ? interview : nil, labs: id == "devops" ? labs : [],
+      interview: id == "interview" ? interview : nil, labs: id == "devops" ? labs : id == "kubernetes" ? clusterLabs : [],
       practice: CoursePractice(quizzes: QuizCatalog.all.filter { unitIDs.contains($0.unitID) },
        drills: MatchingDrillCatalog.drills.filter { unitIDs.contains($0.unitID) },
        bugs: SpotTheBugCatalog.all.filter { unitIDs.contains($0.unitID) },

@@ -124,6 +124,21 @@ enum GoCourseCatalog {
         ReadingLessonCatalog.unit("sqlite-project", title: "SQLite project: a tested notes repository",
             summary: "Migrations with user_version, FTS5 search, backups and maintenance, tests with temporary databases, and a complete notes repository.",
             note: "The project runs natively with go run. The next app update adds a per-project database browser with tables, schema, rows and a SQL console, plus .sqlite and .db import and export through Files."),
+        ReadingLessonCatalog.unit("k8s-foundations", title: "Kubernetes foundations: the cluster and kubectl",
+            summary: "Control plane and nodes, kubeconfig contexts and namespaces, the anatomy of an object, Pods, labels and selectors, declarative apply and kustomize.",
+            note: "Every lesson ends in the DevOps terminal's simulated cluster: kubectl, kind and traffic behave like a real cluster, offline. The same commands work against kind or any cluster you own."),
+        ReadingLessonCatalog.unit("k8s-workloads", title: "Workloads: Deployments, rollouts and jobs",
+            summary: "ReplicaSets and self-healing, rolling updates and rollbacks, probes, requests and limits, scheduling, StatefulSets, DaemonSets, Jobs and CronJobs.",
+            note: "Labs break things on purpose: stalled rollouts, OOMKilled containers, Pending pods. Nothing really runs; behaviour and kubectl output follow Kubernetes 1.34."),
+        ReadingLessonCatalog.unit("k8s-networking", title: "Networking: Services, DNS, Ingress and policies",
+            summary: "ClusterIP, NodePort and LoadBalancer Services, endpoints and targetPort, cluster DNS, Ingress routing, NetworkPolicies and end-to-end traffic debugging.",
+            note: "The traffic emulator models requests through Services, Ingress and policies; no socket opens. curl reaches the cluster through port-forward, NodePort, LoadBalancer IPs and Ingress hosts."),
+        ReadingLessonCatalog.unit("k8s-config", title: "Configuration, secrets, storage and access",
+            summary: "ConfigMaps and Secrets as environment and files, PersistentVolumeClaims and StorageClasses, namespaces and quotas, ServiceAccounts and RBAC.",
+            note: "Secrets in the lab are as unencrypted as in a default cluster: base64 is an encoding. Production clusters need encryption at rest and a secret manager."),
+        ReadingLessonCatalog.unit("k8s-operations", title: "Operating, scaling and debugging",
+            summary: "A triage method for broken pods, autoscaling under load, node failures and drains, kustomize and Helm, client-go controllers and a production checklist.",
+            note: "Helm is explained but not simulated; kustomize runs with kubectl apply -k. Go snippets show client-go patterns for a real cluster."),
     ]
 
     #else

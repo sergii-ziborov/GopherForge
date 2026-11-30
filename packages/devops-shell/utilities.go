@@ -41,25 +41,26 @@ func init() {
 		"whoami": (*Shell).identity, "id": (*Shell).identity, "hostname": (*Shell).identity, "uname": (*Shell).identity,
 		"sha256sum": (*Shell).sha256sum, "base64": (*Shell).base64,
 		"clear": func(*Shell, string, []string, *stream) (outcome, error) { return outcome{out: "\x1b[2J"}, nil },
+		"kubectl": (*Shell).kubectl, "k": (*Shell).kubectl, "kind": (*Shell).kind, "minikube": (*Shell).minikube,
+		"cluster": (*Shell).cluster, "traffic": (*Shell).traffic, "curl": (*Shell).curl, "wget": (*Shell).curl,
+		"docker": (*Shell).dockerCmd, "podman": (*Shell).dockerCmd, "git": (*Shell).gitCmd,
+		"helm": (*Shell).helmCmd, "systemctl": (*Shell).systemctl, "journalctl": (*Shell).journalctl, "ps": (*Shell).psCmd, "kill": (*Shell).killCmd, "lsof": (*Shell).lsofCmd,
 	}
 }
 
 // Commands people reach for that a local lab cannot honestly provide, with
 // the reason, so "command not found" never reads as a broken install.
 var unavailable = map[string]string{
-	"docker": "no container runtime runs here", "podman": "no container runtime runs here",
-	"kubectl": "there is no cluster to talk to", "helm": "there is no cluster to talk to",
 	"terraform": "no cloud provider is reachable", "ssh": "the lab has no network", "scp": "the lab has no network",
-	"curl": "the lab has no network", "wget": "the lab has no network", "ping": "the lab has no network",
+	"ping": "the lab has no network",
 	"nc": "the lab has no network", "dig": "the lab has no network", "nslookup": "the lab has no network",
 	"sudo": "you already own everything in /lab", "su": "you already own everything in /lab",
 	"apt": "packages cannot be installed", "apt-get": "packages cannot be installed", "brew": "packages cannot be installed",
 	"yum": "packages cannot be installed", "pip": "packages cannot be installed", "npm": "packages cannot be installed",
-	"systemctl": "there are no services or processes", "service": "there are no services or processes",
-	"ps": "commands here are not OS processes", "kill": "commands here are not OS processes", "top": "commands here are not OS processes",
+	"service": "use systemctl", "top": "commands here are not OS processes; kubectl top and docker stats are simulated",
 	"jobs": "commands here are not OS processes", "bg": "commands here are not OS processes", "fg": "commands here are not OS processes",
 	"exec": "commands here are not OS processes", "ln": "links are not modelled in /lab", "chown": "ownership is not modelled in /lab",
-	"git": "use the Projects tab for Go repositories", "go": "use the Build tab to compile Go", "python": "only the shell runs here",
+"go": "use the Build tab to compile Go", "python": "only the shell runs here",
 	"python3": "only the shell runs here", "node": "only the shell runs here",
 	"history": "history is available at the interactive prompt", "nano": "type nano FILE at the prompt to open the editor",
 	"vi": "type vi FILE at the prompt to open the editor", "vim": "type vim FILE at the prompt to open the editor",
@@ -764,7 +765,7 @@ func (s *Shell) copyTree(from, to string, move bool) error {
 			files = append(files, p)
 		}
 	}
-	saved := State{Files: copyMap(s.state.Files), Dirs: copyMap(s.state.Dirs), Vars: s.state.Vars, Cwd: s.state.Cwd, Funcs: s.state.Funcs}
+	saved := State{Files: copyMap(s.state.Files), Dirs: copyMap(s.state.Dirs), Vars: s.state.Vars, Cwd: s.state.Cwd, Funcs: s.state.Funcs, Sim: s.state.Sim}
 	for _, d := range dirs {
 		s.state.Dirs[to+strings.TrimPrefix(d, from)] = true
 	}
@@ -1850,6 +1851,17 @@ func (s *Shell) sleep(cmd string, args []string, in *stream) (outcome, error) {
 	if n*scale > 10 {
 		return failure("sleep: up to 10 seconds in this lab")
 	}
+	// The simulated cluster and containers live in virtual time; a sleep
+	// lets that time pass too.
+	var w *World
+	if s.sim != nil || s.state.Sim != "" {
+		w, _ = s.world()
+	}
+	defer func() {
+		if w != nil {
+			w.advance(n * scale)
+		}
+	}()
 	deadline := time.Now().Add(time.Duration(n * scale * float64(time.Second)))
 	for time.Now().Before(deadline) {
 		if s.stopped != nil && s.stopped() {

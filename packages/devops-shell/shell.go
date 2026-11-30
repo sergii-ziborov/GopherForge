@@ -38,6 +38,9 @@ type State struct {
 	// Function bodies, printed back to source, so a function defined at one
 	// prompt can be called from the next.
 	Funcs map[string]string `json:"funcs,omitempty"`
+	// The simulated cluster and services behind kubectl, cluster, traffic
+	// and curl, as JSON. Opaque to the app.
+	Sim string `json:"sim,omitempty"`
 }
 type Result struct {
 	State  State  `json:"state"`
@@ -50,6 +53,8 @@ type Result struct {
 	// Stdout and stderr interleaved per top-level statement, the order a
 	// terminal shows them in.
 	Output []Chunk `json:"output,omitempty"`
+	// What each of the request's probes printed (empty when it failed).
+	Probes []string `json:"probes,omitempty"`
 }
 type Chunk struct {
 	Text  string `json:"text"`
@@ -67,6 +72,7 @@ type Shell struct {
 	guard                 int
 	substErr              strings.Builder
 	output                []Chunk
+	sim                   *World
 }
 type outcome struct {
 	out, err string
@@ -87,7 +93,7 @@ type flow struct {
 func (f *flow) Error() string { return f.kind + " outside its construct" }
 
 func initialState() State {
-	return State{map[string]string{}, map[string]bool{"/lab": true}, map[string]string{}, "/lab", map[string]string{}}
+	return State{Files: map[string]string{}, Dirs: map[string]bool{"/lab": true}, Vars: map[string]string{}, Cwd: "/lab", Funcs: map[string]string{}}
 }
 func validateState(s State) error {
 	if s.Files == nil || s.Dirs == nil || s.Vars == nil || len(s.Files)+len(s.Dirs) > 128 || len(s.Vars) > 64 || len(s.Files) > 96 || len(s.Funcs) > maxFuncs {
@@ -117,6 +123,9 @@ func validateState(s State) error {
 			return errors.New("function limit reached")
 		}
 		total += len(k) + len(v)
+	}
+	if len(s.Sim) > maxSim || !utf8.ValidString(s.Sim) {
+		return errors.New("simulated cluster state exceeds its limit")
 	}
 	if total > maxTotal || !s.Dirs[s.Cwd] || !s.Dirs["/lab"] {
 		return errors.New("lab storage limit reached")
@@ -213,6 +222,11 @@ func run(source string, state State, stopped func() bool) Result {
 			s.emit("return: can only be used in a function or a sourced script\n", true)
 		}
 		o.status, err = stop.status, nil
+	}
+	if saveErr := s.saveWorld(); saveErr != nil {
+		o.err += saveErr.Error() + "\n"
+		s.emit(saveErr.Error()+"\n", true)
+		o.status = 1
 	}
 	r.State = s.state
 	r.Stdout = o.out

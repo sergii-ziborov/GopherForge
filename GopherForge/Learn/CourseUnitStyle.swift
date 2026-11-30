@@ -42,6 +42,11 @@ enum CourseUnitStyle {
         case "sqlite-foundations": "cylinder"
         case "sqlite-data": "arrow.triangle.swap"
         case "sqlite-project": "note.text"
+        case "k8s-foundations": "server.rack"
+        case "k8s-workloads": "shippingbox"
+        case "k8s-networking": "network"
+        case "k8s-config": "slider.horizontal.3"
+        case "k8s-operations": "stethoscope"
         case "clean-code": "checkmark.seal"
         case "patterns-creational": "cube.box"
         case "patterns-structural": "square.stack.3d.up"
@@ -86,6 +91,11 @@ enum CourseUnitStyle {
         case "sqlite-foundations": GopherForgeTheme.deepBlue
         case "sqlite-data": GopherForgeTheme.sky
         case "sqlite-project": Color(hex: 0x4E8F3E)
+        case "k8s-foundations": Color(hex: 0x326CE5)
+        case "k8s-workloads": GopherForgeTheme.deepBlue
+        case "k8s-networking": GopherForgeTheme.aqua
+        case "k8s-config": Color(hex: 0x6B4FA8)
+        case "k8s-operations": Color(hex: 0x4E8F3E)
         case "clean-code": Color(hex: 0x4E8F3E)
         case "patterns-creational": GopherForgeTheme.deepBlue
         case "patterns-structural": Color(hex: 0x6B4FA8)

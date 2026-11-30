@@ -101,6 +101,41 @@ enum GoConcept {
 
     /// Readings of the dedicated Gin, blockchain, security, game-development and
     /// SQLite courses. Each is its own review concept, like the DevOps readings.
+    /// The Kubernetes course: readings whose practice is a verified lab
+    /// transcript in the DevOps terminal's simulated cluster, not a Go program.
+    static let kubernetesCourseTags: Set<String> = [
+        "k8s.architecture",
+        "k8s.kubectl-contexts",
+        "k8s.objects-yaml",
+        "k8s.pods",
+        "k8s.labels-selectors",
+        "k8s.declarative-apply",
+        "k8s.deployments-replicasets",
+        "k8s.rolling-updates",
+        "k8s.probes",
+        "k8s.resources-qos",
+        "k8s.scheduling",
+        "k8s.statefulsets-daemonsets",
+        "k8s.jobs-cronjobs",
+        "k8s.services",
+        "k8s.service-types",
+        "k8s.dns",
+        "k8s.ingress",
+        "k8s.network-policies",
+        "k8s.traffic-debugging",
+        "k8s.configmaps",
+        "k8s.secrets",
+        "k8s.volumes-pvc",
+        "k8s.namespaces-quotas",
+        "k8s.rbac",
+        "k8s.debugging-pods",
+        "k8s.autoscaling",
+        "k8s.node-failures",
+        "k8s.kustomize-helm",
+        "k8s.client-go",
+        "k8s.production-checklist",
+    ]
+
     static let specializedCourseTags: Set<String> = [
         "gin.first-service", "gin.path-parameters", "gin.query-and-forms", "gin.route-groups",
         "gin.json-responses", "gin.binding-sources", "gin.custom-validators", "gin.middleware-basics",
@@ -257,5 +292,5 @@ enum GoConcept {
         serviceCapacity, serviceRedis, serviceGin, architectureBoundaries,
         architectureDesign, toolingGit, toolingGo, toolingNetworking, toolingLinux, toolingBash, toolingContainers, toolingKubernetes,
         "stdlib.borrowed-buffers", "runtime.pool-ownership",
-    ]).union(designLessonTags).union(environmentLessonTags).union(curriculumExpansionTags).union(InterviewCurriculumExpansion.lessonIDs).union(devopsLessonTags).union(specializedCourseTags)
+    ]).union(designLessonTags).union(environmentLessonTags).union(curriculumExpansionTags).union(InterviewCurriculumExpansion.lessonIDs).union(devopsLessonTags).union(specializedCourseTags).union(kubernetesCourseTags)
 }

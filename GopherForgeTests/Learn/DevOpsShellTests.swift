@@ -2,6 +2,61 @@ import XCTest
 @testable import GopherForge
 
 final class DevOpsShellTests: XCTestCase {
+    /// The simulated cluster through the real bundled shell under WasmKit,
+    /// timed: every prompt reloads the world from JSON, so slow commands
+    /// show up here before they show up on a phone.
+    func testSimulatedClusterRunsInTheBundledShellQuickly() async throws {
+        let lab = DevOpsLab(id: "k8s-sim", title: "Cluster", objective: "", instructions: "", initialFiles: [:], starter: "", checks: [])
+        var state = DevOpsLabState.initial(lab)
+        let clock = ContinuousClock()
+        var report: [String] = []
+        let commands = [
+            "kind create cluster --name lab",
+            "kubectl create deployment web --image=gopherforge/web:v1 --replicas=3 --port=8080",
+            "kubectl rollout status deploy/web",
+            "kubectl expose deploy web --port=80 --target-port=8080",
+            "kubectl get pods -o wide",
+            "kubectl set image deploy/web web=gopherforge/web:v2 && kubectl rollout status deploy/web",
+            "traffic run svc/web --rps 200 --duration 30s",
+            "kubectl get deploy web -o yaml",
+        ]
+        var slowest = Duration.zero
+        for command in commands {
+            let start = clock.now
+            let result = try await DevOpsShellRunner.shared.run(source: command, state: state, probes: ["kubectl get deploy web -o jsonpath='{.status.readyReplicas}'"], cancellation: WasiCancellation())
+            let took = clock.now - start
+            slowest = max(slowest, took)
+            report.append("\(took) \(command)")
+            XCTAssertEqual(result.status, 0, "\(command)\n\(result.stdout)\n\(result.stderr)")
+            state = result.state
+            if command.hasPrefix("traffic") {
+                XCTAssertTrue(result.stdout.contains("100.0% ok"), result.stdout)
+                XCTAssertEqual(result.probes, ["3"])
+            }
+        }
+        print("DevOps cluster timings:\n" + report.joined(separator: "\n"))
+        XCTAssertNotNil(state.sim)
+        XCTAssertLessThan(slowest, .seconds(20), report.joined(separator: "\n"))
+    }
+
+    @MainActor func testClusterLabSetupAndCommandChecks() async throws {
+        let lab = DevOpsLab(id: "k8s-fix", title: "Fix the rollout", objective: "", instructions: "", initialFiles: [:], starter: "",
+                            checks: [.init(path: nil, description: "web has 2 ready replicas", equals: "2", sameAs: nil, sha256Of: nil,
+                                           command: "kubectl get deploy web -o jsonpath='{.status.readyReplicas}'")],
+                            setup: "kind create cluster >/dev/null && kubectl create deployment web --image=nginx:1.99 --replicas=2 >/dev/null")
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = DevOpsLabSession(lab: lab, storage: root.appending(path: "state.json"))
+        for _ in 0..<600 where session.state.sim == nil || session.isRunning {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertNotNil(session.state.sim, "setup should create the cluster")
+        XCTAssertFalse(session.checks.allSatisfy(\.passed))
+        session.input = "kubectl set image deploy/web nginx=nginx:1.27 && kubectl rollout status deploy/web"
+        await session.submit()
+        XCTAssertTrue(session.checks.allSatisfy(\.passed), session.transcript)
+    }
+
     func testActualBundledWasiShellChangesFilesAndReportsIndependentChecks() async throws {
         let lab = try XCTUnwrap(CourseLibrary.shared.packages.flatMap(\.labs).first { $0.id == "logs-pipeline" })
         let result = try await DevOpsShellRunner.shared.run(source: lab.starter, state: .initial(lab), cancellation: WasiCancellation())

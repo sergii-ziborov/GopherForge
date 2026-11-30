@@ -41,7 +41,14 @@ func TestNoHostPathsProcessesNetworkOrSyntaxEscapes(t *testing.T) {
 			t.Fatalf("escaped with %s: %+v", source, r)
 		}
 	}
-	for _, source := range []string{"curl https://example.com", "docker ps", "kubectl get pods", "sudo true", "ln -s /etc/passwd leak", "exec /bin/sh", "python3 -c 1"} {
+	// curl and kubectl answer from the simulated cluster only: no socket opens.
+	if r := run("curl https://example.com", initialState(), nil); r.Status != 6 || !strings.Contains(r.Stderr, "no internet") || r.State.Sim != "" {
+		t.Fatalf("curl must not reach the network: %+v", r)
+	}
+	if r := run("kubectl get pods", initialState(), nil); r.Status != 1 || !strings.Contains(r.Stderr, "refused") {
+		t.Fatalf("kubectl without a simulated cluster: %+v", r)
+	}
+	for _, source := range []string{"sudo true", "ln -s /etc/passwd leak", "exec /bin/sh", "python3 -c 1"} {
 		r := run(source, initialState(), nil)
 		if r.Status != 127 {
 			t.Fatalf("unexpected executor for %s: %+v", source, r)
