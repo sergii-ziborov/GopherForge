@@ -10,8 +10,8 @@ import {
 
 export const metadata = pageMetadata(
   "/courses",
-  "Dedicated Go courses: Gin, blockchain, security and game development",
-  `Four free, code-first Go courses with ${specializedCourses.reduce((n, c) => n + c.lessonCount, 0)} worked lessons: a Gin tutorial from first route to REST API, blockchain infrastructure, secure services and game development.`,
+  "Dedicated Go courses: Gin, SQLite, blockchain, security and game development",
+  `${specializedCourses.length} free, code-first Go courses with ${specializedCourses.reduce((n, c) => n + c.lessonCount, 0)} worked lessons: a Gin tutorial from first route to REST API, SQLite with database/sql, blockchain infrastructure, secure services and game development.`,
 );
 
 export default function Courses() {
@@ -39,7 +39,7 @@ export default function Courses() {
       <header className="page-intro">
         <p className="eyebrow">DEDICATED COURSES</p>
         <h1>
-          Go, applied. <em>Four focused courses.</em>
+          Go, applied. <em>Five focused courses.</em>
         </h1>
         <p>
           Each course is a path of worked lessons with runnable Go examples,

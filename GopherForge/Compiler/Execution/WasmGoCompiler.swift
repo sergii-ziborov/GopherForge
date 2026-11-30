@@ -139,7 +139,7 @@ final class WasmGoCompiler: @unchecked Sendable {
 
         let cache = artifactCache(for: layout.tag)
         let key = cache.key(phase: phase, files: project.files, packagePattern: project.packagePattern)
-        if let cached = cachedResult(phase: phase, key: key, cache: cache, started: started, runtimeRequest: project.runtimeRequest, debugControl: project.debugControl) {
+        if let cached = cachedResult(phase: phase, key: key, cache: cache, started: started, runtimeRequest: project.runtimeRequest, debugControl: project.debugControl, dataDirectory: project.dataDirectory) {
             return cached
         }
 
@@ -161,7 +161,8 @@ final class WasmGoCompiler: @unchecked Sendable {
         cache: GoArtifactCache,
         started: ContinuousClock.Instant,
         runtimeRequest: String? = nil,
-        debugControl: GoDebugControl? = nil
+        debugControl: GoDebugControl? = nil,
+        dataDirectory: URL? = nil
     ) -> CompilationResult? {
         switch phase {
         case .build, .vet:
@@ -190,7 +191,8 @@ final class WasmGoCompiler: @unchecked Sendable {
                 clock: clock,
                 successDetail: "Executed a cached local build artifact inside the bounded WasmKit sandbox.",
                 runtimeRequest: runtimeRequest,
-                debugControl: debugControl
+                debugControl: debugControl,
+                dataDirectory: dataDirectory
             )
         // Formatting rewrites files, so a cache hit would hide the rewrite;
         // tests are re-run because their output is the point.

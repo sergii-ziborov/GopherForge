@@ -36,8 +36,9 @@ with a bundled Go 1.27.1 toolchain.
 **1.3.3 (56)** is the current App Store release. **1.3.4 (58)**, with the
 dedicated courses below, is in private TestFlight and App Review.
 
-The 1.3.4 source has **320 lessons for guided study, including 273 readings,
-in 38 units**, and the same 22 question-and-answer challenges.
+The 1.3.4 (58) build has 320 lessons for guided study in 38 units. The current
+source adds a dedicated SQLite course: **339 lessons for guided study, including
+292 readings, in 41 units**, and the same 22 question-and-answer challenges.
 
 The 1.3.3 course has **229 lessons for guided study, including 182 readings,
 and 22 question-and-answer challenges in 29 units**, with the previous 220 teaching lessons and
@@ -100,6 +101,7 @@ and published as separate app downloads in 1.3.4 (58):
 | [Blockchain infrastructure in Go](https://gopherforge.app/courses/blockchain) | Blockchain foundations in Go · Blockchain infrastructure | 20 |
 | [Secure Go services](https://gopherforge.app/courses/security) | Service security foundations · Web application security · Secrets, cryptography and supply chain | 19 |
 | [Game development in Go](https://gopherforge.app/courses/gamedev) | Game loop, input and physics · Worlds, AI and multiplayer | 16 |
+| [SQLite with Go](https://gopherforge.app/courses/sqlite) | SQLite from Go: connections, drivers and types · Transactions, concurrency and queries · SQLite project: a tested notes repository | 19 |
 
 91 new readings join the earlier Gin, blockchain and security lessons, whose IDs
 and progress are unchanged. Every new lesson has a complete program that
@@ -113,6 +115,12 @@ An older installed Go revision keeps them until it is updated, and the app
 shows each unit once, from the newest document. Gin is at revision
 2026-11-18.2 in build 58. Every file a shipped build pins stays published: the
 2026-11-07.1 files of 1.3.3 (56) and the 2026-11-18.1 files of build 57.
+
+The SQLite course (revision 2026-11-29.1) is new after build 58 and is not in
+build 58's bundled catalog; it installs with the next app update, which also
+adds a SQLite project template on the bundled `gopherforge.app/sqlite` driver
+and a database browser per project. Its 19 programs run against pinned
+modernc.org/sqlite v1.63.0 with temporary files and in-memory databases.
 
 In build 58 each dedicated course on Learn follows its own download, so its
 path appears and opens as soon as the download finishes, and the dedicated
@@ -133,8 +141,9 @@ pages link back to their course in breadcrumbs and structured data.
 - **Use the screen you have.** A compact iPhone editor, an iPad file tree and
   resizable dock, and adaptive Duo layouts. In laptop posture, code or Terminal
   stays above the hinge while keyboard or results occupy the lower display.
-- **Learn Go.** The 1.3.4 source has 320 teaching lessons in 38 units, including 273 readings,
-  plus 22 prediction challenges, across the Go course and four dedicated courses. Worked Go programs, diagrams, matching
+- **Learn Go.** The current source has 339 lessons in 41 units, including 292 readings,
+  plus 22 prediction challenges, across the Go course and five dedicated courses (Gin,
+  blockchain, security, game development and SQLite). Worked Go programs, diagrams, matching
   reviews and three-choice mistake practice accompany the material.
 - **Continue studying.** Reopen the last course lesson or interview guide.
   The selected learning area, lesson completion, compiler-verified evidence
@@ -193,7 +202,27 @@ Gin-style templates use an educational compatibility layer rather than the full
 upstream Gin framework. Registered handlers are exercised through `httptest`;
 the native app serves compatible local preview files. An arbitrary Go backend
 cannot bind a listener inside the WASI guest. Full Node.js/npm runtimes are not bundled.
-Full Gin/database services need an external native environment.
+Full upstream Gin services need an external native environment.
+
+### Project templates and SQLite (next update)
+
+New projects can start from a Gin REST API (the offline Gin-compatible subset),
+a `net/http` JSON API, a chi router or a Cobra CLI (chi and Cobra are fetched
+from the module proxy on the first build), a static website, generic
+collections, or a SQLite app. Every template is compiled, run and tested by the
+bundled toolchain in `ProjectTemplateGateTests`.
+
+SQLite programs import `gopherforge.app/sqlite`, a vendored `database/sql`
+driver registered as `sqlite` with modernc.org/sqlite's DSN parameters. The
+driver calls the system SQLite through the `gopherforge_sqlite` host import
+(`SQLiteGuestBridge`). A program may open databases only under its own
+`/sandbox`: ATTACH, `VACUUM INTO`, directory pragmas and symbolic links are
+refused. Database files a run leaves in `/sandbox` are kept with the project and
+seeded into the next run. Project → Databases browses tables, schema and rows,
+runs SQL, and imports or exports `.sqlite`/`.db` files. A full upstream SQLite
+build is not compiled on the device: modernc.org/sqlite has no `wasip1` port,
+and ncruces/go-sqlite3 embeds a binary module and a 4.7 MB generated source
+file.
 
 #### 1.3.0 beta: isolated offline React and source debugging
 

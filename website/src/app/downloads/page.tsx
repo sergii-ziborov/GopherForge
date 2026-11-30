@@ -1,13 +1,14 @@
 import Link from "next/link";
 import courses from "@/content/course-downloads.json";
 import current from "@/content/course-downloads-1.3.3.json";
+import build58 from "@/content/course-downloads-1.3.4-58.json";
 import { pageMetadata } from "@/lib/page-metadata";
 import { Breadcrumbs } from "@/components/StructuredData";
 
 export const metadata = pageMetadata(
   "/downloads",
-  "Complete Go, Gin, Security and DevOps Course Downloads",
-  "Download complete GopherForge courses for explicit offline installation: Go, DevOps terminal labs, interview preparation and the dedicated Gin, blockchain, security and game-development courses. Versioned files with SHA-256 checksums.",
+  "Complete Go, Gin, SQLite, Security and DevOps Course Downloads",
+  "Download complete GopherForge courses for explicit offline installation: Go, DevOps terminal labs, interview preparation and the dedicated Gin, blockchain, security, game-development and SQLite courses. Versioned files with SHA-256 checksums.",
 );
 
 type CourseFile = (typeof courses)[number];
@@ -51,7 +52,11 @@ function CourseCards({ items }: { items: CourseFile[] }) {
 
 export default function Downloads() {
   const currentFiles = new Set(current.map((c) => c.fileName));
-  const upcoming = courses.filter((c) => !currentFiles.has(c.fileName));
+  const build58Files = new Set(build58.map((c) => c.fileName));
+  const upcoming = courses.filter(
+    (c) => !currentFiles.has(c.fileName) && build58Files.has(c.fileName),
+  );
+  const later = courses.filter((c) => !build58Files.has(c.fileName));
   return (
     <div className="page downloads-page">
       <Breadcrumbs
@@ -86,6 +91,19 @@ export default function Downloads() {
             readable on the web.
           </p>
           <CourseCards items={upcoming} />
+        </>
+      )}
+      {later.length > 0 && (
+        <>
+          <h2>With the next app update</h2>
+          <p>
+            The <Link href="/courses/sqlite">SQLite course</Link> installs in the
+            app update after 1.3.4, together with a SQLite project template and
+            a database browser per project. 1.3.4 (58) does not list it and
+            declines the file on import. Every lesson is already readable on
+            the web.
+          </p>
+          <CourseCards items={later} />
         </>
       )}
       <section className="reading-section download-instructions">

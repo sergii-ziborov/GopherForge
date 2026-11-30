@@ -9,6 +9,11 @@ import {
   specializedCourses,
   specializedReviewedOn,
 } from "@/lib/specialized-courses";
+import {
+  projectTemplates,
+  templateURL,
+  templatesReviewedOn,
+} from "@/lib/project-templates";
 import { news, newsURL, newsImage, newsImageSuffixes } from "@/lib/news";
 import { newsPageCount, newsPageURL } from "@/lib/news-pagination";
 import {
@@ -30,6 +35,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/learn",
     "/courses",
     ...specializedCourses.map((c) => courseURL(c.id)),
+    "/templates",
+    ...projectTemplates.map((t) => templateURL(t.id)),
     "/interview",
     "/architectures",
     "/blog",
@@ -65,6 +72,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
           ? curriculumUpdatedOn
           : path === "/courses" || path.startsWith("/courses/")
             ? specializedReviewedOn
+            : path === "/templates" || path.startsWith("/templates/")
+            ? templatesReviewedOn
             : path === "/news/feed"
             ? "2026-10-28"
             : path === "/news" ||
@@ -117,7 +126,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority:
         path === ""
           ? 1
-          : path.startsWith("/learn") || path.startsWith("/courses")
+          : path.startsWith("/learn") ||
+              path.startsWith("/courses") ||
+              path.startsWith("/templates")
             ? 0.8
             : 0.6,
     })),

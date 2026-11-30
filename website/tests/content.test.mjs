@@ -147,10 +147,13 @@ test("dedicated courses cover their units, link real lessons and match the app c
   const current = await read("../src/content/course-downloads-1.3.3.json");
   // Build 57 (1.3.4 TestFlight) pins its own catalog; its files stay published too.
   const build57 = await read("../src/content/course-downloads-1.3.4-57.json");
+  // Build 58 (1.3.4) bundles its own catalog too; SQLite needs the next build.
+  const build58 = await read("../src/content/course-downloads-1.3.4-58.json");
+  assert.equal(build58.some((c) => c.id === "sqlite"), false);
   const { directions } = await import("../src/lib/course-map.ts");
   assert.deepEqual(
     data.courses.map((c) => c.id),
-    ["gin", "blockchain", "security", "gamedev"],
+    ["gin", "blockchain", "security", "gamedev", "sqlite"],
   );
   const owned = data.courses.flatMap((c) => c.units);
   assert.equal(new Set(owned).size, owned.length);
@@ -184,7 +187,7 @@ test("dedicated courses cover their units, link real lessons and match the app c
   for (const id of owned)
     for (const lesson of units.find((u) => u.id === id).lessons)
       assert.equal(go.lessonIDs.includes(lesson.id), false, lesson.id);
-  for (const item of [...current, ...build57])
+  for (const item of [...current, ...build57, ...build58])
     await readFile(
       new URL(`../public/downloads/courses/${item.fileName}`, import.meta.url),
     );

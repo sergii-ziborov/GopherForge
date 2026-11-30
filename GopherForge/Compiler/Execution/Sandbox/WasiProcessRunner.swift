@@ -26,6 +26,9 @@ struct WasiProcessRunner: Sendable {
         let outputLimitBytes: Int
         let debugControl: GoDebugControl?
         let cancellation: WasiCancellation?
+        /// The host directory behind `/sandbox`, for the SQLite bridge. A
+        /// user program gets one; toolchain processes do not.
+        let sqliteRoot: URL?
 
         init(
             arguments: [String],
@@ -35,7 +38,8 @@ struct WasiProcessRunner: Sendable {
             tableElementLimit: Int = WasmSandboxPolicy.userProgramTableElementLimit,
             outputLimitBytes: Int = WasmSandboxPolicy.toolchainOutputLimitBytes,
             debugControl: GoDebugControl? = nil,
-            cancellation: WasiCancellation? = nil
+            cancellation: WasiCancellation? = nil,
+            sqliteRoot: URL? = nil
         ) {
             self.arguments = arguments
             self.environment = environment
@@ -45,6 +49,7 @@ struct WasiProcessRunner: Sendable {
             self.outputLimitBytes = outputLimitBytes
             self.debugControl = debugControl
             self.cancellation = cancellation
+            self.sqliteRoot = sqliteRoot
         }
     }
 
@@ -117,6 +122,26 @@ struct WasiProcessRunner: Sendable {
                     return []
                 })
             }
+            // Always defined, so a program that imports the driver links; with
+            // no root, opening a database answers with an error instead.
+            let sqlite = SQLiteGuestBridge(root: invocation.sqliteRoot)
+            defer { sqlite.closeAll() }
+            imports.define(module: "gopherforge_sqlite", name: "call", Function(store: store, parameters: [.i32, .i32], results: [.i32]) { caller, args in
+                guard let memory = caller.instance?.exports[memory: "memory"] else { return [.i32(UInt32(bitPattern: -1))] }
+                let start = Int(args[0].i32), length = Int(args[1].i32)
+                guard length <= 16 * 1_024 * 1_024, start <= memory.byteCount, length <= memory.byteCount - start else {
+                    return [.i32(UInt32(bitPattern: -1))]
+                }
+                let request = memory.withUnsafeBufferPointer(offset: UInt(start), count: length) { Data($0) }
+                return [.i32(UInt32(bitPattern: sqlite.call(request)))]
+            })
+            imports.define(module: "gopherforge_sqlite", name: "read", Function(store: store, parameters: [.i32, .i32], results: [.i32]) { caller, args in
+                guard let memory = caller.instance?.exports[memory: "memory"] else { return [.i32(0)] }
+                let start = Int(args[0].i32), capacity = Int(args[1].i32)
+                guard start <= memory.byteCount, capacity <= memory.byteCount - start else { return [.i32(0)] }
+                let copied = memory.withUnsafeMutableBufferPointer(offset: UInt(start), count: capacity) { sqlite.read(into: $0) }
+                return [.i32(UInt32(bitPattern: copied))]
+            })
             let instance = try module.instantiate(store: store, imports: imports)
             return try wasi.start(instance)
         }

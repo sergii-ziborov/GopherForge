@@ -29,6 +29,7 @@ enum CourseMembership {
         Course(id: "blockchain", units: ["blockchain-foundations", "blockchain"]),
         Course(id: "security", units: ["security", "security-web", "security-operations"]),
         Course(id: "gamedev", units: ["gamedev-loop", "gamedev-systems"]),
+        Course(id: "sqlite", units: ["sqlite-foundations", "sqlite-data", "sqlite-project"]),
     ]
 
     static func courseID(forUnit unitID: String) -> String {

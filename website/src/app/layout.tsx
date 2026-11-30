@@ -98,6 +98,7 @@ export default function RootLayout({
             <h2>Explore</h2>
             <Link href="/learn">Course</Link>
             <Link href="/courses">Dedicated courses</Link>
+            <Link href="/templates">Project templates</Link>
             <Link href="/interview">Interview</Link>
             <Link href="/news">News</Link>
             <Link href="/blog">Field notes</Link>

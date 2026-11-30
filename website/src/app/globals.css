@@ -3914,7 +3914,8 @@ details p {
   border: 1px solid var(--line);
   border-radius: 16px;
 }
-.download-card h2 {
+.download-card h2,
+.download-card h3 {
   font-size: 1.8rem;
   line-height: 1.15;
   margin-top: 0;

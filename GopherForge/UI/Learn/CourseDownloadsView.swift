@@ -246,6 +246,7 @@ struct CourseDownloadCard: View {
         case "blockchain": "link"
         case "security": "lock.shield"
         case "gamedev": "gamecontroller"
+        case "sqlite": "cylinder.split.1x2"
         default: "book.closed"
         }
     }
@@ -253,6 +254,7 @@ struct CourseDownloadCard: View {
     private static func tint(_ id: String) -> Color {
         switch id {
         case "devops", "gin": GopherForgeTheme.aqua
+        case "sqlite": GopherForgeTheme.deepBlue
         case "interview", "security": GopherForgeTheme.berry
         case "blockchain": Color(hex: 0xB07B00)
         case "gamedev": Color(hex: 0x6B4FA8)

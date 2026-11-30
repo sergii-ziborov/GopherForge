@@ -13,6 +13,13 @@ enum ProjectTemplateStyle {
         case "report": Color(hex: 0xB07B00)
         case "worker-pool": GopherForgeTheme.sky
         case "tested-package": Color(hex: 0x4E8F3E)
+        case "generics": Color(hex: 0x6C4FB3)
+        case "gin-api": GopherForgeTheme.aqua
+        case "http-api": GopherForgeTheme.deepBlue
+        case "chi-api": Color(hex: 0x3A7CA5)
+        case "static-site": GopherForgeTheme.berry
+        case "cobra-cli": Color(hex: 0x2F6F5E)
+        case "sqlite-app": Color(hex: 0x0F5E8C)
         default: GopherForgeTheme.slate
         }
     }
@@ -45,6 +52,12 @@ struct TemplateTile: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let note = template.dependencyNote {
+                    Label(note, systemImage: note.hasPrefix("Offline") ? "checkmark.icloud" : "arrow.down.circle")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .labelStyle(.titleAndIcon)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")

@@ -53,7 +53,7 @@ struct GoPhaseRunner {
 
             return switch phase {
             case .test: testResult(plan: plan, job: job, outcome: outcome, started: started)
-            case .run: runResult(plan: plan, job: job, outcome: outcome, cache: cache, key: key, started: started, runtimeRequest: project.runtimeRequest, debugControl: project.debugControl)
+            case .run: runResult(plan: plan, job: job, outcome: outcome, cache: cache, key: key, started: started, runtimeRequest: project.runtimeRequest, debugControl: project.debugControl, dataDirectory: project.dataDirectory)
             default: accepted(outcome: outcome, phase: phase, cache: cache, key: key, started: started)
             }
         } catch {
@@ -146,7 +146,8 @@ struct GoPhaseRunner {
         key: String,
         started: ContinuousClock.Instant,
         runtimeRequest: String? = nil,
-        debugControl: GoDebugControl? = nil
+        debugControl: GoDebugControl? = nil,
+        dataDirectory: URL? = nil
     ) -> CompilationResult {
         guard let product = plan.products.first,
               let url = job.hostURL(forGuestPath: product.guestPath),
@@ -169,7 +170,8 @@ struct GoPhaseRunner {
             clock: clock,
             successDetail: "Compiled and executed locally inside the bounded WasmKit sandbox.",
             runtimeRequest: runtimeRequest,
-            debugControl: debugControl
+            debugControl: debugControl,
+            dataDirectory: dataDirectory
         )) ?? .failure(
             phase: .run,
             detail: "The program could not be started.",

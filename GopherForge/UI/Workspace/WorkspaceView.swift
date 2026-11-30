@@ -100,6 +100,7 @@ struct WorkspaceView: View {
     let dockHeightRange: ClosedRange<Double> = 120...640
     @State var isDrawerOpen = false
     @State var isShowingPackages = false
+    @State var isShowingDatabases = false
     @State var isShowingImportDetails = false
     @State var libraryFolders: [String] = []
     @State var filingItem: ProjectLibraryItem?
@@ -184,6 +185,7 @@ struct WorkspaceView: View {
         .sheet(isPresented: $isShowingImportDetails) {
             if let project = workspace.project { ProjectImportDetailsView(project: project) }
         }
+        .modifier(ProjectDatabasesSheet(isPresented: $isShowingDatabases, projectID: workspace.projectID))
         .sheet(isPresented: $isShowingPackages) {
             NavigationStack {
                 PackageBrowserView(allowsProjectChoice: false) {
@@ -467,6 +469,13 @@ struct WorkspaceView: View {
                     Label("Add packages", systemImage: "shippingbox")
                 }
                 .accessibilityIdentifier(AccessibilityID.packagesEntry)
+                Button {
+                    isShowingDatabases = true
+                } label: {
+                    Label("Databases…", systemImage: "cylinder.split.1x2")
+                }
+                .accessibilityIdentifier("project.databases")
+                .disabled(workspace.projectID == nil)
                 Divider()
                 Button {
                     Task { await workspace.run(.build) }

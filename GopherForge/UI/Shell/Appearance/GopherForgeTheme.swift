@@ -15,13 +15,17 @@ import UIKit
 enum GopherForgeTheme {
     // MARK: - Go's published palette
 
+    //
+    // The brand roles below read the chosen `ThemePalette`; with the default
+    // Go palette they are exactly Go's colours.
+
     /// Gopher Blue, the colour the language is known by. A fill, not a text
     /// colour.
-    static let gopherBlue = Color(hex: 0x00ADD8)
+    static var gopherBlue: Color { Color(hex: ThemePalette.current.primary.fill) }
     /// The darker blue of Go's own site, used wherever the colour has to carry
     /// a word rather than sit behind one.
-    static let deepBlue = Color(hex: 0x007D9C)
-    static let sky = Color(hex: 0x5DC9E2)
+    static var deepBlue: Color { Color(hex: ThemePalette.current.primary.onLight) }
+    static var sky: Color { Color(hex: ThemePalette.current.secondary) }
     static let aqua = Color(hex: 0x00A29C)
     static let berry = Color(hex: 0xCE3262)
     static let sun = Color(hex: 0xFDDD00)
@@ -31,11 +35,14 @@ enum GopherForgeTheme {
 
     /// The app's tint. Adaptive, because one blue cannot be legible on both
     /// grounds.
-    static let accent = adaptive(light: 0x007D9C, dark: 0x5DC9E2)
+    static var accent: Color {
+        let ink = ThemePalette.current.primary
+        return adaptive(light: ink.onLight, dark: ink.onDark)
+    }
 
     /// The accent where the colour is a background and the contrast is carried
     /// by what sits on it.
-    static let accentSolid = gopherBlue
+    static var accentSolid: Color { gopherBlue }
 
     /// The quiet neutral: secondary marks, inactive states, structure.
     static let slate = adaptive(light: 0x555759, dark: 0xA4AAAF)

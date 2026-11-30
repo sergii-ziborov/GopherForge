@@ -103,7 +103,7 @@ final class GoDebuggerModel {
             message = "Source debugger running"
             var files = project.files
             files.merge(prepared.files) { _, instrumented in instrumented }
-            let result = await compiler.run(project: GoSourceSnapshot(files: files, packagePattern: project.packagePattern, entryFile: project.entryFile, debugControl: debug), onProgress: onProgress)
+            let result = await compiler.run(project: GoSourceSnapshot(files: files, packagePattern: project.packagePattern, entryFile: project.entryFile, debugControl: debug, dataDirectory: project.dataDirectory), onProgress: onProgress)
             if generation == current { message = result.succeeded ? "Debug run finished" : result.detail }
             return result
         } catch { return .failure(phase: .run, detail: error.localizedDescription) }

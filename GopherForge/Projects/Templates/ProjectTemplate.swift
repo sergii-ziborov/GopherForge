@@ -2,21 +2,82 @@ import Foundation
 
 /// The starting points offered on the new-project screen.
 ///
-/// Every template builds and runs offline with the bundled standard library
-/// alone. None of them declares a requirement, because a template that cannot
-/// build on a plane would be a bad first impression of the product.
+/// Most templates build and run offline with the bundled standard library
+/// alone. Gin uses the app's bundled Gin-compatible subset, so it is offline
+/// too. A template that names upstream modules (chi, Cobra) says so on its
+/// tile: those are fetched from the Go module proxy on the first build.
 struct ProjectTemplate: Identifiable, Sendable {
+    enum Section: String, CaseIterable, Sendable {
+        case basics = "Basics"
+        case web = "Web and APIs"
+        case commandLine = "Command line"
+        case data = "Data"
+    }
+
+    /// Where the template's third-party code comes from.
+    enum Dependencies: Sendable {
+        /// The standard library only.
+        case none
+        /// The bundled, offline Gin-compatible subset, vendored into the project.
+        case bundledGin
+        /// The bundled `gopherforge.app/sqlite` driver, backed by the system SQLite.
+        case bundledSQLite
+        /// Upstream modules, downloaded on the first build.
+        case modules([GoModule.Requirement], sum: String)
+    }
+
     let id: String
     let title: String
     let summary: String
     let systemImage: String
     let entryFile: String
     let files: [String: String]
+    var section: Section = .basics
+    var dependencies: Dependencies = .none
+
+    /// Shown on the tile, so nobody is surprised by a download or a subset.
+    var dependencyNote: String? {
+        switch dependencies {
+        case .none: nil
+        case .bundledGin: "Offline: bundled Gin-compatible subset"
+        case .bundledSQLite: "Offline: bundled SQLite driver, data kept with the project"
+        case let .modules(requirements, _):
+            "Downloads " + requirements.filter { !$0.isIndirect }.map(\.path).joined(separator: ", ")
+                + " on first build"
+        }
+    }
 
     func project(named name: String) -> GopherForgeProject {
         var materialised = files
         let modulePath = ProjectTemplate.modulePath(for: name)
-        materialised["go.mod"] = GoModule.minimal(modulePath: modulePath).rendered()
+        switch dependencies {
+        case .none:
+            materialised["go.mod"] = GoModule.minimal(modulePath: modulePath).rendered()
+        case .bundledGin:
+            materialised.merge(GoExampleGinVendor.files(modulePath: modulePath)) { _, vendored in vendored }
+        case .bundledSQLite:
+            let module = GoModule(
+                modulePath: modulePath,
+                goVersion: GoModule.minimal(modulePath: modulePath).goVersion,
+                toolchain: nil,
+                requirements: [GoModule.Requirement(path: GoSQLiteVendor.modulePath, version: GoSQLiteVendor.version, isIndirect: false)],
+                replacements: []
+            )
+            materialised["go.mod"] = module.rendered()
+            materialised["vendor/modules.txt"] = GoSQLiteVendor.modulesStanza
+            materialised.merge(GoSQLiteVendor.vendorFiles) { _, vendored in vendored }
+        case let .modules(requirements, sum):
+            var module = GoModule.minimal(modulePath: modulePath)
+            module = GoModule(
+                modulePath: module.modulePath,
+                goVersion: module.goVersion,
+                toolchain: nil,
+                requirements: requirements,
+                replacements: []
+            )
+            materialised["go.mod"] = module.rendered()
+            materialised["go.sum"] = sum
+        }
         return GopherForgeProject(
             name: name,
             files: materialised,
@@ -39,7 +100,12 @@ struct ProjectTemplate: Identifiable, Sendable {
 }
 
 extension ProjectTemplate {
-    static let all: [ProjectTemplate] = [commandLineTool, tabularReport, workerPool, testedPackage]
+    static let all: [ProjectTemplate] = [
+        commandLineTool, tabularReport, workerPool, testedPackage, genericsLibrary,
+        ginAPI, httpAPI, chiAPI, staticSite,
+        cobraCLI,
+        sqliteApp,
+    ]
 
     static let commandLineTool = ProjectTemplate(
         id: "cli",

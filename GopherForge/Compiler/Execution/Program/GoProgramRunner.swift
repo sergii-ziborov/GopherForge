@@ -19,16 +19,19 @@ struct GoProgramRunner {
         clock: ContinuousClock,
         successDetail: String,
         runtimeRequest: String? = nil,
-        debugControl: GoDebugControl? = nil
+        debugControl: GoDebugControl? = nil,
+        dataDirectory: URL? = nil
     ) throws -> CompilationResult {
         let runner = WasiProcessRunner()
+        let seeded = dataDirectory.map { ProjectDatabaseStore.seed(sandbox: job.sandbox, from: $0) } ?? []
         let invocation = WasiProcessRunner.Invocation(
             arguments: GoToolInvocation.programArguments(),
             preopens: [WasmSandboxPolicy.writableGuestDirectory: job.sandbox.path],
             memoryLimitBytes: WasmSandboxPolicy.userProgramMemoryLimitBytes,
             tableElementLimit: WasmSandboxPolicy.userProgramTableElementLimit,
             outputLimitBytes: WasmSandboxPolicy.userProgramOutputLimitBytes,
-            debugControl: debugControl
+            debugControl: debugControl,
+            sqliteRoot: job.sandbox
         )
 
         do {
@@ -39,6 +42,12 @@ struct GoProgramRunner {
                 try Data(runtimeRequest.utf8).write(to: job.sandbox.appending(path: ".gopherforge-http.json"))
             }
             let (exitCode, output) = try runner.run(module: module, invocation: invocation)
+            // The run's database files go back to the project before the job
+            // directory is removed, whatever the exit code: a program that
+            // wrote rows and then failed still wrote them.
+            if let dataDirectory {
+                ProjectDatabaseStore.persist(sandbox: job.sandbox, to: dataDirectory, seeded: seeded)
+            }
             // Before the caller removes the job: a program that drew something
             // has already written it, and the directory is about to go.
             let artifacts = GoProgramArtifacts.collect(from: job.sandbox)

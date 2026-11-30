@@ -76,11 +76,12 @@ final class ReadingLessonTests: XCTestCase {
 
     func testDedicatedCoursesOwnTheirUnitsAndEveryReadingHasIndependentReview() throws {
         let tags = GoConcept.specializedCourseTags
-        XCTAssertEqual(tags.count, 91)
+        XCTAssertEqual(tags.count, 110)
         let expected = ["gin-foundations": 11, "gin": 14, "gin-project": 9, "gin-data": 9, "gin-edge": 10,
                         "blockchain-foundations": 8, "blockchain": 12,
                         "security": 4, "security-web": 8, "security-operations": 7,
-                        "gamedev-loop": 8, "gamedev-systems": 8]
+                        "gamedev-loop": 8, "gamedev-systems": 8,
+                        "sqlite-foundations": 7, "sqlite-data": 7, "sqlite-project": 5]
         for (unitID, count) in expected {
             XCTAssertEqual(GoCourseCatalog.unit(id: unitID)?.teachingLessons.count, count, unitID)
         }
@@ -94,6 +95,8 @@ final class ReadingLessonTests: XCTestCase {
         XCTAssertEqual(GoCourseCatalog.lesson(after: "gin.config-startup")?.id, "gin.context-fallback")
         XCTAssertEqual(GoCourseCatalog.lesson(after: "gin.webhook-receiver")?.id, "gin.upstream-clients")
         XCTAssertNil(GoCourseCatalog.lesson(after: "gin.rolling-deploys"), "A dedicated course ends inside itself")
+        XCTAssertEqual(GoCourseCatalog.lesson(after: "sqlite.foreign-keys")?.id, "sqlite.transactions-returning")
+        XCTAssertNil(GoCourseCatalog.lesson(after: "sqlite.notes-repository"), "A dedicated course ends inside itself")
         for id in tags {
             let reading = try XCTUnwrap(ReadingLessonCatalog.reading(for: id), id)
             XCTAssertEqual(reading.conceptTag, id)
@@ -112,12 +115,12 @@ final class ReadingLessonTests: XCTestCase {
     }
 
     func testBundledReadingsAreIntegratedExactlyOnceAndPreserveOriginalCourse() {
-        // 182 earlier readings plus 91 in the dedicated courses.
-        XCTAssertEqual(ReadingLessonCatalog.all.count, 273)
-        XCTAssertEqual(GoCourseCatalog.units.count, 38)
-        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 320)
+        // 182 earlier readings plus 110 in the dedicated courses.
+        XCTAssertEqual(ReadingLessonCatalog.all.count, 292)
+        XCTAssertEqual(GoCourseCatalog.units.count, 41)
+        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 339)
         XCTAssertEqual(GoCourseCatalog.challenges.count, 22)
-        XCTAssertEqual(GoCourseCatalog.lessons.count, 342)
+        XCTAssertEqual(GoCourseCatalog.lessons.count, 361)
         for reading in ReadingLessonCatalog.all {
             XCTAssertEqual(GoCourseCatalog.lessons.filter { $0.id == reading.id }.count, 1, reading.id)
             XCTAssertEqual(GoCourseCatalog.unit(containing: reading.id)?.id, reading.unitID)
@@ -152,7 +155,7 @@ final class ReadingLessonTests: XCTestCase {
             "sre.google", "developer.hashicorp.com", "docs.github.com", "prometheus.io", "modelcontextprotocol.io", "protobuf.dev", "kafka.apache.org", "raft.github.io", "www.microsoft.com", "www.cs.columbia.edu",
             "cheatsheetseries.owasp.org", "developer.mozilla.org", "bitcoin.org", "developer.bitcoin.org",
             "docs.cosmos.network", "ebitengine.org", "gafferongames.com", "www.redblobgames.com",
-            "gameprogrammingpatterns.com"]
+            "gameprogrammingpatterns.com", "www.sqlite.org"]
         for reading in ReadingLessonCatalog.all {
             XCTAssertGreaterThan(reading.introduction.count, 100, reading.id)
             XCTAssertGreaterThanOrEqual(reading.sections.count, 3, reading.id)

@@ -7,6 +7,7 @@ struct SettingsView: View {
     @AppStorage("keepAwakeDuringBuilds") private var keepAwake = false
     @AppStorage(AppLock.storageKey) private var requireFaceID = false
     @AppStorage(AppearanceMode.storageKey) private var appearance = AppearanceMode.system.rawValue
+    @AppStorage(ThemePalette.storageKey) private var palette = ThemePalette.go.rawValue
     /// Read once when the screen appears rather than on every redraw: it walks
     /// a directory, and Settings redraws for every stepper tick.
     @State private var cacheByteCount: Int64 = 0
@@ -20,14 +21,50 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Appearance") {
+            Section {
                 Picker("Theme", selection: $appearance) {
                     ForEach(AppearanceMode.allCases) { mode in
                         Label(mode.title, systemImage: mode.systemImage).tag(mode.rawValue)
                     }
                 }
                 .pickerStyle(.segmented)
+                .disabled(ThemePalette.stored(palette).forcesDark)
                 .accessibilityIdentifier(AccessibilityID.settingsAppearance)
+
+                ForEach(ThemePalette.allCases) { option in
+                    Button {
+                        palette = option.rawValue
+                    } label: {
+                        HStack(spacing: 12) {
+                            HStack(spacing: -6) {
+                                ForEach(Array(option.swatch.enumerated()), id: \.offset) { _, color in
+                                    Circle().fill(color).frame(width: 22, height: 22)
+                                        .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1))
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.title).foregroundStyle(.primary)
+                                Text(option.summary).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if option.rawValue == palette {
+                                Image(systemName: "checkmark").foregroundStyle(GopherForgeTheme.accent)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    // Plain, so the row reads as text and only the check
+                    // carries the palette's colour.
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("settings.palette.\(option.rawValue)")
+                    .accessibilityAddTraits(option.rawValue == palette ? .isSelected : [])
+                }
+            } header: {
+                Text("Appearance")
+            } footer: {
+                if ThemePalette.stored(palette).forcesDark {
+                    Text("Neon palettes are dark-only, so Auto and Light apply again when you return to Go.")
+                }
             }
 
             Section("Projects") {

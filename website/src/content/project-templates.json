@@ -1,0 +1,654 @@
+{
+  "reviewedOn": "2026-11-29",
+  "availability": "The four starter templates in Basics are in the App Store app today. Generic collections, Gin REST API, net/http JSON API, chi router, Static website, Cobra CLI and SQLite app arrive in the next app update; the version history will show when it is released.",
+  "verification": "Every template's Go program was compiled for GOOS=wasip1 GOARCH=wasm with Go 1.27, then run, vetted and tested before it was added to the app.",
+  "sections": [
+    {
+      "id": "basics",
+      "title": "Basics",
+      "summary": "Small programs that need nothing but the standard library: flags, formatted output, goroutines, tests and generics."
+    },
+    {
+      "id": "web",
+      "title": "Web and APIs",
+      "summary": "HTTP services with Gin, chi and plain net/http, plus a static website you preview on the device."
+    },
+    {
+      "id": "command-line",
+      "title": "Command line",
+      "summary": "A command-line tool with subcommands and flags, the way larger Go CLIs are built."
+    },
+    {
+      "id": "data",
+      "title": "Data",
+      "summary": "Go programs that keep their data in a database file next to the code."
+    }
+  ],
+  "templates": [
+    {
+      "id": "cli",
+      "title": "Command-line tool",
+      "section": "basics",
+      "available": "now",
+      "dependency": "none",
+      "dependencyNote": "Offline: standard library only",
+      "seoTitle": "Go command-line tool template with the flag package",
+      "description": "A Go command-line tool template: flag.String and flag.Bool options, flag.Parse and output to stdout. It builds and runs offline in GopherForge on iPhone and iPad.",
+      "summary": "Flags, arguments and stdout, the shape most Go programs start as.",
+      "lede": "The smallest useful Go program with options: two flags, a parsed command line and a greeting on stdout.",
+      "about": [
+        "The standard flag package defines each option with a name, a default and a usage string, and returns a pointer that flag.Parse fills in. Run arguments set in the app reach the program as usual."
+      ],
+      "files": ["go.mod", "main.go"],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "package main\n\nimport (\n\t\"flag\"\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc main() {\n\tname := flag.String(\"name\", \"gopher\", \"who to greet\")\n\tloud := flag.Bool(\"loud\", false, \"shout the greeting\")\n\tflag.Parse()\n\n\tgreeting := fmt.Sprintf(\"hello, %s\", *name)\n\tif *loud {\n\t\tgreeting = strings.ToUpper(greeting)\n\t}\n\tfmt.Println(greeting)\n}"
+        }
+      ],
+      "learn": [
+        "Declare typed options with flag.String and flag.Bool and read them through pointers.",
+        "Call flag.Parse once, before the first option is used.",
+        "Build output with fmt.Sprintf and strings.ToUpper.",
+        "Get -h usage text from the flag package without writing it yourself."
+      ],
+      "server": {
+        "intro": "Nothing changes: build it and pass the flags on the command line.",
+        "commands": "go build -o greet .\n./greet -name ada -loud\n./greet -h"
+      },
+      "keywords": [
+        "go command line tool template",
+        "go flag package example",
+        "golang cli starter"
+      ],
+      "related": [
+        {
+          "label": "Go core unit",
+          "href": "/learn/units/core"
+        },
+        {
+          "label": "Go toolbelt: modules, tests, vet and build",
+          "href": "/learn/operations.go-tooling"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Tabular report",
+      "section": "basics",
+      "available": "now",
+      "dependency": "none",
+      "dependencyNote": "Offline: standard library only",
+      "seoTitle": "Go text/tabwriter example: a tabular report template",
+      "description": "A Go text/tabwriter example: a slice of structs printed as aligned columns with tabwriter.NewWriter and Flush, without a single dependency. Runs offline on iPhone.",
+      "summary": "Structs, slices and text/tabwriter, without a single dependency.",
+      "lede": "Rows of a struct type, printed as an aligned table with text/tabwriter.",
+      "about": [
+        "tabwriter buffers tab-separated cells and pads each column to its widest cell when it is flushed. The deferred Flush is what actually writes the table."
+      ],
+      "files": ["go.mod", "main.go"],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"text/tabwriter\"\n)\n\ntype row struct {\n\tPackage string\n\tLines   int\n\tTested  bool\n}\n\nfunc main() {\n\trows := []row{\n\t\t{Package: \"forge\", Lines: 240, Tested: true},\n\t\t{Package: \"lab\", Lines: 96, Tested: false},\n\t}\n\n\twriter := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)\n\tdefer writer.Flush()\n\n\tfmt.Fprintln(writer, \"PACKAGE\\tLINES\\tTESTED\")\n\tfor _, item := range rows {\n\t\tfmt.Fprintf(writer, \"%s\\t%d\\t%t\\n\", item.Package, item.Lines, item.Tested)\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Define a struct type and fill a slice of it with a composite literal.",
+        "Configure tabwriter.NewWriter with minimum width, padding and pad character.",
+        "Separate cells with \\t and rows with \\n, then Flush once with defer.",
+        "Format strings, integers and booleans with %s, %d and %t."
+      ],
+      "server": {
+        "intro": "It is an ordinary command-line program; run it anywhere Go runs.",
+        "commands": "go run ."
+      },
+      "keywords": [
+        "go tabwriter example",
+        "go text/tabwriter",
+        "go print table"
+      ],
+      "related": [
+        {
+          "label": "Types you define",
+          "href": "/learn/units/structs"
+        },
+        {
+          "label": "Standard library patterns",
+          "href": "/learn/units/stdlib"
+        }
+      ]
+    },
+    {
+      "id": "worker-pool",
+      "title": "Worker pool",
+      "section": "basics",
+      "available": "now",
+      "dependency": "none",
+      "dependencyNote": "Offline: standard library only",
+      "seoTitle": "Go worker pool example: goroutines, channels and WaitGroup",
+      "description": "A Go worker pool example: three goroutines read a jobs channel, a sync.WaitGroup waits for them and the sender closes each channel. Runs offline on iPhone and iPad.",
+      "summary": "Goroutines, a jobs channel and a WaitGroup, closed by the sender.",
+      "lede": "Three workers square five jobs. The program shows who closes which channel, and when.",
+      "about": [
+        "The sender closes jobs once every job is queued, which ends each worker's range loop. Only after workers.Wait returns is results closed, so the final loop drains it and stops. Results can arrive in any order."
+      ],
+      "files": ["go.mod", "main.go"],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\nfunc main() {\n\tjobs := make(chan int, 8)\n\tresults := make(chan int, 8)\n\n\tvar workers sync.WaitGroup\n\tfor worker := 1; worker <= 3; worker++ {\n\t\tworkers.Add(1)\n\t\tgo func(id int) {\n\t\t\tdefer workers.Done()\n\t\t\tfor job := range jobs {\n\t\t\t\tresults <- job * job\n\t\t\t}\n\t\t}(worker)\n\t}\n\n\tfor job := 1; job <= 5; job++ {\n\t\tjobs <- job\n\t}\n\tclose(jobs)\n\n\tworkers.Wait()\n\tclose(results)\n\n\tfor result := range results {\n\t\tfmt.Println(result)\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Start a fixed number of goroutines that range over a shared jobs channel.",
+        "Use sync.WaitGroup with Add before go and Done in a defer.",
+        "Close a channel from the sending side only, and close results after the workers finish.",
+        "Size buffered channels so the example cannot deadlock."
+      ],
+      "server": {
+        "intro": "On a computer you can also run it under the race detector, which the phone sandbox does not provide.",
+        "commands": "go run .\ngo run -race ."
+      },
+      "keywords": [
+        "go worker pool example",
+        "golang goroutines channels waitgroup",
+        "go concurrency example"
+      ],
+      "related": [
+        {
+          "label": "The worker pool, written once",
+          "href": "/learn/concurrency.worker-pool"
+        },
+        {
+          "label": "Concurrency unit",
+          "href": "/learn/units/concurrency"
+        }
+      ]
+    },
+    {
+      "id": "tested-package",
+      "title": "Package with tests",
+      "section": "basics",
+      "available": "now",
+      "dependency": "none",
+      "dependencyNote": "Offline: standard library only",
+      "seoTitle": "Go table-driven test example: a package with tests",
+      "description": "A Go table-driven test example: a rune-safe Reverse function, a test table with t.Run subtests and go test, all running locally on iPhone and iPad.",
+      "summary": "A package, a table-driven test and go test, all running locally.",
+      "lede": "One function, one test file and a table of cases, including a multi-byte string that a byte-wise reverse would break.",
+      "about": [
+        "Reverse converts the string to runes before swapping, so \"héllo\" becomes \"olléh\" rather than invalid UTF-8. The test names each case and runs it as a subtest, so a failure says exactly which input broke."
+      ],
+      "files": ["go.mod", "main.go", "reverse.go", "reverse_test.go"],
+      "code": [
+        {
+          "file": "reverse.go",
+          "code": "package main\n\n// Reverse returns s with its runes in the opposite order. It works on\n// runes rather than bytes so multi-byte characters survive.\nfunc Reverse(s string) string {\n\trunes := []rune(s)\n\tfor i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {\n\t\trunes[i], runes[j] = runes[j], runes[i]\n\t}\n\treturn string(runes)\n}"
+        },
+        {
+          "file": "reverse_test.go",
+          "code": "package main\n\nimport \"testing\"\n\nfunc TestReverse(t *testing.T) {\n\tcases := []struct {\n\t\tname string\n\t\tin   string\n\t\twant string\n\t}{\n\t\t{name: \"ascii\", in: \"gopher\", want: \"rehpog\"},\n\t\t{name: \"empty\", in: \"\", want: \"\"},\n\t\t{name: \"multibyte\", in: \"héllo\", want: \"olléh\"},\n\t}\n\n\tfor _, testCase := range cases {\n\t\tt.Run(testCase.name, func(t *testing.T) {\n\t\t\tif got := Reverse(testCase.in); got != testCase.want {\n\t\t\t\tt.Errorf(\"Reverse(%q) = %q, want %q\", testCase.in, got, testCase.want)\n\t\t\t}\n\t\t})\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Put tests in a _test.go file next to the code they check.",
+        "Write a table of named cases and run each with t.Run.",
+        "Report mismatches with t.Errorf and %q so empty strings stay visible.",
+        "Work on runes, not bytes, when text may contain multi-byte characters."
+      ],
+      "server": {
+        "intro": "The same commands work on any machine with Go installed.",
+        "commands": "go test ./...\ngo test -run TestReverse/multibyte -v ."
+      },
+      "keywords": [
+        "go table driven test example",
+        "golang unit test example",
+        "go t.Run subtests"
+      ],
+      "related": [
+        {
+          "label": "Tests are a file, not a framework",
+          "href": "/learn/modules.tests"
+        },
+        {
+          "label": "Packages, modules and tooling",
+          "href": "/learn/units/modules"
+        }
+      ]
+    },
+    {
+      "id": "generics",
+      "title": "Generic collections",
+      "section": "basics",
+      "available": "next",
+      "dependency": "none",
+      "dependencyNote": "Offline: standard library only",
+      "seoTitle": "Go generics example: Map, Filter, Reduce and a generic Set",
+      "description": "A Go generics example: Map, Filter and Reduce with type parameters, Max with cmp.Ordered and a Set[T comparable], with tests. Runs offline on iPhone and iPad.",
+      "summary": "Map, Filter, Reduce and a Set[T], with type parameters and tests.",
+      "lede": "A handful of generic helpers and a generic set type, small enough to read in one sitting and covered by tests.",
+      "about": [
+        "Map, Filter and Reduce take type parameters with the any constraint. Max needs the > operator, so it is constrained by cmp.Ordered from the standard library. Set[T comparable] is a generic type whose methods use the type parameter of their receiver.",
+        "main applies the helpers to a slice of words; collections_test.go checks each one, including Max with no arguments, which returns the zero value."
+      ],
+      "files": ["collections.go", "collections_test.go", "go.mod", "main.go"],
+      "code": [
+        {
+          "file": "collections.go",
+          "code": "package main\n\nimport \"cmp\"\n\n// Map applies f to every element, keeping the order.\nfunc Map[T, U any](items []T, f func(T) U) []U {\n\tout := make([]U, 0, len(items))\n\tfor _, item := range items {\n\t\tout = append(out, f(item))\n\t}\n\treturn out\n}\n\n// Filter keeps the elements keep says yes to.\nfunc Filter[T any](items []T, keep func(T) bool) []T {\n\tvar out []T\n\tfor _, item := range items {\n\t\tif keep(item) {\n\t\t\tout = append(out, item)\n\t\t}\n\t}\n\treturn out\n}\n\n// Reduce folds the slice into one value, starting from initial.\nfunc Reduce[T, A any](items []T, initial A, f func(A, T) A) A {\n\tacc := initial\n\tfor _, item := range items {\n\t\tacc = f(acc, item)\n\t}\n\treturn acc\n}\n\n// Max returns the largest value, or the zero value for no values.\nfunc Max[T cmp.Ordered](values ...T) T {\n\tvar best T\n\tfor i, value := range values {\n\t\tif i == 0 || value > best {\n\t\t\tbest = value\n\t\t}\n\t}\n\treturn best\n}\n\n// Set is a set of comparable values.\ntype Set[T comparable] struct{ items map[T]struct{} }\n\nfunc NewSet[T comparable](values ...T) Set[T] {\n\tset := Set[T]{items: make(map[T]struct{}, len(values))}\n\tfor _, value := range values {\n\t\tset.Add(value)\n\t}\n\treturn set\n}\n\nfunc (s Set[T]) Add(value T)      { s.items[value] = struct{}{} }\nfunc (s Set[T]) Has(value T) bool { _, ok := s.items[value]; return ok }\nfunc (s Set[T]) Len() int         { return len(s.items) }"
+        },
+        {
+          "file": "main.go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc main() {\n\twords := []string{\"go\", \"is\", \"a\", \"small\", \"language\", \"go\"}\n\n\tlengths := Map(words, func(w string) int { return len(w) })\n\tlong := Filter(words, func(w string) bool { return len(w) > 2 })\n\ttotal := Reduce(lengths, 0, func(sum, n int) int { return sum + n })\n\tunique := NewSet(words...)\n\n\tfmt.Println(\"lengths:\", lengths)\n\tfmt.Println(\"long words:\", strings.Join(long, \" \"))\n\tfmt.Println(\"letters:\", total)\n\tfmt.Println(\"distinct words:\", unique.Len(), \"contains go:\", unique.Has(\"go\"))\n\tfmt.Println(\"max length:\", Max(lengths...))\n}"
+        }
+      ],
+      "learn": [
+        "Declare functions with one or more type parameters, such as Map[T, U any].",
+        "Constrain a type parameter with cmp.Ordered when the code compares values.",
+        "Define a generic type, Set[T comparable], backed by map[T]struct{}.",
+        "Rely on type inference, and spell out the type argument when there is nothing to infer from, as in Max[string]().",
+        "Check generic code with ordinary tests and slices.Equal."
+      ],
+      "server": {
+        "intro": "Generic code needs Go 1.18 or newer; cmp.Ordered needs Go 1.21 or newer.",
+        "commands": "go test ./...\ngo run ."
+      },
+      "keywords": [
+        "go generics example",
+        "golang generic map filter reduce",
+        "go cmp.Ordered",
+        "go generic set"
+      ],
+      "related": [
+        {
+          "label": "Generics unit of the Go course",
+          "href": "/learn/units/generics"
+        },
+        {
+          "label": "Most code that could be generic should not be",
+          "href": "/learn/generics.when-not-to"
+        }
+      ]
+    },
+    {
+      "id": "gin-api",
+      "title": "Gin REST API",
+      "section": "web",
+      "available": "next",
+      "dependency": "bundled-gin",
+      "dependencyNote": "Offline: bundled Gin-compatible subset",
+      "seoTitle": "Gin REST API template: a tested books API in Go",
+      "description": "A Gin REST API template in Go: a books API with routes, :id params, ShouldBindJSON, gin.H and a table-driven httptest test. Runs offline on iPhone and iPad.",
+      "summary": "A books API with routes, path params, JSON binding and httptest checks.",
+      "lede": "A small books API written against Gin's core API. It builds offline on iPhone and iPad, and the same code compiles unchanged against upstream Gin v1.12 on a server.",
+      "about": [
+        "On the device the project uses GopherForge's bundled Gin-compatible subset, vendored into the project. It covers the core routing and JSON API: GET, POST, PUT, PATCH and DELETE routes, Param, Query, ShouldBindJSON, JSON and ServeHTTP. Route groups and middleware chains are not part of it, so the template uses only what the subset and upstream Gin share.",
+        "The app's sandbox has no sockets, so main does not call router.Run. It replays the requests a client would send through router.ServeHTTP with net/http/httptest and prints each status and body. books_test.go does the same with a table of cases."
+      ],
+      "files": [
+        "books.go",
+        "books_test.go",
+        "go.mod",
+        "main.go",
+        "vendor/modules.txt",
+        "vendor/github.com/gin-gonic/gin/README.md",
+        "vendor/github.com/gin-gonic/gin/gin.go",
+        "vendor/github.com/gin-gonic/gin/offline.go"
+      ],
+      "code": [
+        {
+          "file": "books.go",
+          "code": "func newRouter(lib *library) *gin.Engine {\n\trouter := gin.Default()\n\trouter.GET(\"/health\", func(c *gin.Context) {\n\t\tc.JSON(http.StatusOK, gin.H{\"status\": \"ok\"})\n\t})\n\trouter.GET(\"/books\", lib.list)\n\trouter.GET(\"/books/:id\", lib.get)\n\trouter.POST(\"/books\", lib.create)\n\trouter.DELETE(\"/books/:id\", lib.remove)\n\treturn router\n}"
+        },
+        {
+          "file": "books.go",
+          "code": "func (lib *library) create(c *gin.Context) {\n\tvar book Book\n\tif err := c.ShouldBindJSON(&book); err != nil || book.Title == \"\" {\n\t\tc.JSON(http.StatusBadRequest, gin.H{\"error\": \"a book needs a title\"})\n\t\treturn\n\t}\n\tlib.mu.Lock()\n\tdefer lib.mu.Unlock()\n\tbook.ID = lib.next\n\tlib.next++\n\tlib.books[book.ID] = book\n\tc.JSON(http.StatusCreated, book)\n}"
+        },
+        {
+          "file": "books_test.go",
+          "code": "package main\n\nimport (\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestBooks(t *testing.T) {\n\trouter := newRouter(newLibrary())\n\tcases := []struct {\n\t\tname, method, path, body string\n\t\twant                     int\n\t}{\n\t\t{\"create\", \"POST\", \"/books\", `{\"title\":\"Go in Action\"}`, http.StatusCreated},\n\t\t{\"missing title\", \"POST\", \"/books\", `{}`, http.StatusBadRequest},\n\t\t{\"read\", \"GET\", \"/books/1\", \"\", http.StatusOK},\n\t\t{\"not a number\", \"GET\", \"/books/one\", \"\", http.StatusBadRequest},\n\t\t{\"unknown\", \"GET\", \"/books/42\", \"\", http.StatusNotFound},\n\t}\n\tfor _, tc := range cases {\n\t\tt.Run(tc.name, func(t *testing.T) {\n\t\t\trecorder := httptest.NewRecorder()\n\t\t\trouter.ServeHTTP(recorder, httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body)))\n\t\t\tif recorder.Code != tc.want {\n\t\t\t\tt.Fatalf(\"%s %s = %d, want %d: %s\", tc.method, tc.path, recorder.Code, tc.want, recorder.Body)\n\t\t\t}\n\t\t})\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Register routes with router.GET, POST and DELETE and read the :id segment with c.Param.",
+        "Bind a JSON body with c.ShouldBindJSON and answer 400 when it is missing or invalid.",
+        "Reply with c.JSON, using a struct or a gin.H map, and the status code that fits.",
+        "Guard an in-memory store with sync.Mutex so it can be replaced by a database without touching the handlers.",
+        "Test the whole router in-process with a table-driven httptest test."
+      ],
+      "server": {
+        "intro": "Remove the vendored subset and require upstream Gin. Then replace the request loop in main with router.Run(\":8080\"), import log, and drop the imports main no longer uses. The handlers and the test stay as they are.",
+        "commands": "rm -rf vendor\ngo mod edit -droprequire github.com/gin-gonic/gin\ngo get github.com/gin-gonic/gin@v1.12.0\ngo mod tidy\ngo test ./...\ngo run .\ncurl localhost:8080/books",
+        "main": "func main() {\n\trouter := newRouter(newLibrary())\n\tlog.Fatal(router.Run(\":8080\"))\n}"
+      },
+      "keywords": [
+        "gin rest api template",
+        "gin rest api example",
+        "golang gin crud example",
+        "gin httptest"
+      ],
+      "related": [
+        {
+          "label": "Gin course",
+          "href": "/courses/gin"
+        },
+        {
+          "label": "Table-driven API tests through the real router",
+          "href": "/learn/gin.api-tests"
+        },
+        {
+          "label": "Go services",
+          "href": "/learn/units/services"
+        }
+      ]
+    },
+    {
+      "id": "http-api",
+      "title": "net/http JSON API",
+      "section": "web",
+      "available": "next",
+      "dependency": "none",
+      "dependencyNote": "Offline: standard library only",
+      "seoTitle": "Go REST API example with net/http: method routes and PathValue",
+      "description": "A Go REST API example with only net/http: Go 1.22 patterns like \"GET /notes/{id}\", r.PathValue, JSON responses and an httptest test. No dependencies.",
+      "summary": "Go 1.22 method routing and PathValue: an API with no dependency at all.",
+      "lede": "A notes API on the standard library alone. Since Go 1.22, http.ServeMux understands methods and wildcards, so a route such as \"GET /notes/{id}\" needs no router package.",
+      "about": [
+        "It builds and runs offline. main replays requests through the mux with httptest, because the sandbox has no sockets. The test checks each status, including the 405 Method Not Allowed the mux returns for a method no pattern registered."
+      ],
+      "files": ["go.mod", "main.go", "server.go", "server_test.go"],
+      "code": [
+        {
+          "file": "server.go",
+          "code": "// newServer uses the method and wildcard patterns net/http has understood\n// since Go 1.22: no router dependency at all.\nfunc newServer() http.Handler {\n\tstore := &notes{next: 1, byID: map[int]Note{}}\n\tmux := http.NewServeMux()\n\tmux.HandleFunc(\"GET /notes\", store.list)\n\tmux.HandleFunc(\"POST /notes\", store.create)\n\tmux.HandleFunc(\"GET /notes/{id}\", store.get)\n\tmux.HandleFunc(\"DELETE /notes/{id}\", store.remove)\n\treturn mux\n}"
+        },
+        {
+          "file": "server.go",
+          "code": "func (s *notes) get(w http.ResponseWriter, r *http.Request) {\n\tid, err := strconv.Atoi(r.PathValue(\"id\"))\n\tif err != nil {\n\t\twriteJSON(w, http.StatusBadRequest, map[string]string{\"error\": \"id must be a number\"})\n\t\treturn\n\t}\n\ts.mu.Lock()\n\tdefer s.mu.Unlock()\n\tnote, ok := s.byID[id]\n\tif !ok {\n\t\twriteJSON(w, http.StatusNotFound, map[string]string{\"error\": \"no such note\"})\n\t\treturn\n\t}\n\twriteJSON(w, http.StatusOK, note)\n}"
+        },
+        {
+          "file": "server_test.go",
+          "code": "package main\n\nimport (\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestNotes(t *testing.T) {\n\tserver := newServer()\n\tsteps := []struct {\n\t\tmethod, path, body string\n\t\twant               int\n\t}{\n\t\t{\"POST\", \"/notes\", `{\"text\":\"hello\"}`, http.StatusCreated},\n\t\t{\"POST\", \"/notes\", `{}`, http.StatusBadRequest},\n\t\t{\"GET\", \"/notes/1\", \"\", http.StatusOK},\n\t\t{\"GET\", \"/notes/9\", \"\", http.StatusNotFound},\n\t\t{\"PATCH\", \"/notes/1\", \"\", http.StatusMethodNotAllowed},\n\t}\n\tfor _, step := range steps {\n\t\trecorder := httptest.NewRecorder()\n\t\tserver.ServeHTTP(recorder, httptest.NewRequest(step.method, step.path, strings.NewReader(step.body)))\n\t\tif recorder.Code != step.want {\n\t\t\tt.Errorf(\"%s %s = %d, want %d\", step.method, step.path, recorder.Code, step.want)\n\t\t}\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Register method and wildcard patterns with http.NewServeMux and HandleFunc.",
+        "Read a wildcard with r.PathValue and convert it with strconv.Atoi.",
+        "Decode bounded JSON input with http.MaxBytesReader and json.NewDecoder.",
+        "Write JSON with a status code through one small helper.",
+        "Let the mux answer 404 and 405 for routes and methods you did not register."
+      ],
+      "server": {
+        "intro": "Replace the request loop in main with http.ListenAndServe, import log and net/http, and drop the imports main no longer uses.",
+        "commands": "go test ./...\ngo run .\ncurl -X POST localhost:8080/notes -d '{\"text\":\"buy coffee\"}'\ncurl localhost:8080/notes/1",
+        "main": "func main() {\n\tlog.Fatal(http.ListenAndServe(\":8080\", newServer()))\n}"
+      },
+      "keywords": [
+        "go rest api example",
+        "go net/http rest api",
+        "go 1.22 routing pathvalue",
+        "golang rest api without framework"
+      ],
+      "related": [
+        {
+          "label": "http.Handler is one method, like Reader",
+          "href": "/learn/stdlib.http"
+        },
+        {
+          "label": "An HTTP request has a lifecycle and a budget",
+          "href": "/learn/services.http-lifecycle"
+        },
+        {
+          "label": "Go services",
+          "href": "/learn/units/services"
+        }
+      ]
+    },
+    {
+      "id": "chi-api",
+      "title": "chi router",
+      "section": "web",
+      "available": "next",
+      "dependency": "modules",
+      "dependencyNote": "Downloads github.com/go-chi/chi/v5 on first build (about 60 KB)",
+      "seoTitle": "Go chi router example: nested routes, URL params and middleware",
+      "description": "A Go chi router example with go-chi/chi v5.5.0: nested r.Route groups, chi.URLParam and middleware, replayed in-process with httptest. Builds in GopherForge on iPhone.",
+      "summary": "Nested routes, URL params and middleware with go-chi/chi.",
+      "lede": "Routes grouped the chi way: middleware on the router, a /users subtree declared with r.Route, and a {name} parameter read with chi.URLParam.",
+      "about": [
+        "chi is not bundled with the app. The project's go.mod requires github.com/go-chi/chi/v5 v5.5.0 with its go.sum checksums, and the first build downloads it from the Go module proxy, about 60 KB. Later builds use the downloaded copy.",
+        "A chi router is an http.Handler, so main plays four GET requests through it with httptest, including a path chi answers with 404."
+      ],
+      "files": ["go.mod", "go.sum", "main.go"],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n\t\"net/http/httptest\"\n\t\"strings\"\n\n\t\"github.com/go-chi/chi/v5\"\n\t\"github.com/go-chi/chi/v5/middleware\"\n)\n\nfunc newRouter() http.Handler {\n\tr := chi.NewRouter()\n\tr.Use(middleware.Recoverer)\n\tr.Use(middleware.SetHeader(\"Content-Type\", \"text/plain; charset=utf-8\"))\n\n\tr.Get(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprintln(w, \"welcome\")\n\t})\n\tr.Route(\"/users\", func(r chi.Router) {\n\t\tr.Get(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\t\tfmt.Fprintln(w, \"ada, grace, ken\")\n\t\t})\n\t\tr.Get(\"/{name}\", func(w http.ResponseWriter, r *http.Request) {\n\t\t\tfmt.Fprintf(w, \"hello, %s\\n\", chi.URLParam(r, \"name\"))\n\t\t})\n\t})\n\treturn r\n}\n\n// chi is downloaded on the first build (about 60 KB). The sandbox has no\n// sockets, so requests are played in-process; on a server use\n// http.ListenAndServe(\":8080\", newRouter()).\nfunc main() {\n\trouter := newRouter()\n\tfor _, path := range []string{\"/\", \"/users\", \"/users/gopher\", \"/missing\"} {\n\t\trecorder := httptest.NewRecorder()\n\t\trouter.ServeHTTP(recorder, httptest.NewRequest(\"GET\", path, nil))\n\t\tfmt.Printf(\"GET %-13s %d %s\\n\", path, recorder.Code, strings.TrimSpace(recorder.Body.String()))\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Add middleware with r.Use: middleware.Recoverer and middleware.SetHeader.",
+        "Group routes under a prefix with r.Route.",
+        "Declare a {name} parameter and read it with chi.URLParam.",
+        "Treat the router as a plain http.Handler for httptest and http.ListenAndServe alike.",
+        "Pin a third-party module with go.mod and go.sum."
+      ],
+      "server": {
+        "intro": "Replace the request loop in main with http.ListenAndServe, as the comment in main.go says, then import log and drop the imports main no longer uses.",
+        "commands": "go run .\ncurl localhost:8080/users/gopher",
+        "main": "func main() {\n\tlog.Fatal(http.ListenAndServe(\":8080\", newRouter()))\n}"
+      },
+      "keywords": [
+        "go chi router example",
+        "go-chi chi v5 example",
+        "chi URLParam",
+        "golang chi middleware"
+      ],
+      "related": [
+        {
+          "label": "http.Handler is one method, like Reader",
+          "href": "/learn/stdlib.http"
+        },
+        {
+          "label": "Go services",
+          "href": "/learn/units/services"
+        }
+      ]
+    },
+    {
+      "id": "static-site",
+      "title": "Static website",
+      "section": "web",
+      "available": "next",
+      "dependency": "none",
+      "dependencyNote": "Offline: standard library only",
+      "seoTitle": "Go static website template: HTML, CSS, JS and html/template",
+      "description": "A static website template: HTML, CSS and JavaScript in web/, previewed live on iPhone and iPad while you edit, plus Go code that renders HTML with html/template.",
+      "summary": "HTML, CSS and JavaScript previewed live, plus html/template in Go.",
+      "lede": "Two pages, a stylesheet and a click counter in web/, with a Go program beside them that renders a list of posts through html/template.",
+      "about": [
+        "The project opens on web/index.html. Open the preview from the Output pane: the pages in web/ are served on the device, and the preview follows your edits.",
+        "main.go shows the server half of a Go site. html/template escapes whatever it inserts, so a post title containing <script> is printed as text rather than markup."
+      ],
+      "files": [
+        "go.mod",
+        "main.go",
+        "web/about.html",
+        "web/app.js",
+        "web/index.html",
+        "web/styles.css"
+      ],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "package main\n\nimport (\n\t\"html/template\"\n\t\"os\"\n)\n\n// The pages in web/ are served on this device while you edit them: open the\n// preview from the Output pane. This program shows the other half of a Go\n// site, rendering HTML from data with html/template, which escapes whatever\n// it inserts. On a server, serve the folder with\n// http.ListenAndServe(\":8080\", http.FileServer(http.Dir(\"web\"))).\ntype post struct {\n\tTitle, Slug string\n\tMinutes     int\n}\n\nvar page = template.Must(template.New(\"posts\").Parse(`<ul>\n{{range .}}  <li><a href=\"/posts/{{.Slug}}.html\">{{.Title}}</a> · {{.Minutes}} min</li>\n{{end}}</ul>\n`))\n\nfunc main() {\n\tposts := []post{\n\t\t{Title: \"Hello, site\", Slug: \"hello\", Minutes: 2},\n\t\t{Title: \"Why <script> tags are escaped\", Slug: \"escaping\", Minutes: 4},\n\t}\n\tif err := page.Execute(os.Stdout, posts); err != nil {\n\t\tpanic(err)\n\t}\n}"
+        },
+        {
+          "file": "web/app.js",
+          "code": "const button = document.getElementById(\"count\");\nlet clicks = 0;\nbutton.addEventListener(\"click\", () => {\n  clicks += 1;\n  button.textContent = `Clicked ${clicks} time${clicks === 1 ? \"\" : \"s\"}`;\n});"
+        }
+      ],
+      "learn": [
+        "Lay out a small site in web/ with a shared stylesheet and a script.",
+        "Parse a template once with template.Must and execute it with data.",
+        "Loop over a slice with {{range}} and print fields with {{.Title}}.",
+        "See how html/template escapes inserted text.",
+        "Serve a folder with http.FileServer on a server."
+      ],
+      "server": {
+        "intro": "Serve the folder with the standard file server, as the comment in main.go says. Replace main, import log and net/http, then open http://localhost:8080.",
+        "commands": "go run .",
+        "main": "func main() {\n\tlog.Fatal(http.ListenAndServe(\":8080\", http.FileServer(http.Dir(\"web\"))))\n}"
+      },
+      "keywords": [
+        "go static website template",
+        "go html/template example",
+        "golang static file server",
+        "edit html on iphone"
+      ],
+      "related": [
+        {
+          "label": "html/template escapes by context",
+          "href": "/learn/security.xss-templates"
+        },
+        {
+          "label": "Security course",
+          "href": "/courses/security"
+        }
+      ]
+    },
+    {
+      "id": "cobra-cli",
+      "title": "Cobra CLI",
+      "section": "command-line",
+      "available": "next",
+      "dependency": "modules",
+      "dependencyNote": "Downloads github.com/spf13/cobra on first build",
+      "seoTitle": "Cobra CLI example in Go: subcommands, flags and help",
+      "description": "A Cobra CLI example in Go with spf13/cobra v1.10.2: a root command, greet and count subcommands, a --shout flag, argument checks and generated help.",
+      "summary": "Subcommands, flags and help with spf13/cobra.",
+      "lede": "A command-line tool called forge with two subcommands, built the way larger Go CLIs are: a command tree, typed flags and argument rules.",
+      "about": [
+        "Cobra is not bundled with the app. The project's go.mod requires github.com/spf13/cobra v1.10.2, with spf13/pflag and inconshreveable/mousetrap as indirect requirements, and the first build downloads them from the Go module proxy.",
+        "Run arguments set in the app go to the program as usual. With none, main runs a short demonstration of three commands through root.SetArgs."
+      ],
+      "files": ["go.mod", "go.sum", "main.go"],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n\n\t\"github.com/spf13/cobra\"\n)\n\nfunc newRootCommand() *cobra.Command {\n\troot := &cobra.Command{\n\t\tUse:   \"forge\",\n\t\tShort: \"A small command-line tool built with Cobra\",\n\t}\n\n\tvar shout bool\n\tgreet := &cobra.Command{\n\t\tUse:   \"greet [name]\",\n\t\tShort: \"Greet someone\",\n\t\tArgs:  cobra.MaximumNArgs(1),\n\t\tRun: func(cmd *cobra.Command, args []string) {\n\t\t\tname := \"gopher\"\n\t\t\tif len(args) == 1 {\n\t\t\t\tname = args[0]\n\t\t\t}\n\t\t\tmessage := fmt.Sprintf(\"hello, %s\", name)\n\t\t\tif shout {\n\t\t\t\tmessage = strings.ToUpper(message)\n\t\t\t}\n\t\t\tfmt.Fprintln(cmd.OutOrStdout(), message)\n\t\t},\n\t}\n\tgreet.Flags().BoolVarP(&shout, \"shout\", \"s\", false, \"print in capitals\")\n\n\tcount := &cobra.Command{\n\t\tUse:   \"count word...\",\n\t\tShort: \"Count the words given\",\n\t\tArgs:  cobra.MinimumNArgs(1),\n\t\tRun: func(cmd *cobra.Command, args []string) {\n\t\t\tfmt.Fprintf(cmd.OutOrStdout(), \"%d words\\n\", len(args))\n\t\t},\n\t}\n\n\troot.AddCommand(greet, count)\n\treturn root\n}\n\n// Cobra is downloaded on the first build. Run arguments go to the program as\n// usual; with none, a short demonstration runs instead.\nfunc main() {\n\troot := newRootCommand()\n\tif len(os.Args) > 1 {\n\t\tif err := root.Execute(); err != nil {\n\t\t\tos.Exit(1)\n\t\t}\n\t\treturn\n\t}\n\tfor _, args := range [][]string{{\"greet\"}, {\"greet\", \"ada\", \"--shout\"}, {\"count\", \"go\", \"is\", \"fun\"}} {\n\t\tfmt.Printf(\"$ forge %s\\n\", strings.Join(args, \" \"))\n\t\troot.SetArgs(args)\n\t\t_ = root.Execute()\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Build a command tree with cobra.Command and AddCommand.",
+        "Validate positional arguments with cobra.MaximumNArgs and cobra.MinimumNArgs.",
+        "Bind a flag with a long and a short name using BoolVarP.",
+        "Write through cmd.OutOrStdout so output can be captured.",
+        "Drive commands from code with SetArgs and Execute."
+      ],
+      "server": {
+        "intro": "Build a binary and call it like any other command. Cobra adds --help and a help command.",
+        "commands": "go build -o forge .\n./forge greet ada --shout\n./forge count go is fun\n./forge --help"
+      },
+      "keywords": [
+        "cobra cli example go",
+        "spf13 cobra example",
+        "golang cobra subcommands flags",
+        "go cli framework"
+      ],
+      "related": [
+        {
+          "label": "Around Go: command line",
+          "href": "/learn/units/operations"
+        },
+        {
+          "label": "Explain the selected version before running go get",
+          "href": "/learn/modules.version-graph"
+        }
+      ]
+    },
+    {
+      "id": "sqlite-app",
+      "title": "SQLite app",
+      "section": "data",
+      "available": "next",
+      "dependency": "bundled-sqlite",
+      "dependencyNote": "Offline: bundled gopherforge.app/sqlite driver, data kept with the project",
+      "seoTitle": "Go SQLite example: database/sql with migrations and tests",
+      "description": "A Go SQLite example with database/sql: migrations tracked in PRAGMA user_version, STRICT tables, UPSERT with RETURNING and tests. Runs offline on iPhone and iPad.",
+      "summary": "database/sql with migrations, STRICT tables, UPSERT and tests; data kept between runs.",
+      "lede": "A task list stored in SQLite through database/sql. The database file lives under /sandbox, so it is still there the next time the program runs.",
+      "about": [
+        "On iPhone and iPad the program imports the app's bundled gopherforge.app/sqlite driver. It registers as sqlite with database/sql and runs statements in the system SQLite of the device, so the template builds and runs offline.",
+        "Databases written under /sandbox are kept with the project. Open Project > Databases to browse tasks.db: its tables, schema and rows, a SQL console for your own statements, and import and export through Files.",
+        "store.go runs numbered migrations in transactions and records progress in PRAGMA user_version. Each test opens its own in-memory database; one checks that adding the same title twice returns the same id, another that a STRICT table rejects text in an INTEGER column."
+      ],
+      "files": [
+        "go.mod",
+        "main.go",
+        "store.go",
+        "store_test.go",
+        "vendor/modules.txt",
+        "vendor/gopherforge.app/sqlite/README.md",
+        "vendor/gopherforge.app/sqlite/host_other.go",
+        "vendor/gopherforge.app/sqlite/sqlite.go"
+      ],
+      "code": [
+        {
+          "file": "main.go",
+          "code": "import (\n\t\"database/sql\"\n\t\"fmt\"\n\t\"log\"\n\n\t// GopherForge's driver: SQLite on this device, registered as \"sqlite\".\n\t// On a server, import _ \"modernc.org/sqlite\" instead and point dsn at a\n\t// real path; the driver name and the _pragma parameters stay the same.\n\t_ \"gopherforge.app/sqlite\"\n)\n\n// Files under /sandbox are kept with the project between runs. Open\n// Project > Databases to browse tasks.db, or to run your own SQL against it.\nconst dsn = \"/sandbox/tasks.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)\""
+        },
+        {
+          "file": "store.go",
+          "code": "// migrations run in order; PRAGMA user_version remembers how many have run.\nvar migrations = []string{\n\t`CREATE TABLE tasks (\n\t\tid    INTEGER PRIMARY KEY,\n\t\ttitle TEXT    NOT NULL UNIQUE,\n\t\tdone  INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1))\n\t) STRICT`,\n\t`CREATE TABLE runs (\n\t\tid INTEGER PRIMARY KEY,\n\t\tat TEXT NOT NULL DEFAULT (datetime('now'))\n\t) STRICT`,\n}"
+        },
+        {
+          "file": "store.go",
+          "code": "func Open(db *sql.DB) (*Store, error) {\n\tvar version int\n\tif err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {\n\t\treturn nil, err\n\t}\n\tfor version < len(migrations) {\n\t\ttx, err := db.Begin()\n\t\tif err != nil {\n\t\t\treturn nil, err\n\t\t}\n\t\tif _, err := tx.Exec(migrations[version]); err != nil {\n\t\t\ttx.Rollback()\n\t\t\treturn nil, fmt.Errorf(\"migration %d: %w\", version+1, err)\n\t\t}\n\t\tversion++\n\t\t// PRAGMA takes no parameters, so the number is formatted in.\n\t\tif _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, version)); err != nil {\n\t\t\ttx.Rollback()\n\t\t\treturn nil, err\n\t\t}\n\t\tif err := tx.Commit(); err != nil {\n\t\t\treturn nil, err\n\t\t}\n\t}\n\treturn &Store{db: db}, nil\n}"
+        },
+        {
+          "file": "store.go",
+          "code": "// Add inserts a task, or returns the existing one with the same title:\n// an UPSERT with RETURNING, both SQLite 3.35+.\nfunc (s *Store) Add(title string) (int64, error) {\n\tvar id int64\n\terr := s.db.QueryRow(`\n\t\tINSERT INTO tasks (title) VALUES (?)\n\t\tON CONFLICT (title) DO UPDATE SET title = excluded.title\n\t\tRETURNING id`, title).Scan(&id)\n\treturn id, err\n}"
+        },
+        {
+          "file": "store_test.go",
+          "code": "func TestStrictTableRejectsWrongTypes(t *testing.T) {\n\tstore := newStore(t)\n\tif _, err := store.db.Exec(`INSERT INTO tasks (title, done) VALUES ('x', 'yes')`); err == nil {\n\t\tt.Fatal(\"a STRICT table accepted text in an INTEGER column\")\n\t}\n}"
+        }
+      ],
+      "learn": [
+        "Open a database with sql.Open and a DSN that sets pragmas such as foreign_keys and busy_timeout.",
+        "Keep a single writer explicit with db.SetMaxOpenConns(1).",
+        "Run numbered migrations in transactions and track them with PRAGMA user_version.",
+        "Let SQLite enforce column types with STRICT tables and CHECK constraints.",
+        "Write an idempotent insert with ON CONFLICT DO UPDATE and RETURNING.",
+        "Give every test a fresh :memory: database and close it with t.Cleanup."
+      ],
+      "server": {
+        "intro": "As the comment in main.go says, import modernc.org/sqlite instead of the bundled driver, in main.go and store_test.go. It is a pure-Go SQLite that also registers as sqlite and accepts the same _pragma options. Remove the vendored driver, and point dsn at a writable path, since /sandbox exists only in the app.",
+        "commands": "rm -rf vendor\ngo mod edit -droprequire gopherforge.app/sqlite\ngo get modernc.org/sqlite\ngo mod tidy\ngo test ./...\ngo run .",
+        "main": "import _ \"modernc.org/sqlite\"\n\nconst dsn = \"tasks.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(3000)\""
+      },
+      "keywords": [
+        "go sqlite example",
+        "golang database/sql sqlite",
+        "go sqlite migrations",
+        "sqlite on iphone go"
+      ],
+      "related": [
+        {
+          "label": "SQLite course",
+          "href": "/courses/sqlite"
+        },
+        {
+          "label": "Around Go: SQL services",
+          "href": "/learn/units/sql"
+        },
+        {
+          "label": "SQL transactions: every participating call uses the transaction",
+          "href": "/learn/sql.transaction-owner"
+        }
+      ]
+    }
+  ]
+}

@@ -55,7 +55,10 @@ struct GoTestBinaryRunner {
             preopens: [WasmSandboxPolicy.writableGuestDirectory: job.sandbox.path],
             memoryLimitBytes: WasmSandboxPolicy.userProgramMemoryLimitBytes,
             tableElementLimit: WasmSandboxPolicy.userProgramTableElementLimit,
-            outputLimitBytes: WasmSandboxPolicy.userProgramOutputLimitBytes
+            outputLimitBytes: WasmSandboxPolicy.userProgramOutputLimitBytes,
+            // Tests get SQLite on their own fresh sandbox, never the
+            // project's stored databases.
+            sqliteRoot: job.sandbox
         )
 
         do {

@@ -477,7 +477,8 @@ final class WorkspaceModel {
         let sourceReady = remembering
         let snapshot = ready.snapshot(
             packagePattern: pattern,
-            workspaceReuseKey: projectID.uuidString
+            workspaceReuseKey: projectID.uuidString,
+            dataDirectory: ProjectDatabaseStore.directory(for: projectID)
         )
         let result = await execute(phase: phase, snapshot: snapshot, projectID: projectID)
         await record(

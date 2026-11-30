@@ -115,6 +115,15 @@ enum GoCourseCatalog {
         ReadingLessonCatalog.unit("gamedev-systems", title: "Worlds, AI and multiplayer",
             summary: "Tilemaps and cameras, A* pathfinding, seeded generation, tweens, save files, authoritative servers, prediction and frame budgets.",
             note: "Headless simulations stand in for rendering and sockets. Real transports, assets and platform builds belong to your own native project."),
+        ReadingLessonCatalog.unit("sqlite-foundations", title: "SQLite from Go: connections, drivers and types",
+            summary: "database/sql and lazy opens, drivers and DSN pragmas, :memory: and the pool, type affinity and STRICT tables, rowid keys, NULLs, time values and foreign keys.",
+            note: "Examples run natively against modernc.org/sqlite. The next GopherForge update adds a SQLite project template using the bundled gopherforge.app/sqlite driver, registered as sqlite and backed by the system SQLite."),
+        ReadingLessonCatalog.unit("sqlite-data", title: "Transactions, concurrency and queries",
+            summary: "Transactions and RETURNING, UPSERT, WAL and busy_timeout, BEGIN IMMEDIATE, JSON functions, window functions and CTEs, and query plans.",
+            note: "Each program uses temporary files or in-memory databases. In the next app update, databases a program writes under /sandbox are kept with the project."),
+        ReadingLessonCatalog.unit("sqlite-project", title: "SQLite project: a tested notes repository",
+            summary: "Migrations with user_version, FTS5 search, backups and maintenance, tests with temporary databases, and a complete notes repository.",
+            note: "The project runs natively with go run. The next app update adds a per-project database browser with tables, schema, rows and a SQL console, plus .sqlite and .db import and export through Files."),
     ]
 
     #else

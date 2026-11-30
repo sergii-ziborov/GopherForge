@@ -107,24 +107,31 @@ struct NewProjectView: View {
 
     private var picker: some View {
         List {
-            Section {
-                ForEach(ProjectTemplate.all) { template in
-                    Button {
-                        selectedTemplate = template
-                        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            name = template.title
+            ForEach(ProjectTemplate.Section.allCases, id: \.self) { section in
+                let templates = ProjectTemplate.all.filter { $0.section == section }
+                if !templates.isEmpty {
+                    Section {
+                        ForEach(templates) { template in
+                            Button {
+                                selectedTemplate = template
+                                if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    name = template.title
+                                }
+                            } label: {
+                                TemplateTile(template: template)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier(AccessibilityID.template(template.id))
                         }
-                    } label: {
-                        TemplateTile(template: template)
+                    } header: {
+                        Text(section == .basics ? "From a template" : section.rawValue)
+                    } footer: {
+                        if section == ProjectTemplate.Section.allCases.last {
+                            Text("Next you name it, and you can add tags or starter packages. "
+                                + "The project is not created until you tap Create.")
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier(AccessibilityID.template(template.id))
                 }
-            } header: {
-                Text("From a template")
-            } footer: {
-                Text("Next you name it, and you can add tags or starter packages. "
-                    + "The project is not created until you tap Create.")
             }
 
             Section {

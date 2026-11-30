@@ -11,7 +11,8 @@ labels={
  'gin':('Gin: web services in Go','From the first route to a deployed REST API: binding, middleware, auth, rate limits, data access, streaming, upstream clients, versioning and rolling deploys.'),
  'blockchain':('Blockchain infrastructure in Go','Hashes, Merkle proofs, signatures and RLP, then Ethereum RPC, exact units, fees, transactions, events and key custody.'),
  'security':('Secure Go services','Authorization, injection, XSS, CSRF, sessions, file and command safety, secrets, encryption, tokens and supply chain.'),
- 'gamedev':('Game development in Go','Game loops, Ebitengine structure, input, physics, collisions, pathfinding, procedural worlds and multiplayer.')}
+ 'gamedev':('Game development in Go','Game loops, Ebitengine structure, input, physics, collisions, pathfinding, procedural worlds and multiplayer.'),
+ 'sqlite':('SQLite with Go','database/sql and drivers, pragmas and the pool, types and keys, transactions, WAL and locking, UPSERT, JSON, FTS5, query plans, migrations and a tested repository.')}
 manifest=[]
 source_dir=Path(sys.argv[1]) if len(sys.argv)>1 else root/'build/Resources/CourseFixtures'
 fixtures=root/'build/Resources/CourseFixtures'

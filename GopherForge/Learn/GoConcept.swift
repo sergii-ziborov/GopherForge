@@ -99,8 +99,8 @@ enum GoConcept {
     /// Each new environment topic has its own review evidence.
     static let devopsLessonTags: Set<String> = ["devops.delivery-loop", "devops.safe-cli", "devops.reconciliation", "devops.delivery-artifacts", "devops.slo-burn", "devops.incident-recovery", "devops.iam-boundaries", "devops.iac-state", "devops.network-evidence"]
 
-    /// Readings of the dedicated Gin, blockchain, security and game-development
-    /// courses. Each is its own review concept, like the DevOps readings.
+    /// Readings of the dedicated Gin, blockchain, security, game-development and
+    /// SQLite courses. Each is its own review concept, like the DevOps readings.
     static let specializedCourseTags: Set<String> = [
         "gin.first-service", "gin.path-parameters", "gin.query-and-forms", "gin.route-groups",
         "gin.json-responses", "gin.binding-sources", "gin.custom-validators", "gin.middleware-basics",
@@ -133,6 +133,12 @@ enum GoConcept {
         "gamedev.tilemaps-camera", "gamedev.pathfinding", "gamedev.procedural-generation",
         "gamedev.tweening-animation", "gamedev.save-games", "gamedev.authoritative-server",
         "gamedev.client-prediction", "gamedev.frame-budget",
+        "sqlite.first-database", "sqlite.drivers-dsn", "sqlite.memory-pool", "sqlite.type-affinity",
+        "sqlite.rowid-keys", "sqlite.nulls-time", "sqlite.foreign-keys",
+        "sqlite.transactions-returning", "sqlite.upsert", "sqlite.wal-busy", "sqlite.begin-immediate",
+        "sqlite.json-functions", "sqlite.window-ctes", "sqlite.query-plans",
+        "sqlite.migrations-user-version", "sqlite.fts5-search", "sqlite.backups-maintenance",
+        "sqlite.testing-temp-databases", "sqlite.notes-repository",
     ]
 
     static let environmentLessonTags: Set<String> = [

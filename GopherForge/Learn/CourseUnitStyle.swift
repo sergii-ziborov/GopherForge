@@ -39,6 +39,9 @@ enum CourseUnitStyle {
         case "security-operations": "key"
         case "gamedev-loop": "gamecontroller"
         case "gamedev-systems": "map"
+        case "sqlite-foundations": "cylinder"
+        case "sqlite-data": "arrow.triangle.swap"
+        case "sqlite-project": "note.text"
         case "clean-code": "checkmark.seal"
         case "patterns-creational": "cube.box"
         case "patterns-structural": "square.stack.3d.up"
@@ -80,6 +83,9 @@ enum CourseUnitStyle {
         case "security-web": Color(hex: 0xA8284F)
         case "gamedev-loop": Color(hex: 0x6B4FA8)
         case "gamedev-systems": GopherForgeTheme.aqua
+        case "sqlite-foundations": GopherForgeTheme.deepBlue
+        case "sqlite-data": GopherForgeTheme.sky
+        case "sqlite-project": Color(hex: 0x4E8F3E)
         case "clean-code": Color(hex: 0x4E8F3E)
         case "patterns-creational": GopherForgeTheme.deepBlue
         case "patterns-structural": Color(hex: 0x6B4FA8)

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check and execute the specialized-course readings (Gin, blockchain, security, game development).
+"""Check and execute the specialized-course readings (Gin, blockchain, security, game development, SQLite).
 
 GO must name a Go 1.27+ toolchain. `prepare` resolves the pinned dependencies
 once; every later run uses GOPROXY=off and opens no public network connection.
-Only local httptest recorders and in-process models run. This validates native
-Go examples, not WASI compatibility, a real blockchain node or a graphics stack.
+Only local httptest recorders, in-process models and temporary SQLite files run.
+This validates native Go examples, not WASI compatibility, a real blockchain node,
+a graphics stack or the app's bundled SQLite driver.
 
   GO=... scripts/verify_specialized_courses.py prepare
   GO=... scripts/verify_specialized_courses.py staging DIR [DIR ...]  # draft lesson files
@@ -23,7 +24,8 @@ env = os.environ.copy()
 env.update(GOTOOLCHAIN='local', CGO_ENABLED='0', GOFLAGS='-mod=readonly')
 
 PINNED = [('github.com/gin-gonic/gin', 'v1.12.0'), ('github.com/ethereum/go-ethereum', 'v1.17.10'),
-          ('golang.org/x/crypto', 'v0.57.0'), ('golang.org/x/time', 'v0.14.0'), ('golang.org/x/sync', 'v0.24.0')]
+          ('golang.org/x/crypto', 'v0.57.0'), ('golang.org/x/time', 'v0.14.0'), ('golang.org/x/sync', 'v0.24.0'),
+          ('modernc.org/sqlite', 'v1.63.0')]
 SEED_IMPORTS = ['github.com/gin-gonic/gin', 'github.com/gin-gonic/gin/binding', 'github.com/go-playground/validator/v10',
                 'github.com/ethereum/go-ethereum/common', 'github.com/ethereum/go-ethereum/common/hexutil',
                 'github.com/ethereum/go-ethereum/crypto', 'github.com/ethereum/go-ethereum/rlp',
@@ -31,20 +33,23 @@ SEED_IMPORTS = ['github.com/gin-gonic/gin', 'github.com/gin-gonic/gin/binding', 
                 'github.com/ethereum/go-ethereum/core/types', 'github.com/ethereum/go-ethereum/ethclient',
                 'github.com/ethereum/go-ethereum/params', 'golang.org/x/crypto/argon2', 'golang.org/x/crypto/bcrypt',
                 'golang.org/x/crypto/sha3', 'golang.org/x/crypto/hkdf', 'golang.org/x/crypto/chacha20poly1305',
-                'golang.org/x/time/rate', 'golang.org/x/sync/errgroup', 'golang.org/x/sync/singleflight']
+                'golang.org/x/time/rate', 'golang.org/x/sync/errgroup', 'golang.org/x/sync/singleflight',
+                'modernc.org/sqlite', 'modernc.org/sqlite/lib']
 
 UNITS = {
     'gin-foundations': 'gin', 'gin': 'gin', 'gin-project': 'gin', 'gin-data': 'gin', 'gin-edge': 'gin',
     'blockchain-foundations': 'blockchain', 'blockchain': 'blockchain',
     'security': 'security', 'security-web': 'security', 'security-operations': 'security',
     'gamedev-loop': 'gamedev', 'gamedev-systems': 'gamedev',
+    'sqlite-foundations': 'sqlite', 'sqlite-data': 'sqlite', 'sqlite-project': 'sqlite',
 }
 HOSTS = {"go.dev", "pkg.go.dev", "gin-gonic.com", "github.com", "redis.io", "www.postgresql.org",
          "opentelemetry.io", "geth.ethereum.org", "ethereum.org", "eips.ethereum.org", "www.rfc-editor.org",
          "owasp.org", "cheatsheetseries.owasp.org", "developer.mozilla.org", "prometheus.io", "sre.google",
          "bitcoin.org", "developer.bitcoin.org", "docs.cosmos.network", "ebitengine.org", "gafferongames.com",
          "www.redblobgames.com", "gameprogrammingpatterns.com", "martinfowler.com", "grpc.io", "protobuf.dev",
-         "www.cs.columbia.edu", "raft.github.io", "kubernetes.io", "learn.microsoft.com", "docs.github.com"}
+         "www.cs.columbia.edu", "raft.github.io", "kubernetes.io", "learn.microsoft.com", "docs.github.com",
+         "sqlite.org", "www.sqlite.org", "gitlab.com"}
 CYRILLIC = re.compile('[\\u0400-\\u04FF]')
 FIELDS = {'id', 'unitID', 'title', 'objective', 'introduction', 'conceptTag', 'sections', 'takeaway', 'references',
           'reviewPrompt', 'reviewAnswer', 'question', 'wrongAnswers', 'hint', 'nuance', 'designGuide'}
@@ -62,7 +67,7 @@ def check(lesson, stdout, taken):
     if missing: e.append(f'missing fields {sorted(missing)}')
     if extra: e.append(f'unknown fields {sorted(extra)}')
     if missing: return e
-    if not re.fullmatch(r'(gin|blockchain|security|gamedev)\.[a-z0-9-]+', rid): e.append('id must be <gin|blockchain|security|gamedev>.<kebab-slug>')
+    if not re.fullmatch(r'(gin|blockchain|security|gamedev|sqlite)\.[a-z0-9-]+', rid): e.append('id must be <gin|blockchain|security|gamedev|sqlite>.<kebab-slug>')
     if rid in taken: e.append('id already used by a lesson or interview guide')
     if lesson['conceptTag'] != rid: e.append('conceptTag must equal id')
     if lesson['unitID'] not in UNITS: e.append(f'unknown unitID {lesson["unitID"]}')

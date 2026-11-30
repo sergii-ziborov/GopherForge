@@ -1,6 +1,6 @@
 {
-  "reviewedOn": "2026-11-18",
-  "appAvailability": "Every lesson is free on the web now. In the iPhone and iPad app the four dedicated courses arrive as separate downloads in 1.3.4 (58), now in private TestFlight and App Review; until it is released, App Store 1.3.3 keeps the earlier Gin, blockchain and security units inside the Go course download.",
+  "reviewedOn": "2026-11-29",
+  "appAvailability": "Every lesson is free on the web now. In the iPhone and iPad app the Gin, blockchain, security and game-development courses arrive as separate downloads in 1.3.4 (58), now in private TestFlight and App Review; until it is released, App Store 1.3.3 keeps the earlier Gin, blockchain and security units inside the Go course download. The SQLite course download, a SQLite project template and a database browser per project arrive in the next app update after 1.3.4.",
   "courses": [
     {
       "id": "gin",
@@ -83,6 +83,27 @@
       "searchLabel": "Go game development lesson",
       "prerequisites": "Basic Go: structs, methods, slices and interfaces; no engine experience needed.",
       "keywords": ["golang game development", "ebitengine tutorial", "game loop in go", "a* pathfinding go", "multiplayer game server go"]
+    },
+    {
+      "id": "sqlite",
+      "title": "SQLite with Go",
+      "seoTitle": "Go SQLite tutorial: database/sql, WAL, FTS5 and migrations",
+      "description": "Free SQLite Go tutorial: use SQLite from Go with database/sql, choose a driver, tune WAL and busy_timeout, then build a tested repository with FTS5 search.",
+      "eyebrow": "SQLITE GO TUTORIAL · DATABASE/SQL",
+      "lede": "Use SQLite from Go the way production code does: one *sql.DB, pragmas in the DSN, WAL and immediate transactions, STRICT tables, UPSERT, JSON, FTS5 and migrations. Every example is a complete program that runs with go run against the pure-Go modernc.org/sqlite driver. The next GopherForge update adds a SQLite project template whose Go program uses database/sql through the app's bundled gopherforge.app/sqlite driver (registered as sqlite, backed by the system SQLite on iPhone and iPad); databases a program writes under /sandbox are kept with the project; and a database browser per project with tables, schema, rows and a SQL console, plus import and export of .sqlite/.db files through Files.",
+      "audience": "Go developers who want an embedded database for a CLI, a desktop or mobile app, a small web service or fast integration tests, and who want to know where SQLite behaves differently from a database server.",
+      "outcomes": [
+        "Open SQLite through database/sql, choose between modernc.org/sqlite, mattn/go-sqlite3 and ncruces/go-sqlite3, and configure every pooled connection through the DSN.",
+        "Explain type affinity, STRICT tables, rowid keys, NULL handling and time storage, and enforce foreign keys on every connection.",
+        "Write transactions with RETURNING and UPSERT, run WAL with busy_timeout, and avoid SQLITE_BUSY_SNAPSHOT with BEGIN IMMEDIATE and a single writer.",
+        "Query JSON, rank full-text search with FTS5, use window functions and CTEs, and read EXPLAIN QUERY PLAN to add the right indexes.",
+        "Migrate with PRAGMA user_version, back up with VACUUM INTO, test against temporary databases and ship a tested notes repository."
+      ],
+      "units": ["sqlite-foundations", "sqlite-data", "sqlite-project"],
+      "related": ["sql", "datastores", "security-web"],
+      "searchLabel": "SQLite Go tutorial",
+      "prerequisites": "Basic Go: structs, errors, interfaces and goroutines. Basic SQL (SELECT, INSERT, JOIN) helps; no SQLite experience is needed.",
+      "keywords": ["sqlite go tutorial", "go sqlite", "golang sqlite", "database/sql sqlite", "modernc sqlite", "sqlite wal busy_timeout", "sqlite fts5 go"]
     }
   ]
 }

@@ -78,3 +78,35 @@ final class AppearanceModeTests: XCTestCase {
         }
     }
 }
+
+/// The colour palettes and the window style they ask for.
+final class ThemePaletteTests: XCTestCase {
+    func testGoFollowsTheAppearanceSetting() {
+        XCTAssertEqual(ThemePalette.go.interfaceStyle(for: .system), .unspecified,
+                       "Auto must hand control back to the system, not pin a style")
+        XCTAssertEqual(ThemePalette.go.interfaceStyle(for: .light), .light)
+        XCTAssertEqual(ThemePalette.go.interfaceStyle(for: .dark), .dark)
+    }
+
+    func testNeonPalettesAreDarkOnly() {
+        for palette in ThemePalette.allCases where palette != .go {
+            XCTAssertTrue(palette.forcesDark)
+            for mode in AppearanceMode.allCases {
+                XCTAssertEqual(palette.interfaceStyle(for: mode), .dark)
+            }
+        }
+    }
+
+    func testAnUnknownStoredPaletteFallsBackToGo() {
+        XCTAssertEqual(ThemePalette.stored(nil), .go)
+        XCTAssertEqual(ThemePalette.stored("vaporwave"), .go)
+        XCTAssertEqual(ThemePalette.stored("neonEmber"), .neonEmber)
+    }
+
+    func testTheGoPaletteKeepsGoBrandColours() {
+        let ink = ThemePalette.go.primary
+        XCTAssertEqual(ink.fill, 0x00ADD8)
+        XCTAssertEqual(ink.onLight, 0x007D9C)
+        XCTAssertEqual(ink.onDark, 0x5DC9E2)
+    }
+}

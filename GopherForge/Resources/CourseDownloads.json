@@ -591,5 +591,41 @@
     "interviewCount": 0,
     "labCount": 0,
     "interviewIDs": []
+  },
+  {
+    "id": "sqlite",
+    "title": "SQLite with Go",
+    "summary": "database/sql and drivers, pragmas and the pool, types and keys, transactions, WAL and locking, UPSERT, JSON, FTS5, query plans, migrations and a tested repository.",
+    "revision": "2026-11-29.1",
+    "fileName": "sqlite-2026-11-29.1.gfcourse.json",
+    "byteCount": 223934,
+    "sha256": "4e95b43023e40406390a40f00e834714aad3d592de63a0f1b0734c64b7b5d591",
+    "lessonIDs": [
+      "sqlite.first-database",
+      "sqlite.drivers-dsn",
+      "sqlite.memory-pool",
+      "sqlite.type-affinity",
+      "sqlite.rowid-keys",
+      "sqlite.nulls-time",
+      "sqlite.foreign-keys",
+      "sqlite.transactions-returning",
+      "sqlite.upsert",
+      "sqlite.wal-busy",
+      "sqlite.begin-immediate",
+      "sqlite.json-functions",
+      "sqlite.window-ctes",
+      "sqlite.query-plans",
+      "sqlite.migrations-user-version",
+      "sqlite.fts5-search",
+      "sqlite.backups-maintenance",
+      "sqlite.testing-temp-databases",
+      "sqlite.notes-repository"
+    ],
+    "unitCount": 3,
+    "teachingCount": 19,
+    "challengeCount": 0,
+    "interviewCount": 0,
+    "labCount": 0,
+    "interviewIDs": []
   }
 ]

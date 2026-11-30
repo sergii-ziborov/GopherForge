@@ -111,12 +111,17 @@ struct GopherForgeProject: Codable, Equatable, Sendable {
         return directories.sorted()
     }
 
-    func snapshot(packagePattern: String = "./...", workspaceReuseKey: String? = nil) -> GoSourceSnapshot {
+    func snapshot(
+        packagePattern: String = "./...",
+        workspaceReuseKey: String? = nil,
+        dataDirectory: URL? = nil
+    ) -> GoSourceSnapshot {
         GoSourceSnapshot(
             files: files,
             packagePattern: packagePattern,
             entryFile: entryFile,
-            workspaceReuseKey: workspaceReuseKey
+            workspaceReuseKey: workspaceReuseKey,
+            dataDirectory: dataDirectory
         )
     }
 }

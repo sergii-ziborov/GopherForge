@@ -54,7 +54,7 @@ final class CourseDownloadsTests: XCTestCase {
         XCTAssertEqual(library.knownLessonIDs, Set(descriptor.lessonIDs), "Progress identifiers survive content removal")
     }
     func testEveryOfficialPackIncludesItsCompleteReadingAndPracticeContent() throws {
-        XCTAssertEqual(Set(CourseLibrary.shared.catalog.map(\.id)), ["go", "devops", "interview", "gin", "blockchain", "security", "gamedev"])
+        XCTAssertEqual(Set(CourseLibrary.shared.catalog.map(\.id)), ["go", "devops", "interview", "gin", "blockchain", "security", "gamedev", "sqlite"])
         for descriptor in CourseLibrary.shared.catalog {
             let (_, data) = try fixture(descriptor.id)
             let pack = try CourseLibrary.validate(data, against: descriptor)

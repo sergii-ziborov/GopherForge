@@ -91,4 +91,11 @@ export const directions = [
       "Game loops, Ebitengine structure, input, physics, collisions, pathfinding, procedural worlds and multiplayer.",
     units: ["gamedev-loop", "gamedev-systems"],
   },
+  {
+    id: "sqlite",
+    title: "SQLite with Go",
+    description:
+      "database/sql and drivers, pragmas, types and keys, transactions, WAL and locking, UPSERT, JSON, FTS5, query plans, migrations and a tested repository.",
+    units: ["sqlite-foundations", "sqlite-data", "sqlite-project"],
+  },
 ] as const;

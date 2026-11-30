@@ -20,6 +20,10 @@ struct ContentView: View {
     @State private var learnProgress = LearnProgress()
     @AppStorage("keepAwakeDuringBuilds") private var keepAwake = false
     @AppStorage(AppLock.storageKey) private var requireFaceID = false
+    /// Read here only to rebuild the tabs when it changes: the theme roles are
+    /// plain reads of the stored palette, so a rebuild is what repaints them.
+    /// The workspace, navigation and progress live above this and survive it.
+    @AppStorage(ThemePalette.storageKey) private var palette = ThemePalette.go.rawValue
     @State private var isLocked = false
     @State private var shareStatus: String?
     @State private var isImportingShare = false
@@ -56,6 +60,7 @@ struct ContentView: View {
         // meant. The sections are shallow and always four; a tab bar says that
         // and gets out of the way.
         tabLayout
+            .id(palette)
             .tint(GopherForgeTheme.accent)
             .environment(workspace)
             .environment(navigation)

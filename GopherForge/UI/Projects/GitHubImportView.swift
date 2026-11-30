@@ -13,7 +13,7 @@ struct GitHubImportView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("https://github.com/owner/repository", text: $model.rawURL)
+                    TextField("Search Go repositories, or paste a URL", text: $model.rawURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
@@ -29,15 +29,21 @@ struct GitHubImportView: View {
                         }
                     }
                 } header: {
-                    Text("Repository URL")
+                    Text("Repository")
                 } footer: {
-                    if let message = model.validationMessage {
+                    if model.isSearching {
+                        Text("Searching public Go repositories on GitHub. Tap one to import it.")
+                    } else if let message = model.validationMessage {
                         Text(message).foregroundStyle(GopherForgeTheme.warning)
                     } else {
                         Text("A public repository is downloaded as a snapshot — the code, "
                             + "not its history. The requested branch or tag is resolved to a "
                             + "fixed commit before downloading.")
                     }
+                }
+
+                if model.isSearching {
+                    searchResults
                 }
 
                 if case let .failed(message) = model.phase {
@@ -72,6 +78,9 @@ struct GitHubImportView: View {
                         + "export contains only the imported text snapshot.")
                 }
             }
+            .task(id: SearchKey(text: model.rawURL, order: model.searchOrder)) {
+                await model.searchAfterPause()
+            }
             .navigationTitle("Import from GitHub")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -79,6 +88,49 @@ struct GitHubImportView: View {
                     Button("Cancel") { dismiss() }
                 }
             }
+        }
+    }
+
+    private struct SearchKey: Equatable {
+        let text: String
+        let order: GitHubRepositorySearch.Order
+    }
+
+    @ViewBuilder private var searchResults: some View {
+        Section {
+            Picker("Sort", selection: $model.searchOrder) {
+                ForEach(GitHubRepositorySearch.Order.allCases) { order in
+                    Text(order.title).tag(order)
+                }
+            }
+            .accessibilityIdentifier("github.search.order")
+
+            switch model.searchState {
+            case .idle, .searching:
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Searching GitHub…").foregroundStyle(.secondary)
+                }
+            case let .failed(message):
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(GopherForgeTheme.warning)
+            case let .results(repositories) where repositories.isEmpty:
+                Text("No Go repositories match that.").foregroundStyle(.secondary)
+            case let .results(repositories):
+                ForEach(repositories) { repository in
+                    Button {
+                        model.choose(repository)
+                    } label: {
+                        GitHubSearchResultRow(repository: repository)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("github.search.result.\(repository.fullName)")
+                }
+            }
+        } header: {
+            Text("Results")
         }
     }
 
@@ -93,5 +145,58 @@ struct GitHubImportView: View {
         } catch {
             model.fail((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }
+    }
+}
+
+/// One search hit: who, what, and the signals someone uses to pick between
+/// forks of the same idea.
+private struct GitHubSearchResultRow: View {
+    let repository: GitHubRepositorySearch.Repository
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(repository.fullName)
+                    .font(.callout.monospaced().weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if repository.archived {
+                    Text("Archived")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Capsule().fill(Color.secondary.opacity(0.2)))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let description = repository.description, !description.isEmpty {
+                Text(description)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            HStack(spacing: 12) {
+                Label(Self.compact(repository.stars), systemImage: "star.fill")
+                    .foregroundStyle(GopherForgeTheme.warning)
+                Label(Self.compact(repository.forks), systemImage: "tuningfork")
+                if let license = repository.licenseName {
+                    Label(license, systemImage: "doc.text")
+                }
+                if let pushed = repository.pushedAt {
+                    Label(pushed.formatted(.relative(presentation: .named)), systemImage: "clock")
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .labelStyle(.titleAndIcon)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 81234 reads as 81.2k, the way GitHub shows it.
+    static func compact(_ value: Int) -> String {
+        value >= 1_000
+            ? (Double(value) / 1_000).formatted(.number.precision(.fractionLength(0...1))) + "k"
+            : String(value)
     }
 }

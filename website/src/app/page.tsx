@@ -219,6 +219,12 @@ export default function Home() {
                 <strong>Your code, on your device.</strong> Compilation happens
                 locally in the app.
               </li>
+              <li>
+                <strong>Start from a tested template.</strong> Command-line,
+                worker-pool and table-driven test starters today; Gin, chi,
+                net/http, Cobra, generics, SQLite and a static site in the next
+                update. <Link href="/templates">Browse project templates</Link>
+              </li>
             </ul>
             <div className="hero-actions">
               <a href={appStore} className="button">

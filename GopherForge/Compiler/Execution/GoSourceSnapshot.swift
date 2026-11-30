@@ -21,6 +21,9 @@ struct GoSourceSnapshot: Sendable, Equatable {
     /// Bounded runtime input, kept outside source and build cache identities.
     let runtimeRequest: String?
     let debugControl: GoDebugControl?
+    /// The project's database folder: its files are copied into `/sandbox`
+    /// before a run and back afterwards. Outside the cache identity.
+    let dataDirectory: URL?
 
     init(
         files: [String: String],
@@ -28,7 +31,8 @@ struct GoSourceSnapshot: Sendable, Equatable {
         entryFile: String = "main.go",
         workspaceReuseKey: String? = nil,
         runtimeRequest: String? = nil,
-        debugControl: GoDebugControl? = nil
+        debugControl: GoDebugControl? = nil,
+        dataDirectory: URL? = nil
     ) {
         self.files = files
         self.packagePattern = packagePattern
@@ -36,6 +40,7 @@ struct GoSourceSnapshot: Sendable, Equatable {
         self.workspaceReuseKey = workspaceReuseKey
         self.runtimeRequest = runtimeRequest
         self.debugControl = debugControl
+        self.dataDirectory = dataDirectory
     }
 
     /// A single-file program wrapped in the smallest module that builds.
