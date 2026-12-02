@@ -282,3 +282,12 @@
     animation: none;
   }
 }
+/* iOS zooms into any field under 16px when it takes focus, and the page then
+   sits off to one side. Touch screens get 16px fields. */
+@media (pointer: coarse) {
+  .term-input input,
+  .term-editor textarea,
+  .term-lab select {
+    font-size: 16px;
+  }
+}

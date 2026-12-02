@@ -1,7 +1,7 @@
 {
   "source": "Native GoCourseCatalog + ReadingLessons.json",
-  "appVersion": "1.3.7 \u2014 Available on the web; the Kubernetes and Drones with Go course downloads are planned for native 1.3.7",
-  "publicAppVersion": "1.3.5",
+  "appVersion": "1.3.7 \u2014 Available on the web; the Kubernetes and Drones with Go course downloads arrive with native 1.3.7, now in App Review",
+  "publicAppVersion": "1.3.6",
   "catalogSHA256": "1870e5c2b011a2c42566a763eefee28fc8437d334012ed15a4339a646ef1dd92",
   "units": 49,
   "lessons": 410,

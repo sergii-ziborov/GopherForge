@@ -4,6 +4,7 @@ import current from "@/content/course-downloads-1.3.3.json";
 import build58 from "@/content/course-downloads-1.3.4-58.json";
 import build59 from "@/content/course-downloads-1.3.5-59.json";
 import build61 from "@/content/course-downloads-1.3.6-61.json";
+import build63 from "@/content/course-downloads-1.3.7-63.json";
 import { pageMetadata } from "@/lib/page-metadata";
 import { Breadcrumbs } from "@/components/StructuredData";
 
@@ -60,8 +61,10 @@ export default function Downloads() {
   const build59Files = new Set(build59.map((c) => c.fileName));
   const older = build58.filter((c) => !build59Files.has(c.fileName));
   const build61Files = new Set(build61.map((c) => c.fileName));
-  const review = build61.filter((c) => !build59Files.has(c.fileName));
-  const next = courses.filter((c) => !build61Files.has(c.fileName));
+  const previous = build59.filter((c) => !build61Files.has(c.fileName));
+  const build63Files = new Set(build63.map((c) => c.fileName));
+  const review = build63.filter((c) => !build61Files.has(c.fileName));
+  const next = courses.filter((c) => !build63Files.has(c.fileName));
   return (
     <div className="page downloads-page">
       <Breadcrumbs
@@ -77,42 +80,51 @@ export default function Downloads() {
       </p>
       <p>
         Complete course downloads are part of the App Store app since 1.3.3. The
-        current version, 1.3.5 (59), installs the Go, DevOps and Interview
+        current version, 1.3.6 (61), installs the Go, DevOps and Interview
         courses and the dedicated Gin, SQLite, blockchain, security and
         game-development courses. The Go compiler stays part of the app.
       </p>
-      <h2>For 1.3.5</h2>
+      <h2>For 1.3.6</h2>
       <p>
-        Import these files into 1.3.5; the app accepts only the revisions in its
+        Import these files into 1.3.6; the app accepts only the revisions in its
         own pinned catalog. The <Link href="/courses">dedicated courses</Link>{" "}
         are separate downloads, and the Go course revision does not carry their
         units.
       </p>
-      <CourseCards items={build59} />
+      <CourseCards items={build61} />
       {review.length > 0 && (
         <>
-          <h2>With 1.3.6, now in App Review</h2>
+          <h2>With 1.3.7, now in App Review</h2>
           <p>
-            1.3.6 (61) pins these newer revisions; 1.3.5 declines them on import
-            and keeps the files above. The lessons are already readable on the
-            web.
+            1.3.7 (63) adds the <Link href="/courses/kubernetes">Kubernetes</Link>{" "}
+            course with its simulated-cluster labs and the{" "}
+            <Link href="/courses/drones">Drones with Go</Link> course, and pins
+            a newer SQLite revision. 1.3.6 declines these files on import and
+            keeps the ones above. Every lesson is readable on the web; the
+            cluster labs run in the <Link href="/terminal">browser terminal</Link>{" "}
+            and the drone programs in the <a href="/playground">Playground</a>.
           </p>
           <CourseCards items={review} />
         </>
       )}
       {next.length > 0 && (
         <>
-          <h2>Planned for 1.3.7</h2>
+          <h2>Planned for a later update</h2>
           <p>
-            The <Link href="/courses/kubernetes">Kubernetes</Link> course with
-            its simulated-cluster labs and the{" "}
-            <Link href="/courses/drones">Drones with Go</Link> course install in
-            a later app update. Earlier versions do not list them and decline
-            the files on import. Every lesson is readable on the web; the
-            cluster labs run in the <Link href="/terminal">browser terminal</Link>{" "}
-            and the drone programs in the <a href="/playground">Playground</a>.
+            These revisions install in a later app update; earlier versions
+            decline them on import.
           </p>
           <CourseCards items={next} />
+        </>
+      )}
+      {previous.length > 0 && (
+        <>
+          <h2>For 1.3.5</h2>
+          <p>
+            If you have not updated from 1.3.5 (59), it pins these revisions;
+            its other files are the same as for 1.3.6.
+          </p>
+          <CourseCards items={previous} />
         </>
       )}
       {older.length > 0 && (

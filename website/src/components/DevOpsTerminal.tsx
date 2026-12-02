@@ -109,6 +109,14 @@ function useShell() {
   return { run, stop, stage };
 }
 
+/** Puts the caret back on the command line. On a touch screen that would
+ * bring up the keyboard and zoom the page unasked, so there only a tap on the
+ * terminal does it, or a command run from the keyboard keeps it. */
+function settle(input: HTMLInputElement | null) {
+  if (!input) return;
+  if (document.activeElement === input || window.matchMedia("(pointer: fine)").matches) input.focus({ preventScroll: true });
+}
+
 export default function DevOpsTerminal() {
   const [lab, setLab] = useState<Lab>(SANDBOX);
   const [state, setState] = useState<ShellState>(() => initialState(SANDBOX.initialFiles));
@@ -192,7 +200,7 @@ export default function DevOpsTerminal() {
       if (token !== opened.current) return;
       setRunning(false);
       append([{ kind: "notice", text: next.id === "sandbox" ? "Simulated terminal. Type help, or kind create cluster to start Kubernetes." : next.title + ": " + next.objective }]);
-      inputRef.current?.focus();
+      settle(inputRef.current);
     },
     [append, persist, shell],
   );
@@ -273,7 +281,7 @@ export default function DevOpsTerminal() {
         if (e instanceof Error && e.message) append([{ kind: "error", text: e.message + "\n" }]);
       } finally {
         setRunning(false);
-        inputRef.current?.focus();
+        settle(inputRef.current);
       }
     },
     [append, continuation, history, lab, open, persist, shell],
@@ -370,7 +378,7 @@ export default function DevOpsTerminal() {
           .catch(() => {})
           .finally(() => setRunning(false));
       }
-      inputRef.current?.focus();
+      settle(inputRef.current);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e));
     }

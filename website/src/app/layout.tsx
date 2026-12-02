@@ -76,6 +76,7 @@ export default function RootLayout({
             <Link href="/news">News</Link>
             <Link href="/guide">App guide</Link>
             <a href="/playground">Playground</a>
+            <a href="/terminal">Terminal</a>
             <Link href="/updates">Updates</Link>
             <a className="nav-app" href={appStore}>
               Get the app <span aria-hidden="true">↗</span>

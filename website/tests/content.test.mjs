@@ -164,6 +164,16 @@ test("dedicated courses cover their units, link real lessons and match the app c
     "sqlite-2026-11-30.1.gfcourse.json",
   );
   assert.equal(build61.some((c) => c.id === "kubernetes"), false);
+  // Build 63 (1.3.7) pins the Kubernetes and Drones with Go courses.
+  const build63 = await read("../src/content/course-downloads-1.3.7-63.json");
+  assert.equal(
+    build63.find((c) => c.id === "kubernetes")?.fileName,
+    "kubernetes-2026-12-01.1.gfcourse.json",
+  );
+  assert.equal(
+    build63.find((c) => c.id === "drones")?.fileName,
+    "drones-2026-12-01.1.gfcourse.json",
+  );
   const { directions } = await import("../src/lib/course-map.ts");
   assert.deepEqual(
     data.courses.map((c) => c.id),
@@ -208,6 +218,7 @@ test("dedicated courses cover their units, link real lessons and match the app c
     ...build58,
     ...build59,
     ...build61,
+    ...build63,
     ...catalog,
   ]) {
     const file = (name) =>

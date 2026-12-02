@@ -5,7 +5,7 @@ import { releases } from "@/lib/releases";
 export const metadata: Metadata = pageMetadata(
   "/updates",
   "Version history",
-  "GopherForge release history: 1.3.6 in App Review fixes SQLite on devices; App Store 1.3.5 adds project templates and a SQLite course; Kubernetes and drones next.",
+  "GopherForge release history: 1.3.7 in App Review adds Kubernetes and Drones with Go courses and a full SQLite browser; App Store 1.3.6 fixes SQLite on devices.",
 );
 export default function Updates() {
   return (
@@ -18,9 +18,10 @@ export default function Updates() {
       </h1>
       <section className="release" id="v137">
         <span className="release-badge">
-          PLANNED FOR 1.3.7 · LESSONS FREE ON THE WEB NOW
+          NATIVE {releases.next.version} ({releases.next.build}) ·{" "}
+          {releases.next.status.toUpperCase()}
         </span>
-        <h2>A Kubernetes course with a simulated cluster, and Go for drones.</h2>
+        <h2>A Kubernetes course with a simulated cluster, Go for drones, and a full SQLite browser.</h2>
         <p>
           The <Link href="/courses/kubernetes">Kubernetes course</Link> has 30
           lessons in five units, from Pods and Deployments to Services, Ingress,
@@ -41,17 +42,24 @@ export default function Updates() {
           flies a survey square in a crosswind.
         </p>
         <p>
+          The database browser grows into a full SQLite tool: edit, add and
+          delete rows, search, filter and sort, pick foreign keys from the
+          parent table, manage keys and indexes, add columns, see how tables
+          relate in an automatic diagram, and search across tables, fields and
+          data. The SQL console highlights syntax and completes keywords,
+          tables and columns. Learn lists every dedicated course at the top,
+          with the new ones marked.
+        </p>
+        <p>
           You do not have to wait: the lessons are on the web, the labs run in
           the <Link href="/terminal">browser terminal</Link>, and the drone
           template flies and replays in the <a href="/playground">Playground</a>.
-          This version has not been submitted yet.
+          Until Apple approves 1.3.7 and it is released, the App Store version
+          is {`${releases.public.version} (${releases.public.build})`}.
         </p>
       </section>
       <section className="release" id="v136">
-        <span className="release-badge">
-          NATIVE {releases.next.version} ({releases.next.build}) ·{" "}
-          {releases.next.status.toUpperCase()}
-        </span>
+        <span className="release-badge muted">APP STORE 1.3.6 (61)</span>
         <h2>SQLite on iPhone and iPad, and databases in Files.</h2>
         <p>
           On devices, every SQLite open in 1.3.5 failed with “unable to open
@@ -64,9 +72,8 @@ export default function Updates() {
           listed.
         </p>
         <p>
-          This version is not available yet. Until Apple approves it and it is
-          released, the App Store version is{" "}
-          {`${releases.public.version} (${releases.public.build})`}.
+          Apple released 1.3.6 (61) on 1 December 2026; it replaces 1.3.5 (59)
+          on the App Store.
         </p>
       </section>
       <section className="release" id="v135">
