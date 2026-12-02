@@ -21,6 +21,14 @@ struct DevOpsHomeView: View {
                   sh ~/scripts/report.sh
                   cat ~/logs/app.log | grep ERROR | wc -l
 
+                A simulated Kubernetes cluster answers kubectl:
+
+                  kind create cluster
+                  kubectl create deployment web --image=nginx --replicas=3
+                  kubectl get pods
+
+                docker, git, helm and systemctl are simulated too.
+
                 Tab completes names, the arrow keys bring back earlier
                 commands, and help lists everything the shell understands.
 
@@ -55,32 +63,47 @@ struct DevOpsHomeView: View {
         starter: "help\npwd\nls\n", checks: [])
     var body: some View {
         let _ = downloads.revision
-        if downloads.library.isInstalled("devops") {
-            List {
-                Section {
-                    Text("Learn the command line, delivery and reliability. Shell labs execute locally in a private filesystem and work offline after downloading the course.")
+        let installed = downloads.library.isInstalled("devops")
+        let labs = downloads.library.packages.flatMap(\.labs)
+        // The shell ships inside the app, so the terminal and the cluster
+        // open with or without the DevOps course; the course adds its
+        // lessons and labs.
+        List {
+            Section {
+                Text("Learn the command line, delivery and reliability. Shell labs execute locally in a private filesystem and work offline after downloading the course.")
+            }
+            if installed, let lesson = progress.resumeLesson, ["operations", "containers", "kubernetes", "devops"].contains(GoCourseCatalog.unit(containing: lesson.id)?.id ?? "") {
+                NavigationLink("Continue: " + lesson.title) { LessonDetailView(lesson: lesson) }
+            }
+            Section("Terminal playground") {
+                NavigationLink { DevOpsLabView(lab: Self.scratchpad) } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Open terminal")
+                            Text("A Bash-style shell with its own files, plus kubectl with a simulated cluster, docker, git and helm.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "terminal.fill") }
+                }.accessibilityIdentifier("devops.playground")
+                kubernetes
+            }
+            if !installed, let course = downloads.library.catalog.first(where: { $0.id == "devops" }) {
+                Section("DevOps course") {
+                    CourseDownloadCard(course: course)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                 }
-                if let lesson = progress.resumeLesson, ["operations", "containers", "kubernetes", "devops"].contains(GoCourseCatalog.unit(containing: lesson.id)?.id ?? "") {
-                    NavigationLink("Continue: " + lesson.title) { LessonDetailView(lesson: lesson) }
-                }
-                Section("Terminal playground") {
-                    NavigationLink { DevOpsLabView(lab: Self.scratchpad) } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Open terminal")
-                                Text("A Bash-style shell with its own files: pipes, grep, sed, awk, scripts and an editor.")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: "terminal.fill") }
-                    }.accessibilityIdentifier("devops.playground")
-                }
+            }
+            if !labs.isEmpty {
                 Section("Terminal labs") {
-                    ForEach(downloads.library.packages.flatMap(\.labs)) { lab in
+                    ForEach(labs) { lab in
                         NavigationLink { DevOpsLabView(lab: lab) } label: {
                             Label { VStack(alignment: .leading) { Text(lab.title); Text(lab.objective).font(.caption).foregroundStyle(.secondary) } } icon: { Image(systemName: "terminal") }
                         }.accessibilityIdentifier("devops.lab.\(lab.id)")
                     }
                 }
+            }
+            if installed {
                 Section("Course units") {
                     ForEach(GoCourseCatalog.units.filter { ["operations", "containers", "kubernetes", "devops"].contains($0.id) }) { unit in
                         NavigationLink { UnitDetailView(unit: unit) } label: {
@@ -88,9 +111,39 @@ struct DevOpsHomeView: View {
                         }
                     }
                 }
-            }.accessibilityIdentifier("devops.home")
-        } else {
-            CourseDownloadPrompt(courseID: "devops")
+            }
         }
+        .accessibilityIdentifier("devops.home")
+    }
+
+    /// The cluster labs come with the Kubernetes course; until it is on the
+    /// device, the row says so and leads to its download.
+    @ViewBuilder private var kubernetes: some View {
+        let labs = downloads.library.packages.first { $0.id == "kubernetes" }?.labs ?? []
+        NavigationLink {
+            if let lab = labs.first(where: { $0.id == "k8s-playground" }) ?? labs.first {
+                DevOpsLabView(lab: lab)
+            } else {
+                CourseDownloadPrompt(courseID: "kubernetes")
+            }
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("Kubernetes cluster")
+                        Text("New")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Color(hex: 0x326CE5), in: Capsule())
+                            .foregroundStyle(.white)
+                    }
+                    Text(labs.isEmpty
+                         ? "Download the Kubernetes course for a simulated cluster and its labs: rollouts, CrashLoopBackOff, Services, Ingress."
+                         : "A simulated cluster: deploy, break and repair it with kubectl. \(labs.count) labs below.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: { Image(systemName: "server.rack") }
+        }
+        .accessibilityIdentifier("devops.kubernetes")
     }
 }

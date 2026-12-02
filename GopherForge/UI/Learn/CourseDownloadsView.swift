@@ -237,7 +237,7 @@ struct CourseDownloadCard: View {
         return (lessons.count { progress.completed.contains($0.id) }, lessons.count)
     }
 
-    private static func symbol(_ id: String) -> String {
+    static func symbol(_ id: String) -> String {
         switch id {
         case "go": "chevron.left.forwardslash.chevron.right"
         case "devops": "terminal"
@@ -253,7 +253,7 @@ struct CourseDownloadCard: View {
         }
     }
 
-    private static func tint(_ id: String) -> Color {
+    static func tint(_ id: String) -> Color {
         switch id {
         case "devops", "gin": GopherForgeTheme.aqua
         case "sqlite": GopherForgeTheme.deepBlue

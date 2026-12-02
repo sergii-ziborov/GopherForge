@@ -92,53 +92,61 @@ struct LearnHomeView: View {
     }
 
     private var course: some View {
-        ScrollView {
-            // Plain, so the unit rail below can be plain too. Laziness here
-            // bought nothing — this stack has five children — and it cost the
-            // rail its own: a lazy stack inside a lazy stack builds every row
-            // to report a size, then pays to negotiate that size again. See
-            // `CourseJourneyView`.
-            VStack(spacing: 26) {
-                CourseHeroCard(
-                    doneCount: doneCount,
-                    totalCount: teachingLessons.count,
-                    unitCount: units.count,
-                    verifiedCount: progress.compilerVerified.count,
-                    isFinished: doneCount == teachingLessons.count && !teachingLessons.isEmpty,
-                    resumeTitle: resumeInThisCourse?.title,
-                    onContinue: { openedLessonID = nextLesson?.id }
-                )
+        ScrollViewReader { reader in
+            ScrollView {
+                // Plain, so the unit rail below can be plain too. Laziness here
+                // bought nothing — this stack has five children — and it cost the
+                // rail its own: a lazy stack inside a lazy stack builds every row
+                // to report a size, then pays to negotiate that size again. See
+                // `CourseJourneyView`.
+                VStack(spacing: 26) {
+                    CourseHeroCard(
+                        doneCount: doneCount,
+                        totalCount: teachingLessons.count,
+                        unitCount: units.count,
+                        verifiedCount: progress.compilerVerified.count,
+                        isFinished: doneCount == teachingLessons.count && !teachingLessons.isEmpty,
+                        resumeTitle: resumeInThisCourse?.title,
+                        onContinue: { openedLessonID = nextLesson?.id }
+                    )
 
-                LearnToolRow(
-                    mistakesCount: progress.pendingMistakeConcepts.count,
-                    badgesEarned: AchievementCatalog.earnedLevelCount(by: stats),
-                    badgesTotal: AchievementCatalog.totalLevelCount,
-                    stats: stats
-                )
+                    LearnToolRow(
+                        mistakesCount: progress.pendingMistakeConcepts.count,
+                        badgesEarned: AchievementCatalog.earnedLevelCount(by: stats),
+                        badgesTotal: AchievementCatalog.totalLevelCount,
+                        stats: stats
+                    )
 
-                NavigationLink { PracticeLibraryView() } label: {
-                    Label("Practice · code, predictions and labs", systemImage: "pencil.and.outline")
-                        .font(.callout.weight(.semibold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+                    NavigationLink { PracticeLibraryView() } label: {
+                        Label("Practice · code, predictions and labs", systemImage: "pencil.and.outline")
+                            .font(.callout.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
+                    }
+                    .accessibilityIdentifier("learn.practiceLibrary")
+
+                    // The dedicated courses sit below the whole Go path; these
+                    // chips say they exist and jump to each one.
+                    DedicatedCourseChips { id in
+                        withAnimation { reader.scrollTo(DedicatedCoursesList.anchor(id), anchor: .top) }
+                    }
+
+                    unitPath
+
+                    specializedCourses
+
+                    if !weakest.isEmpty {
+                        WeakestConceptsCard(concepts: weakest)
+                    }
+
+                    CoursePathLegend()
                 }
-                .accessibilityIdentifier("learn.practiceLibrary")
-
-                unitPath
-
-                specializedCourses
-
-                if !weakest.isEmpty {
-                    WeakestConceptsCard(concepts: weakest)
-                }
-
-                CoursePathLegend()
+                .padding(.horizontal, 18)
+                .padding(.vertical, 20)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 20)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
         }
         .navigationDestination(item: $openedLessonID) { lessonID in
             if let lesson = GoCourseCatalog.lesson(id: lessonID) {
@@ -206,19 +214,24 @@ struct LearnHomeView: View {
     /// The Go course's card, with the dedicated courses still reachable: each
     /// one downloads and opens on its own.
     private var withoutGoCourse: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if let go = downloads.library.catalog.first(where: { $0.id == "go" }) {
-                    CourseDownloadCard(course: go)
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    DedicatedCourseChips { id in
+                        withAnimation { reader.scrollTo(DedicatedCoursesList.anchor(id), anchor: .top) }
+                    }
+                    if let go = downloads.library.catalog.first(where: { $0.id == "go" }) {
+                        CourseDownloadCard(course: go)
+                    }
+                    Text("Download once, then study offline. Lessons never download on their own.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    DedicatedCoursesList()
                 }
-                Text("Download once, then study offline. Lessons never download on their own.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                DedicatedCoursesList()
+                .padding(.horizontal, 18)
+                .padding(.vertical, 20)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 20)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
         }
     }
 
@@ -269,6 +282,9 @@ extension CoursePathState {
 /// The dedicated courses below the Go path, and in place of it when the Go
 /// course is not downloaded.
 struct DedicatedCoursesList: View {
+    /// Where a chip scrolls to.
+    static func anchor(_ id: String) -> String { "dedicated." + id }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Dedicated courses")
@@ -276,9 +292,62 @@ struct DedicatedCoursesList: View {
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
             ForEach(CourseMembership.specialized, id: \.id) { course in
-                DedicatedCourseSection(course: course)
+                DedicatedCourseSection(course: course).id(Self.anchor(course.id))
             }
         }
+    }
+}
+
+/// Every dedicated course in one row near the top of Learn, the new ones
+/// marked, so a course added in an update is seen without scrolling past
+/// the Go path.
+struct DedicatedCourseChips: View {
+    /// Courses this version adds.
+    static let new: Set<String> = ["kubernetes", "drones"]
+    @State private var downloads = CourseDownloadsModel.shared
+    let open: (String) -> Void
+
+    var body: some View {
+        let _ = downloads.revision
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Jump to a course")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    let specialized = CourseMembership.specialized
+                    ForEach(specialized.filter { Self.new.contains($0.id) } + specialized.filter { !Self.new.contains($0.id) }, id: \.id) { course in
+                        chip(course.id, title: downloads.library.catalog.first { $0.id == course.id }?.title ?? course.id.capitalized)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private func chip(_ id: String, title: String) -> some View {
+        let tint = CourseDownloadCard.tint(id)
+        return Button { open(id) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: CourseDownloadCard.symbol(id)).foregroundStyle(tint)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                if Self.new.contains(id) {
+                    Text("New")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(tint, in: Capsule())
+                        .foregroundStyle(.white)
+                } else if downloads.library.isInstalled(id) {
+                    Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(tint.opacity(0.12), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("learn.chip.\(id)")
     }
 }
 

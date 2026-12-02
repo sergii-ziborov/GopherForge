@@ -166,6 +166,42 @@ final class CourseDownloadsUITests: XCTestCase {
         shot.name = "terminal-playground-session"; shot.lifetime = .keepAlways; add(shot)
     }
 
+    /// Reported from TestFlight: the new courses and the cluster terminal
+    /// could not be found. On a fresh install the new courses are marked at
+    /// the top of Learn, and the terminal runs kubectl before any download.
+    func testNewCoursesAndClusterTerminalAreFoundWithoutDownloads() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GopherForgeSection", "learn", "-GopherForgeEmptyCourses"]
+        app.launch()
+        let area = app.segmentedControls["learn.area"]
+        XCTAssertTrue(area.waitForExistence(timeout: 25))
+        area.buttons["Course"].tap()
+        let chip = app.buttons["learn.chip.kubernetes"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "the new course is listed at the top of Learn")
+        XCTAssertTrue(chip.isHittable)
+        XCTAssertTrue(app.buttons["learn.chip.drones"].exists)
+        let chips = XCTAttachment(screenshot: app.screenshot()); chips.name = "learn-new-course-chips"; chips.lifetime = .keepAlways; add(chips)
+        chip.tap()
+        let download = app.buttons["courses.download.kubernetes"]
+        XCTAssertTrue(download.waitForExistence(timeout: 10))
+        XCTAssertTrue(download.isHittable, "the chip scrolls to the course and its download")
+        let course = XCTAttachment(screenshot: app.screenshot()); course.name = "learn-kubernetes-course"; course.lifetime = .keepAlways; add(course)
+
+        area.buttons["DevOps"].tap()
+        XCTAssertTrue(app.buttons["devops.kubernetes"].waitForExistence(timeout: 10))
+        let devops = XCTAttachment(screenshot: app.screenshot()); devops.name = "devops-without-downloads"; devops.lifetime = .keepAlways; add(devops)
+        app.buttons["devops.playground"].tap()
+        let input = app.textFields["devops.terminal.input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        input.tap()
+        input.typeText("kind create cluster\n")
+        XCTAssertTrue(output(in: app, startingWith: "Creating cluster").waitForExistence(timeout: 60), app.debugDescription)
+        input.typeText("kubectl get nodes\n")
+        XCTAssertTrue(output(in: app, startingWith: "NAME").waitForExistence(timeout: 60), app.debugDescription)
+        let terminal = XCTAttachment(screenshot: app.screenshot()); terminal.name = "terminal-kubectl"; terminal.lifetime = .keepAlways; add(terminal)
+    }
+
     private func output(in app: XCUIApplication, startingWith text: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "devops.output", text)).firstMatch
     }
