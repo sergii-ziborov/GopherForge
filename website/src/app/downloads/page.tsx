@@ -63,7 +63,8 @@ export default function Downloads() {
   const build61Files = new Set(build61.map((c) => c.fileName));
   const previous = build59.filter((c) => !build61Files.has(c.fileName));
   const build63Files = new Set(build63.map((c) => c.fileName));
-  const review = build63.filter((c) => !build61Files.has(c.fileName));
+  const before = build61.filter((c) => !build63Files.has(c.fileName));
+  // 1.3.8 (64), in App Review, bundles the same catalog as 1.3.7 (63).
   const next = courses.filter((c) => !build63Files.has(c.fileName));
   return (
     <div className="page downloads-page">
@@ -80,33 +81,20 @@ export default function Downloads() {
       </p>
       <p>
         Complete course downloads are part of the App Store app since 1.3.3. The
-        current version, 1.3.6 (61), installs the Go, DevOps and Interview
-        courses and the dedicated Gin, SQLite, blockchain, security and
-        game-development courses. The Go compiler stays part of the app.
+        current version, 1.3.7 (63), installs the Go, DevOps and Interview
+        courses and the dedicated Gin, SQLite,{" "}
+        <Link href="/courses/kubernetes">Kubernetes</Link>,{" "}
+        <Link href="/courses/drones">Drones with Go</Link>, blockchain, security
+        and game-development courses. The Go compiler stays part of the app.
       </p>
-      <h2>For 1.3.6</h2>
+      <h2>For 1.3.7 and 1.3.8</h2>
       <p>
-        Import these files into 1.3.6; the app accepts only the revisions in its
-        own pinned catalog. The <Link href="/courses">dedicated courses</Link>{" "}
-        are separate downloads, and the Go course revision does not carry their
-        units.
+        Import these files into 1.3.7; the app accepts only the revisions in its
+        own pinned catalog. 1.3.8, now in App Review, pins the same files. The{" "}
+        <Link href="/courses">dedicated courses</Link> are separate downloads,
+        and the Go course revision does not carry their units.
       </p>
-      <CourseCards items={build61} />
-      {review.length > 0 && (
-        <>
-          <h2>With 1.3.7, now in App Review</h2>
-          <p>
-            1.3.7 (63) adds the <Link href="/courses/kubernetes">Kubernetes</Link>{" "}
-            course with its simulated-cluster labs and the{" "}
-            <Link href="/courses/drones">Drones with Go</Link> course, and pins
-            a newer SQLite revision. 1.3.6 declines these files on import and
-            keeps the ones above. Every lesson is readable on the web; the
-            cluster labs run in the <Link href="/terminal">browser terminal</Link>{" "}
-            and the drone programs in the <a href="/playground">Playground</a>.
-          </p>
-          <CourseCards items={review} />
-        </>
-      )}
+      <CourseCards items={build63} />
       {next.length > 0 && (
         <>
           <h2>Planned for a later update</h2>
@@ -115,6 +103,17 @@ export default function Downloads() {
             decline them on import.
           </p>
           <CourseCards items={next} />
+        </>
+      )}
+      {before.length > 0 && (
+        <>
+          <h2>For 1.3.6</h2>
+          <p>
+            If you have not updated from 1.3.6 (61), it pins these revisions;
+            its other files are the same as for 1.3.7. It does not list the
+            Kubernetes and Drones with Go courses.
+          </p>
+          <CourseCards items={before} />
         </>
       )}
       {previous.length > 0 && (

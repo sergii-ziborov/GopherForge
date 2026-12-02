@@ -5,7 +5,7 @@ import { releases } from "@/lib/releases";
 export const metadata: Metadata = pageMetadata(
   "/updates",
   "Version history",
-  "GopherForge release history: 1.3.7 in App Review adds Kubernetes and Drones with Go courses and a full SQLite browser; App Store 1.3.6 fixes SQLite on devices.",
+  "GopherForge release history: 1.3.8 in App Review designs SQLite tables and edits relationships in a diagram; App Store 1.3.7 adds Kubernetes and Drones with Go courses.",
 );
 export default function Updates() {
   return (
@@ -16,11 +16,38 @@ export default function Updates() {
         <br />
         <em>What’s next.</em>
       </h1>
-      <section className="release" id="v137">
+      <section className="release" id="v138">
         <span className="release-badge">
           NATIVE {releases.next.version} ({releases.next.build}) ·{" "}
           {releases.next.status.toUpperCase()}
         </span>
+        <h2>Design SQLite tables, and edit relationships in the diagram.</h2>
+        <p>
+          A new table is designed column by column: each column gets its own
+          type (INTEGER, TEXT, REAL, NUMERIC, BLOB, BOOLEAN, DATE or DATETIME),
+          a primary key, AUTOINCREMENT, NOT NULL, UNIQUE, a default and a link
+          to another table, and the table can be STRICT or WITHOUT ROWID. The
+          CREATE TABLE it makes is shown as you go.
+        </p>
+        <p>
+          In the relationship diagram, Link mode draws a foreign key: tap the
+          column that holds the key, then the table it points at. Tap a table
+          to list its links and change their ON DELETE and ON UPDATE rules, or
+          delete them. Structure can do the same, and renames, retypes and
+          deletes columns.
+        </p>
+        <p>
+          SQLite cannot change a key or a column&apos;s type in place, so those
+          changes rebuild the table the way SQLite documents it, in one
+          transaction: the rows, indexes, triggers and AUTOINCREMENT counter
+          are kept, and if a row does not fit, nothing changes and the message
+          says which rows. Until Apple approves 1.3.8 and it is released, the
+          App Store version is{" "}
+          {`${releases.public.version} (${releases.public.build})`}.
+        </p>
+      </section>
+      <section className="release" id="v137">
+        <span className="release-badge muted">APP STORE 1.3.7 (63)</span>
         <h2>A Kubernetes course with a simulated cluster, Go for drones, and a full SQLite browser.</h2>
         <p>
           The <Link href="/courses/kubernetes">Kubernetes course</Link> has 30
@@ -54,8 +81,8 @@ export default function Updates() {
           You do not have to wait: the lessons are on the web, the labs run in
           the <Link href="/terminal">browser terminal</Link>, and the drone
           template flies and replays in the <a href="/playground">Playground</a>.
-          Until Apple approves 1.3.7 and it is released, the App Store version
-          is {`${releases.public.version} (${releases.public.build})`}.
+          Apple released 1.3.7 (63) on 2 December 2026; it replaces 1.3.6 (61)
+          on the App Store.
         </p>
       </section>
       <section className="release" id="v136">
