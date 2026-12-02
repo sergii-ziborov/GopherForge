@@ -11,10 +11,14 @@ import UIKit
 final class GoKeyboardAccessoryView: UIView {
     /// Characters iOS buries but Go needs constantly. Ordered by how often they
     /// are typed rather than alphabetically.
-    private static let symbols = [
+    static let goSymbols = [
         "\t", ":=", "<-", "{", "}", "(", ")", "[", "]",
         "*", "&", "!=", "==", ":", ";", "_", "...", "\"", "`", "%",
     ]
+    /// What SQL needs that the iPhone keyboard hides on its second page.
+    static let sqlSymbols = ["*", "(", ")", ",", ";", "=", "'", "\"", "<", ">", "<=", ">=", "!=", "%", "?", "_", ".", "||"]
+
+    private let symbols: [String]
 
     private let onInsert: (String) -> Void
     private let onDismiss: () -> Void
@@ -23,8 +27,10 @@ final class GoKeyboardAccessoryView: UIView {
     init(
         onInsert: @escaping (String) -> Void,
         onDismiss: @escaping () -> Void,
-        suggestions: @escaping () -> [GoCompletionSuggestion]
+        suggestions: @escaping () -> [GoCompletionSuggestion],
+        symbols: [String] = GoKeyboardAccessoryView.goSymbols
     ) {
+        self.symbols = symbols
         self.onInsert = onInsert
         self.onDismiss = onDismiss
         self.suggestions = suggestions
@@ -123,7 +129,7 @@ final class GoKeyboardAccessoryView: UIView {
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
 
-        for symbol in Self.symbols {
+        for symbol in symbols {
             let button = Self.accessoryButton(
                 title: symbol == "\t" ? "⇥" : symbol,
                 systemImage: nil,

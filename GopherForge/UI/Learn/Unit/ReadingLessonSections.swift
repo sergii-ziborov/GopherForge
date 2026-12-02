@@ -11,6 +11,7 @@ struct ReadingLessonSections: View {
         case "yaml": .yaml
         case "dockerfile": .dockerfile
         case "json": .json
+        case "sql": .sql
         case "javascript": .javascript
         default: .plain
         }

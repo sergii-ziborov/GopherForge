@@ -46,6 +46,11 @@ struct SyntaxCodeEditor: UIViewRepresentable {
     var isReadOnly = false
     var peerCursors: [PlaygroundPeerCursor] = []
     var onSelectionChange: ((NSRange) -> Void)?
+    /// Names the SQL console completes: the open database's tables first,
+    /// then its columns.
+    var completionIdentifiers: [String] = []
+    var completionTables: Set<String> = []
+    var textViewIdentifier = AccessibilityID.editor
 
     /// End-of-file breathing room belongs to the text, not a fixed bottom
     /// panel. Embedded snippets keep their natural height inside the lesson.
@@ -90,7 +95,7 @@ struct SyntaxCodeEditor: UIViewRepresentable {
         // On the text view rather than on the SwiftUI wrapper: the wrapper is
         // now a container holding the gutter as well, and an identifier there
         // names the box instead of the thing you type into.
-        textView.accessibilityIdentifier = AccessibilityID.editor
+        textView.accessibilityIdentifier = textViewIdentifier
 
         return CodeEditorView(textView: textView)
     }
@@ -333,13 +338,18 @@ struct SyntaxCodeEditor: UIViewRepresentable {
                 },
                 suggestions: { [weak self, weak textView] in
                     guard let self, let textView else { return [] }
+                    if parent.fileKind == .sql {
+                        return SQLCompletion(identifiers: parent.completionIdentifiers, tables: parent.completionTables)
+                            .suggestions(beforeCaret: textBeforeCaret(in: textView))
+                    }
                     return GoCodeCompletion().suggestions(
                         for: GoCodeCompletion.Context(
                             line: currentLine(in: textView),
                             fileKind: parent.fileKind
                         )
                     )
-                }
+                },
+                symbols: parent.fileKind == .sql ? GoKeyboardAccessoryView.sqlSymbols : GoKeyboardAccessoryView.goSymbols
             )
         }
 
@@ -363,6 +373,14 @@ struct SyntaxCodeEditor: UIViewRepresentable {
             )
             textView.selectedRange = selection
             textView.scrollRangeToVisible(selection)
+        }
+
+        /// The caret's line up to the caret: what a word completion finishes.
+        private func textBeforeCaret(in textView: UITextView) -> String {
+            let source = textView.text as NSString
+            let caret = min(textView.selectedRange.location, source.length)
+            let lineStart = source.lineRange(for: NSRange(location: caret, length: 0)).location
+            return source.substring(with: NSRange(location: lineStart, length: caret - lineStart))
         }
 
         /// The text of the line the caret sits on, which is what the completion

@@ -4,11 +4,10 @@ import SwiftUI
 ///
 /// Every statement in the box runs in order, like a script; the grid shows the
 /// last one that returned rows. Results are capped so a careless `SELECT *`
-/// on a big table cannot freeze the phone.
+/// on a big table cannot freeze the phone. The editor colours SQL and
+/// completes keywords, functions and this database's tables and columns.
 struct SQLConsoleView: View {
-    let connection: SQLiteConnection
-    /// Called after a run, because the statement may have changed the schema.
-    let didRun: () -> Void
+    let model: DatabaseModel
 
     @State private var sql = "SELECT name, type FROM sqlite_schema;"
     @State private var result: SQLiteResult?
@@ -17,30 +16,63 @@ struct SQLConsoleView: View {
     @State private var history: [String] = []
     private let rowLimit = 1_000
 
-    private static let snippets: [(title: String, sql: String)] = [
-        ("Tables and views", "SELECT name, type FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name;"),
-        ("Schema version", "PRAGMA user_version;"),
-        ("Integrity check", "PRAGMA integrity_check;"),
-        ("Foreign key check", "PRAGMA foreign_key_check;"),
-        ("Query plan", "EXPLAIN QUERY PLAN SELECT * FROM sqlite_schema;"),
-        ("SQLite version", "SELECT sqlite_version();"),
-        ("Compact (VACUUM)", "VACUUM;"),
-    ]
+    private var snippets: [(title: String, sql: String)] {
+        let first = model.schema.tables.first { $0.kind == .table }
+        let name = first.map { SQLiteSchema.quoted($0.name) } ?? "items"
+        let linked = model.schema.tables.first { !$0.foreignKeys.isEmpty }
+        var list: [(String, String)] = [
+            ("Tables and views", "SELECT name, type FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name;"),
+            ("Create a table with keys", """
+            CREATE TABLE authors (
+              id   INTEGER PRIMARY KEY,
+              name TEXT NOT NULL UNIQUE
+            ) STRICT;
+
+            CREATE TABLE books (
+              id        INTEGER PRIMARY KEY,
+              author_id INTEGER NOT NULL REFERENCES authors(id) ON DELETE CASCADE,
+              title     TEXT NOT NULL
+            ) STRICT;
+
+            CREATE INDEX idx_books_author_id ON books (author_id);
+            """),
+            ("Create an index", "CREATE INDEX idx_name ON \(name) (column);"),
+            ("Query plan", "EXPLAIN QUERY PLAN SELECT * FROM \(name) WHERE rowid = 1;"),
+            ("Foreign keys of a table", "SELECT * FROM pragma_foreign_key_list('\(first?.name ?? "items")');"),
+            ("Indexes of a table", "SELECT * FROM pragma_index_list('\(first?.name ?? "items")');"),
+            ("Schema version", "PRAGMA user_version;"),
+            ("Integrity check", "PRAGMA integrity_check;"),
+            ("Foreign key check", "PRAGMA foreign_key_check;"),
+            ("SQLite version", "SELECT sqlite_version();"),
+            ("Compact (VACUUM)", "VACUUM;"),
+        ]
+        if let linked, let key = linked.foreignKeys.first, let from = key.from.first, let to = key.to.first {
+            list.insert(("Join \(linked.name) to \(key.table)", """
+            SELECT c.*, p.*
+            FROM \(SQLiteSchema.quoted(linked.name)) AS c
+            JOIN \(SQLiteSchema.quoted(key.table)) AS p ON p.\(SQLiteSchema.quoted(to)) = c.\(SQLiteSchema.quoted(from))
+            LIMIT 100;
+            """), at: 1)
+        }
+        return list
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            TextEditor(text: $sql)
-                .font(.callout.monospaced())
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .frame(minHeight: 110, maxHeight: 180)
-                .padding(.horizontal, 8)
-                .background(Color(.secondarySystemBackground))
-                .accessibilityIdentifier("database.sql")
+            SyntaxCodeEditor(
+                text: $sql,
+                fileKind: .sql,
+                fontSize: 14,
+                completionIdentifiers: model.schema.identifiers,
+                completionTables: Set(model.schema.tables.map(\.name)),
+                textViewIdentifier: "database.sql"
+            )
+            .frame(minHeight: 130, maxHeight: 200)
+            .background(Color(.secondarySystemBackground))
 
             HStack {
                 Menu {
-                    ForEach(Self.snippets, id: \.title) { snippet in
+                    ForEach(snippets, id: \.title) { snippet in
                         Button(snippet.title) { sql = snippet.sql }
                     }
                     if !history.isEmpty {
@@ -78,12 +110,21 @@ struct SQLConsoleView: View {
             }
             .listStyle(.plain)
         }
+        .onAppear(perform: takeRequest)
+        .onChange(of: model.consoleRequest) { takeRequest() }
+    }
+
+    private func takeRequest() {
+        guard let request = model.consoleRequest else { return }
+        sql = request
+        model.consoleRequest = nil
+        run()
     }
 
     private func run() {
         let script = sql
         do {
-            let results = try connection.executeScript(script, rowLimit: rowLimit)
+            let results = try model.connection.map { try $0.executeScript(script, rowLimit: rowLimit) } ?? []
             let answer = results.last { !$0.columns.isEmpty } ?? results.last
             result = answer
             problem = nil
@@ -103,7 +144,8 @@ struct SQLConsoleView: View {
             problem = error.localizedDescription
             summary = nil
         }
-        didRun()
+        // The statement may have changed the schema.
+        model.reload()
     }
 }
 

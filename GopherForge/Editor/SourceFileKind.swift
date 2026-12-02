@@ -14,6 +14,7 @@ enum SourceFileKind: String, Sendable, CaseIterable {
     case shell
     case yaml
     case dockerfile
+    case sql
     case plain
 
     static func of(path: String) -> SourceFileKind {
@@ -29,6 +30,7 @@ enum SourceFileKind: String, Sendable, CaseIterable {
         if [".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"].contains(where: name.hasSuffix) { return .javascript }
         if name.hasSuffix(".css") { return .css }
         if name.hasSuffix(".json") { return .json }
+        if name.hasSuffix(".sql") { return .sql }
         return .plain
     }
 
@@ -45,6 +47,7 @@ enum SourceFileKind: String, Sendable, CaseIterable {
         case .shell: "terminal"
         case .yaml: "list.bullet.indent"
         case .dockerfile: "shippingbox"
+        case .sql: "cylinder"
         case .plain: "doc"
         }
     }
@@ -62,6 +65,7 @@ enum SourceFileKind: String, Sendable, CaseIterable {
         case .shell: OperationsSyntaxHighlighter(language: .shell).tokens(in: source)
         case .yaml: OperationsSyntaxHighlighter(language: .yaml).tokens(in: source)
         case .dockerfile: OperationsSyntaxHighlighter(language: .dockerfile).tokens(in: source)
+        case .sql: SQLSyntaxHighlighter().tokens(in: source)
         case .goSum, .markdown, .plain: []
         }
     }
