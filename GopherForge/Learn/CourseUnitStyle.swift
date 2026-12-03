@@ -50,6 +50,8 @@ enum CourseUnitStyle {
         case "drones-foundations": "airplane"
         case "drones-control": "dial.medium"
         case "drones-missions": "map"
+        case "drones-autonomy": "sensor"
+        case "drones-operations": "antenna.radiowaves.left.and.right"
         case "clean-code": "checkmark.seal"
         case "patterns-creational": "cube.box"
         case "patterns-structural": "square.stack.3d.up"
@@ -102,6 +104,8 @@ enum CourseUnitStyle {
         case "drones-foundations": Color(hex: 0xE58A00)
         case "drones-control": GopherForgeTheme.deepBlue
         case "drones-missions": Color(hex: 0x4E8F3E)
+        case "drones-autonomy": GopherForgeTheme.aqua
+        case "drones-operations": Color(hex: 0x6B4FA8)
         case "clean-code": Color(hex: 0x4E8F3E)
         case "patterns-creational": GopherForgeTheme.deepBlue
         case "patterns-structural": Color(hex: 0x6B4FA8)

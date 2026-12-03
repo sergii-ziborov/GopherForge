@@ -129,23 +129,26 @@
     {
       "id": "drones",
       "title": "Drones with Go",
-      "seoTitle": "Go drone programming: MAVLink, PID control and a flight simulator",
-      "description": "Free Go drone programming course: MAVLink telemetry, coordinates, PID and cascaded control, Kalman filters, missions, geofences, failsafes and fleets, flown in a simulator.",
+      "seoTitle": "Go drone programming: MAVLink, PID, obstacle avoidance and a simulator",
+      "description": "Free Go drone course: MAVLink, PID and Kalman filters, missions, failsafes, obstacle avoidance, precision landing and fleet operations, in a simulator.",
       "eyebrow": "GO DRONE PROGRAMMING · FLIGHT SIMULATOR",
-      "lede": "Write the software around a drone in Go: the ground station, the telemetry pipeline, the control loops and the mission logic. Nineteen lessons cover the architecture of a flight stack, MAVLink v2 frames and telemetry streams, WGS84, ENU and NED coordinates, sensor noise, PID and cascaded control, complementary and Kalman filters, fixed-rate loops, motor mixing, flight modes, waypoint missions, geofences, failsafes and energy budgets, path planning, fleets and scenario testing. Every program is complete and flies gopherforge.app/drone, a deterministic simulator with tilt-limited thrust, drag on airspeed, wind, a battery and wandering GPS error, and the saved flight replays as an animation in the browser Playground and, from 1.3.7, in GopherForge for iPhone and iPad.",
+      "lede": "Write the software around a drone in Go: the ground station, the telemetry pipeline, the control loops, the autonomy and the operations around it. Thirty-eight lessons in five units cover the architecture of a flight stack, MAVLink v2 frames and telemetry streams, WGS84, ENU and NED coordinates, sensor noise, PID and cascaded control, complementary and Kalman filters, fixed-rate loops, motor mixing and flight modes; waypoint missions, geofences, failsafes, path planning, fleets and scenario testing; rangefinders and lidar scans, reactive avoidance, potential fields and gap following, orbit inspection, occupancy grids and configuration-space planning, behaviour trees, beacon-guided precision landing and flying without GPS; and radio links, flight logs, energy planning, preflight checks as code, Remote ID, strategic deconfliction, a fleet backend, property-based flight tests and incident analysis. Every program is complete and flies gopherforge.app/drone, a deterministic simulator with tilt-limited thrust, drag on airspeed, wind, a battery, wandering GPS error, obstacles, landing pads, a radio link with limited range and GPS outages, and the saved flight replays as an animation in the browser Playground and in GopherForge for iPhone and iPad.",
       "audience": "Go developers curious about robotics and drones, and drone engineers who want Go for ground stations, fleet backends and tooling. No hardware is needed, and no prior control theory.",
       "outcomes": [
         "Place each piece of a drone system (flight controller, companion computer, ground station, fleet backend), and parse and check MAVLink v2 frames and telemetry streams in Go.",
         "Convert between WGS84, ENU and NED, measure sensor error against truth, and explain why averaging does not remove GPS error that wanders.",
         "Tune PID altitude control with anti-windup, stack position on velocity loops, and fuse sensors with complementary and Kalman filters.",
         "Write fixed-rate control loops that do not allocate, mix thrust and torques for a quad X, and model flight modes as an explicit state machine.",
-        "Plan and fly waypoint missions, enforce geofences, budget energy for the trip home, plan around no-fly zones with A*, run fleets with goroutines and test it all with seeded scenarios."
+        "Plan and fly waypoint missions, enforce geofences, budget energy for the trip home, plan around no-fly zones with A*, run fleets with goroutines and test it all with seeded scenarios.",
+        "Read rangefinder scans, avoid obstacles reactively with braking-distance margins, steer with potential fields and polar histograms, and orbit a structure at a constant standoff.",
+        "Build an occupancy grid from scans, plan in configuration space, structure autonomy as a behaviour tree, land on a pad with a beacon, and handle a GPS outage safely.",
+        "Operate a fleet: plan within radio range, keep and analyse flight logs, decide go/no-go on energy, check missions before take-off, model Remote ID, deconflict operations, serve a dispatch API and analyse incidents."
       ],
-      "units": ["drones-foundations", "drones-control", "drones-missions"],
+      "units": ["drones-foundations", "drones-control", "drones-missions", "drones-autonomy", "drones-operations"],
       "related": ["concurrency", "stdlib", "gamedev-systems"],
       "searchLabel": "Go drone programming",
       "prerequisites": "Basic Go: structs, methods, slices, goroutines and channels. High-school vectors help; the control and filtering maths is explained as it is used.",
-      "keywords": ["go drone programming", "golang drone", "mavlink go", "pid controller go", "kalman filter go", "drone simulator", "px4 ardupilot go"]
+      "keywords": ["go drone programming", "golang drone", "mavlink go", "pid controller go", "kalman filter go", "drone simulator", "px4 ardupilot go", "obstacle avoidance go", "drone precision landing"]
     }
   ]
 }

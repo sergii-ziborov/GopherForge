@@ -31,7 +31,7 @@ enum CourseMembership {
         Course(id: "gamedev", units: ["gamedev-loop", "gamedev-systems"]),
         Course(id: "sqlite", units: ["sqlite-foundations", "sqlite-data", "sqlite-project"]),
         Course(id: "kubernetes", units: ["k8s-foundations", "k8s-workloads", "k8s-networking", "k8s-config", "k8s-operations"]),
-        Course(id: "drones", units: ["drones-foundations", "drones-control", "drones-missions"]),
+        Course(id: "drones", units: ["drones-foundations", "drones-control", "drones-missions", "drones-autonomy", "drones-operations"]),
     ]
 
     static func courseID(forUnit unitID: String) -> String {

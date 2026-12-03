@@ -54,6 +54,12 @@ replays as an animation under Output.
 // subtracts from the ground speed, and a wind stronger than that pushes the
 // drone backwards whatever the program commands.
 //
+// The world can also hold obstacles (vertical cylinders that Range and Scan
+// measure and that end the flight when touched), landing pads whose beacon
+// Beacon sees from above, a radio link with a limited range (Link, and a
+// link-loss failsafe), and GPS outages (LoseGPS). None of them exists unless
+// the program asks for it.
+//
 //	sim := drone.New(drone.Config{Wind: drone.Vec3{X: 2}})
 //	d := sim.Drone()
 //	d.Arm()
@@ -140,7 +146,33 @@ type Config struct {
 	NoFailsafe bool    // turn off the battery, geofence and ceiling failsafes
 	GPSNoise   float64 // standard deviation of the telemetry position error, m (default 0.8)
 	Seed       int64
+	// Obstacles stand on the ground: buildings, masts, trees. Touching one
+	// is a crash; Range and Scan measure the distance to them.
+	Obstacles []Obstacle
+	// Pads are landing pads with a beacon that Beacon sees from above.
+	Pads []Vec3
+	// LinkRange is how far from its home a drone keeps the radio link to
+	// its ground station, m (0 = everywhere). Link reports it; with
+	// failsafes on, a link lost for 5 s starts a return home.
+	LinkRange float64
 }
+
+// Obstacle is a vertical cylinder standing on the ground.
+type Obstacle struct {
+	Name           string
+	X, Y           float64 // centre, m
+	Radius, Height float64 // m
+}
+
+func (o Obstacle) label() string {
+	if o.Name != "" {
+		return o.Name
+	}
+	return fmt.Sprintf("obstacle at (%.0f, %.0f)", o.X, o.Y)
+}
+
+// RangeMax is the farthest Range and Scan measure, m.
+const RangeMax = 40.0
 
 // State is the true state of a drone (what the simulator knows).
 type State struct {
@@ -163,7 +195,7 @@ type Telemetry struct {
 	GPS      Vec3 // position with noise
 	BaroAlt  float64
 	Velocity Vec3
-	Battery  float64
+	Battery  float64 // percent, rounded to a whole number as flight controllers report it
 	Mode     Mode
 }
 
@@ -186,6 +218,11 @@ type Drone struct {
 	frames   [][]float64
 	warned   map[string]bool
 	waypoint int
+	// gpsLostAt..gpsLostUntil is a GPS outage; lastFix is the position
+	// telemetry keeps reporting through it.
+	gpsLostAt, gpsLostUntil float64
+	lastFix, lastFixVel     Vec3
+	linkLostAt              float64 // -1 while the link is up
 }
 
 // Event is a note on the flight's timeline: a command, an arrival, a
@@ -202,6 +239,7 @@ type Sim struct {
 	t         float64
 	dt        float64
 	rng       *rand.Rand // sensor noise only, so telemetry never changes the flight
+	aux       *rand.Rand // noise of the rangefinder and the pad beacon
 	failsafes bool
 	drones    []*Drone
 	events    []Event
@@ -239,7 +277,8 @@ func New(cfg Config) *Sim {
 	if cfg.GPSNoise == 0 {
 		cfg.GPSNoise = 0.8
 	}
-	s := &Sim{cfg: cfg, dt: 1 / cfg.Rate, failsafes: !cfg.NoFailsafe, rng: rand.New(rand.NewSource(cfg.Seed + 1))}
+	s := &Sim{cfg: cfg, dt: 1 / cfg.Rate, failsafes: !cfg.NoFailsafe, rng: rand.New(rand.NewSource(cfg.Seed + 1)),
+		aux: rand.New(rand.NewSource(cfg.Seed + 2))}
 	s.gustPhase = s.rng.Float64() * 2 * math.Pi
 	s.AddDrone("alpha", Vec3{})
 	return s
@@ -247,7 +286,7 @@ func New(cfg Config) *Sim {
 
 // AddDrone adds another vehicle at a home position (for fleets and swarms).
 func (s *Sim) AddDrone(name string, home Vec3) *Drone {
-	d := &Drone{Name: name, sim: s, home: home, warned: map[string]bool{}}
+	d := &Drone{Name: name, sim: s, home: home, warned: map[string]bool{}, linkLostAt: -1}
 	d.s = State{Pos: Vec3{home.X, home.Y, 0}, Battery: s.cfg.Battery, Mode: Idle, Landed: true}
 	d.target = d.s.Pos
 	n := s.cfg.GPSNoise * gpsDrift
@@ -460,6 +499,125 @@ func (d *Drone) Home() Vec3 { return d.home }
 // Telemetry returns the latest noisy report (updated at 5 Hz).
 func (d *Drone) Telemetry() Telemetry { return d.tel }
 
+// ---- sensors and faults
+
+// Range is a horizontal rangefinder: the distance from the drone to the
+// nearest obstacle along a world heading (radians, 0 = east,
+// counter-clockwise), at the drone's altitude, with about 3 cm of noise.
+// With nothing within RangeMax it reads RangeMax.
+func (d *Drone) Range(heading float64) float64 {
+	dir := Vec3{math.Cos(heading), math.Sin(heading), 0}
+	best := RangeMax
+	for _, o := range d.sim.cfg.Obstacles {
+		if d.s.Pos.Z >= o.Height {
+			continue
+		}
+		if t, ok := rayCircle(d.s.Pos, dir, o); ok && t < best {
+			best = t
+		}
+	}
+	if best >= RangeMax {
+		return RangeMax
+	}
+	// noise first, then the limit: a wall just inside RangeMax must not read
+	// beyond it
+	return clamp(best+d.sim.aux.NormFloat64()*0.03, 0, RangeMax)
+}
+
+// Scan sweeps the rangefinder through n headings evenly spaced
+// counter-clockwise from east, like a spinning lidar: with n = 8, index 2
+// looks north.
+func (d *Drone) Scan(n int) []float64 {
+	out := make([]float64, n)
+	for i := range out {
+		out[i] = d.Range(2 * math.Pi * float64(i) / float64(n))
+	}
+	return out
+}
+
+// rayCircle is where a horizontal ray from p first meets an obstacle's
+// circle; 0 when p is already inside it.
+func rayCircle(p, dir Vec3, o Obstacle) (float64, bool) {
+	fx, fy := p.X-o.X, p.Y-o.Y
+	b := fx*dir.X + fy*dir.Y
+	c := fx*fx + fy*fy - o.Radius*o.Radius
+	if c <= 0 {
+		return 0, true
+	}
+	disc := b*b - c
+	if disc < 0 || b > 0 {
+		return 0, false
+	}
+	return -b - math.Sqrt(disc), true
+}
+
+// Beacon is a downward camera that finds the nearest landing pad's beacon
+// in a 40 degree cone below the drone, from 0.5 m to 30 m up. It returns
+// the pad's offset from the drone (Z is minus the height) with noise of
+// 2 cm plus 1% of the distance, and false with no pad in view. GPS is good
+// to about a metre; a beacon is how a drone lands on a pad.
+func (d *Drone) Beacon() (Vec3, bool) {
+	h := d.s.Pos.Z
+	if h < 0.5 || h > 30 || d.s.Mode == Crashed {
+		return Vec3{}, false
+	}
+	var best Vec3
+	found := false
+	for _, p := range d.sim.cfg.Pads {
+		off := Vec3{p.X - d.s.Pos.X, p.Y - d.s.Pos.Y, -h}
+		if off.Horizontal().Len() > h*math.Tan(40*math.Pi/180) {
+			continue
+		}
+		if !found || off.Len() < best.Len() {
+			best, found = off, true
+		}
+	}
+	if !found {
+		return Vec3{}, false
+	}
+	n := 0.02 + 0.01*best.Len()
+	a := d.sim.aux
+	return best.Add(Vec3{a.NormFloat64() * n, a.NormFloat64() * n, a.NormFloat64() * n}), true
+}
+
+// Link reports whether the drone's radio link to its ground station is up:
+// within LinkRange of home (horizontal distance), or always when LinkRange
+// is 0. The link is simply up or down: it does not fade near the edge, and
+// obstacles do not block it. Telemetry keeps updating either way; a ground
+// station program decides what it would have received.
+func (d *Drone) Link() bool {
+	r := d.sim.cfg.LinkRange
+	return r <= 0 || d.s.Pos.Horizontal().Sub(d.home.Horizontal()).Len() <= r
+}
+
+// LoseGPS takes the satellite fix away for some seconds, as in an urban
+// canyon or under a bridge. Telemetry keeps reporting the last position
+// and velocity, and GPSFix is false. Without a position the autopilot can only keep level, so
+// the drone drifts with the wind; with failsafes on, after 3 s without a
+// fix it lands where it is.
+func (d *Drone) LoseGPS(seconds float64) {
+	until := math.Max(d.gpsLostUntil, d.sim.t+seconds)
+	if d.GPSFix() {
+		d.gpsLostAt = d.sim.t
+		d.lastFix, d.lastFixVel = d.tel.GPS, d.tel.Velocity
+		d.note("GPS lost for " + duration(seconds))
+	}
+	// a call during an outage extends it quietly: a program that keeps
+	// calling LoseGPS while the drone is in a canyon does not flood the log
+	d.gpsLostUntil = until
+}
+
+// duration prints seconds without a needless decimal: "10 s", "0.5 s".
+func duration(seconds float64) string {
+	if r := math.Round(seconds); math.Abs(seconds-r) < 0.05 {
+		return fmt.Sprintf("%.0f s", r)
+	}
+	return fmt.Sprintf("%.1f s", seconds)
+}
+
+// GPSFix reports whether the drone has a satellite fix.
+func (d *Drone) GPSFix() bool { return d.sim.t >= d.gpsLostUntil }
+
 // ---- simulation
 
 // Step advances the world by one step.
@@ -510,6 +668,14 @@ func (d *Drone) step(air Vec3) {
 	st := &d.s
 	defer d.sense()
 	if st.Mode == Crashed {
+		// a drone that hit an obstacle in the air falls to the ground
+		if st.Pos.Z > 0 {
+			st.Vel.Z -= gravity * dt
+			st.Pos.Z = math.Max(0, st.Pos.Z+st.Vel.Z*dt)
+			if st.Pos.Z == 0 {
+				st.Vel = Vec3{}
+			}
+		}
 		return
 	}
 	airspeed := st.Vel.Sub(air).Horizontal()
@@ -550,6 +716,41 @@ func (d *Drone) step(air Vec3) {
 					d.target, st.Mode = Vec3{st.Pos.X, st.Pos.Y, c - 2}, Hold
 				}
 				d.note(fmt.Sprintf("ceiling %.0f m: descending", c))
+			}
+		}
+	}
+	lostGPS := !d.GPSFix()
+	if lostGPS {
+		d.warned["gpsout"] = true
+	} else if d.warned["gpsout"] {
+		if d.warned["gps"] && st.Mode == Landing {
+			// the failsafe landing goes on where the drone is now; it never
+			// knew where it was when the fix went
+			d.target = Vec3{st.Pos.X, st.Pos.Y, 0}
+		}
+		d.warned["gpsout"], d.warned["gps"] = false, false
+		d.note("GPS fix back")
+	}
+	if lostGPS && s.failsafes && st.Armed && !st.Landed && st.Mode != Landing && st.Mode != Manual &&
+		s.t-d.gpsLostAt >= 3 && !d.warned["gps"] {
+		d.warned["gps"] = true
+		d.target, st.Mode = Vec3{st.Pos.X, st.Pos.Y, 0}, Landing
+		d.note("no GPS for 3 s: landing")
+	}
+	if s.cfg.LinkRange > 0 && st.Armed && !st.Landed {
+		if d.Link() {
+			if d.linkLostAt >= 0 {
+				d.note("link restored")
+			}
+			d.linkLostAt, d.warned["link"] = -1, false
+		} else {
+			if d.linkLostAt < 0 {
+				d.linkLostAt = s.t
+				d.note("link lost")
+			}
+			if s.failsafes && s.t-d.linkLostAt >= 5 && st.Mode != Returning && st.Mode != Landing && !d.warned["link"] {
+				d.warned["link"] = true
+				d.startRTL("link lost for 5 s: return to home")
 			}
 		}
 	}
@@ -619,6 +820,10 @@ func (d *Drone) step(air Vec3) {
 		d.velInt = clampLen(d.velInt.Add(errV.Scale(1.5*dt)), maxAccel)
 	}
 	tilt = clampLen(tilt, reach)
+	if lostGPS {
+		// no velocity to hold: level, drifting with the wind
+		tilt, d.velInt = Vec3{}, Vec3{}
+	}
 	thrust := math.Sqrt(vert*vert+tilt.Len()*tilt.Len()) / (2 * gravity)
 	if st.Battery <= 0 {
 		thrust, tilt = 0, Vec3{}
@@ -634,6 +839,14 @@ func (d *Drone) step(air Vec3) {
 		st.Yaw += clamp(angleDiff(goal, st.Yaw), -1.5*dt, 1.5*dt)
 	}
 	st.Yaw += d.yawRate * dt
+	for _, o := range s.cfg.Obstacles {
+		if st.Pos.Z < o.Height && math.Hypot(st.Pos.X-o.X, st.Pos.Y-o.Y) < o.Radius+0.3 {
+			st.Mode, st.Armed, st.Thrust = Crashed, false, 0
+			st.Vel = Vec3{}
+			d.note("hit " + o.label())
+			return
+		}
+	}
 	// ground
 	if st.Pos.Z <= 0 {
 		impact := -st.Vel.Z
@@ -679,6 +892,11 @@ func (d *Drone) report() {
 	vel := st.Vel.Add(Vec3{s.rng.NormFloat64() * 0.1, s.rng.NormFloat64() * 0.1, s.rng.NormFloat64() * 0.15})
 	if st.Landed || st.Mode == Crashed {
 		vel = Vec3{}
+	}
+	if !d.GPSFix() {
+		// position and velocity both come from GNSS: without a fix they
+		// stay at the last good report
+		gps, vel = d.lastFix, d.lastFixVel
 	}
 	d.tel = Telemetry{Time: s.t, GPS: gps, BaroAlt: st.Pos.Z + s.rng.NormFloat64()*0.3, Velocity: vel, Battery: math.Round(st.Battery), Mode: st.Mode}
 }
@@ -736,6 +954,9 @@ type recording struct {
 	Ceiling   float64     `json:"ceiling,omitempty"`
 	Wind      []float64   `json:"wind"`
 	Waypoints [][]float64 `json:"waypoints,omitempty"`
+	Obstacles [][]float64 `json:"obstacles,omitempty"` // x, y, radius, height
+	Pads      [][]float64 `json:"pads,omitempty"`      // x, y
+	LinkRange float64     `json:"linkRange,omitempty"`
 	Drones    []flight    `json:"drones"`
 	Events    []Event     `json:"events,omitempty"`
 }
@@ -758,6 +979,13 @@ func (s *Sim) SaveAs(name string) error {
 	for _, p := range s.cfg.Geofence {
 		rec.Fence = append(rec.Fence, []float64{round(p.X), round(p.Y)})
 	}
+	for _, o := range s.cfg.Obstacles {
+		rec.Obstacles = append(rec.Obstacles, []float64{round(o.X), round(o.Y), round(o.Radius), round(o.Height)})
+	}
+	for _, p := range s.cfg.Pads {
+		rec.Pads = append(rec.Pads, []float64{round(p.X), round(p.Y)})
+	}
+	rec.LinkRange = s.cfg.LinkRange
 	total := 0
 	for _, d := range s.drones {
 		total += len(d.frames)

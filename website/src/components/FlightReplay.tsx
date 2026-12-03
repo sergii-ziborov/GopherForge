@@ -12,6 +12,12 @@ export type FlightRecording = {
   ceiling?: number;
   wind: number[];
   waypoints?: number[][];
+  /** x, y, radius, height: vertical cylinders such as buildings and masts. */
+  obstacles?: number[][];
+  /** x, y of landing pads with a beacon. */
+  pads?: number[][];
+  /** How far from home the radio link reaches, m. */
+  linkRange?: number;
   drones: { name: string; home: number[]; frames: number[][] }[];
   events?: { t: number; drone: number; text: string }[];
 };
@@ -68,6 +74,15 @@ function bounds(rec: FlightRecording) {
     ys.push(p[1]);
   }
   for (const p of rec.waypoints ?? []) {
+    xs.push(p[0]);
+    ys.push(p[1]);
+  }
+  for (const o of rec.obstacles ?? []) {
+    if (o.length < 3) continue;
+    xs.push(o[0] - o[2], o[0] + o[2]);
+    ys.push(o[1] - o[2], o[1] + o[2]);
+  }
+  for (const p of rec.pads ?? []) {
     xs.push(p[0]);
     ys.push(p[1]);
   }
@@ -167,6 +182,54 @@ export default function FlightReplay({ recording, name }: { recording: FlightRec
       g.lineWidth = 1.5;
       g.stroke();
       g.setLineDash([]);
+    }
+    // radio link range around each home
+    if (recording.linkRange && recording.linkRange > 0) {
+      g.setLineDash([2, 4]);
+      g.strokeStyle = "rgba(0,173,216,0.45)";
+      g.lineWidth = 1;
+      for (const d of recording.drones) {
+        const [x, y] = pt(d.home[0], d.home[1]);
+        g.beginPath();
+        g.arc(x, y, recording.linkRange * scale, 0, 2 * Math.PI);
+        g.stroke();
+      }
+      g.setLineDash([]);
+    }
+    // obstacles, shaded by height
+    for (const o of recording.obstacles ?? []) {
+      if (o.length < 4) continue;
+      const [x, y] = pt(o[0], o[1]);
+      const r = Math.max(o[2] * scale, 2);
+      g.beginPath();
+      g.arc(x, y, r, 0, 2 * Math.PI);
+      g.fillStyle = `rgba(127,127,127,${0.25 + Math.min(o[3] / 120, 0.4)})`;
+      g.fill();
+      g.strokeStyle = "rgba(127,127,127,0.8)";
+      g.lineWidth = 1;
+      g.stroke();
+      if (r > 9) {
+        g.fillStyle = "rgba(90,90,90,0.95)";
+        g.font = "8px system-ui, sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(`${o[3].toFixed(0)} m`, x, y);
+        g.textAlign = "left";
+        g.textBaseline = "alphabetic";
+      }
+    }
+    // landing pads
+    for (const p of recording.pads ?? []) {
+      if (p.length < 2) continue;
+      const [x, y] = pt(p[0], p[1]);
+      g.fillStyle = "rgba(0,162,156,0.2)";
+      g.fillRect(x - 7, y - 7, 14, 14);
+      g.strokeStyle = "#00A29C";
+      g.lineWidth = 1.5;
+      g.strokeRect(x - 7, y - 7, 14, 14);
+      g.beginPath();
+      g.arc(x, y, 3, 0, 2 * Math.PI);
+      g.stroke();
     }
     // waypoints
     (recording.waypoints ?? []).forEach((w, i) => {

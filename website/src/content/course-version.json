@@ -2,8 +2,8 @@
   "source": "Native GoCourseCatalog + ReadingLessons.json",
   "appVersion": "1.3.7 \u2014 Available on the web and in the App Store app",
   "publicAppVersion": "1.3.7",
-  "catalogSHA256": "1870e5c2b011a2c42566a763eefee28fc8437d334012ed15a4339a646ef1dd92",
-  "units": 49,
-  "lessons": 410,
-  "readings": 341
+  "catalogSHA256": "e568c05ef4f6bb9db90c1ae416f5ea2978c3608e3691fbd7276efdd448876aa0",
+  "units": 51,
+  "lessons": 429,
+  "readings": 360
 }

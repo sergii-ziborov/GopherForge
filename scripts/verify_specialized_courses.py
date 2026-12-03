@@ -43,6 +43,7 @@ UNITS = {
     'gamedev-loop': 'gamedev', 'gamedev-systems': 'gamedev',
     'sqlite-foundations': 'sqlite', 'sqlite-data': 'sqlite', 'sqlite-project': 'sqlite',
     'drones-foundations': 'drones', 'drones-control': 'drones', 'drones-missions': 'drones',
+    'drones-autonomy': 'drones', 'drones-operations': 'drones',
 }
 HOSTS = {"go.dev", "pkg.go.dev", "gin-gonic.com", "github.com", "redis.io", "www.postgresql.org",
          "opentelemetry.io", "geth.ethereum.org", "ethereum.org", "eips.ethereum.org", "www.rfc-editor.org",

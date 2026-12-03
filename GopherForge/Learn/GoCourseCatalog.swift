@@ -148,6 +148,12 @@ enum GoCourseCatalog {
         ReadingLessonCatalog.unit("drones-missions", title: "Missions, safety and fleets",
             summary: "Waypoint missions and the MAVLink mission protocol, geofences, failsafes and energy budgets, A* around no-fly zones, fleets with goroutines, and seeded scenario tests.",
             note: "Before flying anything real, follow your local rules: registration, remote ID, altitude limits and keeping the drone in sight. Simulation is where drone code should fail first."),
+        ReadingLessonCatalog.unit("drones-autonomy", title: "Autonomy: rangefinders, maps, avoidance and precision landing",
+            summary: "Rangefinders and lidar scans, reactive avoidance and braking distance, potential fields and gap following, orbiting a structure, occupancy grids, planning in configuration space, behaviour trees, beacon landing and flying without GPS.",
+            note: "The simulator adds obstacles, a rangefinder, landing pads with a beacon and GPS outages; the replay draws them. Real perception is harder: sensors miss thin wires, glass and moving objects, so keep a human able to take over."),
+        ReadingLessonCatalog.unit("drones-operations", title: "Operations: links, logs, rules and fleets in service",
+            summary: "Radio range and link loss, flight logs and anomaly rules, energy planning, preflight checks as code, Remote ID, strategic deconfliction, a fleet backend, property-based flight tests and incident analysis.",
+            note: "Rules differ by country and change: check your aviation authority before you fly. Lessons cite the FAA and EASA pages they rely on and describe the rest as principles."),
     ]
 
     #else

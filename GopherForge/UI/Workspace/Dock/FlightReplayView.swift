@@ -21,6 +21,12 @@ struct FlightRecording: Decodable, Equatable {
     let ceiling: Double?
     let wind: [Double]
     let waypoints: [[Double]]?
+    /// x, y, radius, height: vertical cylinders such as buildings and masts.
+    let obstacles: [[Double]]?
+    /// x, y of landing pads with a beacon.
+    let pads: [[Double]]?
+    /// How far from home the radio link reaches, m.
+    let linkRange: Double?
     let drones: [Drone]
     let events: [Event]?
 
@@ -62,6 +68,8 @@ struct FlightRecording: Decodable, Equatable {
         }
         for p in fence ?? [] { xs.append(p[0]); ys.append(p[1]) }
         for p in waypoints ?? [] { xs.append(p[0]); ys.append(p[1]) }
+        for o in obstacles ?? [] where o.count >= 3 { xs += [o[0] - o[2], o[0] + o[2]]; ys += [o[1] - o[2], o[1] + o[2]] }
+        for p in pads ?? [] where p.count >= 2 { xs.append(p[0]); ys.append(p[1]) }
         let minX = xs.min()!, maxX = xs.max()!, minY = ys.min()!, maxY = ys.max()!
         let w = max(maxX - minX, 20), h = max(maxY - minY, 20)
         return CGRect(x: minX - w * 0.12, y: minY - h * 0.12, width: w * 1.24, height: h * 1.24)
@@ -72,8 +80,8 @@ struct FlightRecording: Decodable, Equatable {
     }
 }
 
-/// Replays a recorded flight: the map from above with the fence, waypoints
-/// and trail, each drone with its heading, an altitude strip, and a HUD.
+/// Replays a recorded flight: the map from above with the fence, obstacles,
+/// landing pads, link range, waypoints and trail, each drone with its heading, an altitude strip, and a HUD.
 struct FlightReplayView: View {
     let recording: FlightRecording
     let name: String
@@ -179,6 +187,32 @@ struct FlightReplayView: View {
                 path.closeSubpath()
                 context.fill(path, with: .color(.green.opacity(0.05)))
                 context.stroke(path, with: .color(.red.opacity(0.7)), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            }
+            // radio link range around each home
+            if let range = recording.linkRange, range > 0 {
+                for drone in recording.drones {
+                    let c = point(drone.home[0], drone.home[1]), r = range * scale
+                    context.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
+                                   with: .color(GopherForgeTheme.gopherBlue.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+                }
+            }
+            // obstacles, shaded by height
+            for o in recording.obstacles ?? [] where o.count >= 4 {
+                let c = point(o[0], o[1]), r = max(o[2] * scale, 2)
+                let disc = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                context.fill(disc, with: .color(.gray.opacity(0.25 + min(o[3] / 120, 0.4))))
+                context.stroke(disc, with: .color(.gray.opacity(0.8)), lineWidth: 1)
+                if r > 9 {
+                    context.draw(Text(String(format: "%.0f m", o[3])).font(.system(size: 8)).foregroundStyle(.secondary), at: c)
+                }
+            }
+            // landing pads
+            for p in recording.pads ?? [] where p.count >= 2 {
+                let c = point(p[0], p[1])
+                let square = Path(roundedRect: CGRect(x: c.x - 7, y: c.y - 7, width: 14, height: 14), cornerRadius: 2)
+                context.fill(square, with: .color(Color(hex: 0x00A29C).opacity(0.2)))
+                context.stroke(square, with: .color(Color(hex: 0x00A29C)), lineWidth: 1.5)
+                context.stroke(Path(ellipseIn: CGRect(x: c.x - 3, y: c.y - 3, width: 6, height: 6)), with: .color(Color(hex: 0x00A29C)), lineWidth: 1)
             }
             // waypoints
             for (i, w) in (recording.waypoints ?? []).enumerated() {

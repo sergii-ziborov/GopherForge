@@ -76,13 +76,14 @@ final class ReadingLessonTests: XCTestCase {
 
     func testDedicatedCoursesOwnTheirUnitsAndEveryReadingHasIndependentReview() throws {
         let tags = GoConcept.specializedCourseTags
-        XCTAssertEqual(tags.count, 129)
+        XCTAssertEqual(tags.count, 148)
         let expected = ["gin-foundations": 11, "gin": 14, "gin-project": 9, "gin-data": 9, "gin-edge": 10,
                         "blockchain-foundations": 8, "blockchain": 12,
                         "security": 4, "security-web": 8, "security-operations": 7,
                         "gamedev-loop": 8, "gamedev-systems": 8,
                         "sqlite-foundations": 7, "sqlite-data": 7, "sqlite-project": 5,
-                        "drones-foundations": 6, "drones-control": 7, "drones-missions": 6]
+                        "drones-foundations": 6, "drones-control": 7, "drones-missions": 6,
+                        "drones-autonomy": 10, "drones-operations": 9]
         for (unitID, count) in expected {
             XCTAssertEqual(GoCourseCatalog.unit(id: unitID)?.teachingLessons.count, count, unitID)
         }
@@ -99,7 +100,9 @@ final class ReadingLessonTests: XCTestCase {
         XCTAssertEqual(GoCourseCatalog.lesson(after: "sqlite.foreign-keys")?.id, "sqlite.transactions-returning")
         XCTAssertNil(GoCourseCatalog.lesson(after: "sqlite.notes-repository"), "A dedicated course ends inside itself")
         XCTAssertEqual(GoCourseCatalog.lesson(after: "drones.telemetry-noise")?.id, "drones.pid-altitude")
-        XCTAssertNil(GoCourseCatalog.lesson(after: "drones.simulation-testing"), "A dedicated course ends inside itself")
+        XCTAssertEqual(GoCourseCatalog.lesson(after: "drones.simulation-testing")?.id, "drones.rangefinders")
+        XCTAssertEqual(GoCourseCatalog.lesson(after: "drones.gps-denied")?.id, "drones.radio-link")
+        XCTAssertNil(GoCourseCatalog.lesson(after: "drones.incident-analysis"), "A dedicated course ends inside itself")
         for id in tags {
             let reading = try XCTUnwrap(ReadingLessonCatalog.reading(for: id), id)
             XCTAssertEqual(reading.conceptTag, id)
@@ -150,12 +153,12 @@ final class ReadingLessonTests: XCTestCase {
     }
 
     func testBundledReadingsAreIntegratedExactlyOnceAndPreserveOriginalCourse() {
-        // 182 earlier readings, 110 in the dedicated Go courses, 30 in Kubernetes.
-        XCTAssertEqual(ReadingLessonCatalog.all.count, 341)
-        XCTAssertEqual(GoCourseCatalog.units.count, 49)
-        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 388)
+        // 182 earlier readings, 129 in the dedicated Go courses (38 of them drones), 30 in Kubernetes.
+        XCTAssertEqual(ReadingLessonCatalog.all.count, 360)
+        XCTAssertEqual(GoCourseCatalog.units.count, 51)
+        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 407)
         XCTAssertEqual(GoCourseCatalog.challenges.count, 22)
-        XCTAssertEqual(GoCourseCatalog.lessons.count, 410)
+        XCTAssertEqual(GoCourseCatalog.lessons.count, 429)
         for reading in ReadingLessonCatalog.all {
             XCTAssertEqual(GoCourseCatalog.lessons.filter { $0.id == reading.id }.count, 1, reading.id)
             XCTAssertEqual(GoCourseCatalog.unit(containing: reading.id)?.id, reading.unitID)

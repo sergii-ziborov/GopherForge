@@ -180,6 +180,10 @@ enum GoConcept {
         "drones.loop-timing", "drones.motor-mixing", "drones.flight-modes",
         "drones.waypoint-missions", "drones.geofencing", "drones.failsafes", "drones.path-planning",
         "drones.fleets", "drones.simulation-testing",
+        "drones.rangefinders", "drones.reactive-avoidance", "drones.potential-fields", "drones.gap-following", "drones.inspection-orbit",
+        "drones.occupancy-grid", "drones.configuration-space", "drones.behaviour-trees", "drones.precision-landing", "drones.gps-denied",
+        "drones.radio-link", "drones.flight-logs", "drones.energy-planning", "drones.preflight-checks", "drones.remote-id",
+        "drones.strategic-deconfliction", "drones.fleet-backend", "drones.property-testing", "drones.incident-analysis",
     ]
 
     static let environmentLessonTags: Set<String> = [

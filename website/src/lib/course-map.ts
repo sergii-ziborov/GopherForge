@@ -115,7 +115,13 @@ export const directions = [
     id: "drones",
     title: "Drones with Go",
     description:
-      "MAVLink and telemetry, coordinates and sensor noise, PID and cascaded control, Kalman filters, missions, geofences, failsafes, path planning and fleets, flown in a simulator.",
-    units: ["drones-foundations", "drones-control", "drones-missions"],
+      "MAVLink and telemetry, PID and cascaded control, Kalman filters, missions and failsafes, rangefinders, obstacle avoidance, maps and precision landing, then links, logs, preflight checks, Remote ID and fleet operations, flown in a simulator.",
+    units: [
+      "drones-foundations",
+      "drones-control",
+      "drones-missions",
+      "drones-autonomy",
+      "drones-operations",
+    ],
   },
 ] as const;
