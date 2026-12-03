@@ -13,16 +13,16 @@ import (
 const kubeVersion = "v1.34.1"
 
 type clusterShape struct {
-	Name     string
-	Workers  int
-	CPU      int
-	Memory   int
-	Version  string
-	Ingress  bool
-	Metrics  bool
-	Prefix   string // kind: NAME-control-plane; minikube: minikube, minikube-m02
-	Labels   []map[string]string
-	Context  string
+	Name    string
+	Workers int
+	CPU     int
+	Memory  int
+	Version string
+	Ingress bool
+	Metrics bool
+	Prefix  string // kind: NAME-control-plane; minikube: minikube, minikube-m02
+	Labels  []map[string]string
+	Context string
 }
 
 func newCluster(w *World, shape clusterShape) *Cluster {
@@ -644,7 +644,7 @@ func splitFlags(args []string) (map[string]string, []string) {
 	return flags, pos
 }
 
-var booleanFlags = []string{"A", "all-namespaces", "show-labels", "wide", "watch", "w", "ingress", "metrics", "force", "all", "s", "silent", "i", "include", "I", "head", "v", "verbose", "f", "fail", "L", "location", "k", "insecure", "previous", "p", "it", "stdin", "tty", "t", "dry-run", "overwrite", "record", "ignore-daemonsets", "delete-emptydir-data", "current", "minify", "raw", "q", "stop", "no-headers", "help", "S", "show-error", "url", "follow", "timestamps", "prefix", "recursive", "R", "empty", "list", "detach", "d", "rm", "a"}
+var booleanFlags = []string{"A", "all-namespaces", "show-labels", "wide", "watch", "w", "ingress", "metrics", "force", "all", "s", "silent", "i", "include", "I", "head", "v", "verbose", "f", "fail", "L", "location", "k", "insecure", "previous", "p", "it", "stdin", "tty", "t", "dry-run", "overwrite", "record", "ignore-daemonsets", "delete-emptydir-data", "current", "minify", "raw", "q", "stop", "no-headers", "help", "S", "show-error", "url", "follow", "timestamps", "prefix", "recursive", "R", "empty", "list", "detach", "d", "rm", "a", "client"}
 
 func booleanFlag(name string) bool { return contains(booleanFlags, name) }
 

@@ -23,12 +23,12 @@ const maxEvents = 150
 var now = time.Now
 
 type World struct {
-	Version int      `json:"v"`
-	Clock   float64  `json:"clock"`
-	Wall    int64    `json:"wall"`
-	Seed    uint64   `json:"seed"`
-	Cluster *Cluster `json:"cluster,omitempty"`
-	Docker  *Docker  `json:"docker,omitempty"`
+	Version int       `json:"v"`
+	Clock   float64   `json:"clock"`
+	Wall    int64     `json:"wall"`
+	Seed    uint64    `json:"seed"`
+	Cluster *Cluster  `json:"cluster,omitempty"`
+	Docker  *Docker   `json:"docker,omitempty"`
 	Git     *GitWorld `json:"git,omitempty"`
 	Systemd *Systemd  `json:"systemd,omitempty"`
 	Helm    *Helm     `json:"helm,omitempty"`
@@ -145,6 +145,11 @@ func (s *Shell) world() (*World, error) {
 	}
 	w.Wall = wall
 	s.sim = w
+	// Bind mounts read the lab's files live, so curl sees an edited page
+	// without a docker command having run first in this prompt.
+	if w.Docker != nil {
+		w.Docker.labFiles = s.state.Files
+	}
 	return w, nil
 }
 

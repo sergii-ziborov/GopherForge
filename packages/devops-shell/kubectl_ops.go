@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -339,7 +340,7 @@ func (s *Shell) kubeAutoscale(w *World, ka kubeArgs) (outcome, error) {
 
 func (s *Shell) kubeSet(w *World, ka kubeArgs) (outcome, error) {
 	if len(ka.pos) == 0 {
-		return failure("error: kubectl set image|env|resources RESOURCE ...")
+		return failure("error: kubectl set image|env|resources|serviceaccount RESOURCE ...")
 	}
 	what := ka.pos[0]
 	ka.pos = ka.pos[1:]
@@ -475,7 +476,27 @@ func (s *Shell) kubeSet(w *World, ka kubeArgs) (outcome, error) {
 		o.Generation++
 		w.advance(1)
 		return outcome{out: resourceName(o.Kind) + "/" + o.Name + " env updated\n"}, nil
+	case "serviceaccount", "sa":
+		if len(rest) != 1 {
+			return failure("error: kubectl set serviceaccount " + strings.ToLower(o.Kind) + "/" + o.Name + " SERVICE_ACCOUNT")
+		}
+		spec["serviceAccountName"] = rest[0]
+		o.Generation++
+		w.advance(1)
+		return outcome{out: resourceName(o.Kind) + "/" + o.Name + " serviceaccount updated\n"}, nil
 	case "resources":
+		if name := firstNonEmpty(ka.flags["containers"], ka.flags["c"], ka.flags["container"]); name != "" && name != "*" {
+			var picked []map[string]any
+			for _, ct := range cts {
+				if asString(ct["name"]) == name {
+					picked = append(picked, ct)
+				}
+			}
+			if len(picked) == 0 {
+				return failure(fmt.Sprintf("error: unable to find container named %s", name))
+			}
+			cts = picked
+		}
 		for _, ct := range cts {
 			res := asMap(ct["resources"])
 			if res == nil {
@@ -761,12 +782,26 @@ func (s *Shell) kubeLogs(w *World, ka kubeArgs) (outcome, error) {
 				return failure(fmt.Sprintf("error: a container name must be specified for pod %s, choose one of: [%s]", p.Name, strings.Join(containerNames(cts), " ")))
 			}
 			name = asString(cts[0]["name"])
-		} else if !contains(containerNames(cts), name) {
+		} else if !contains(containerNames(cts), name) && !contains(containerNames(c.initContainers(p)), name) {
 			return failure(fmt.Sprintf("error: container %s is not valid for pod %s", name, p.Name))
 		}
 		r := p.Pod
 		var lines []string
-		if ka.flags["previous"] == "true" {
+		if inits := c.initContainers(p); contains(containerNames(inits), name) {
+			// an init container's log is what it printed before it exited
+			i := slices.Index(containerNames(inits), name)
+			b := c.behaviorOf(p, inits[i])
+			switch {
+			case i < r.InitDone || r.Stage == "running" || r.Stage == "done" || r.Stage == "backoff":
+				lines = append(append(lines, b.StartLog...), b.CrashLog...)
+			case i == r.InitDone && r.Stage == "init" && strings.HasPrefix(r.Reason, "Init:CrashLoopBackOff"):
+				lines = r.LastLog
+			case i == r.InitDone && r.Stage == "init":
+				lines = b.StartLog
+			default:
+				return failure(fmt.Sprintf("Error from server (BadRequest): container %q in pod %q is waiting to start: PodInitializing", name, p.Name))
+			}
+		} else if ka.flags["previous"] == "true" {
 			if r.Restarts == 0 {
 				return failure(fmt.Sprintf("Error from server (BadRequest): previous terminated container %q in pod %q not found", name, p.Name))
 			}
@@ -795,8 +830,9 @@ func (s *Shell) kubeLogs(w *World, ka kubeArgs) (outcome, error) {
 				lines = lines[len(lines)-n:]
 			}
 		}
+		// like kubectl, lines from several pods are only labelled with --prefix
 		prefix := ""
-		if ka.flags["prefix"] == "true" || len(pods) > 1 {
+		if ka.flags["prefix"] == "true" {
 			prefix = "[pod/" + p.Name + "/" + name + "] "
 		}
 		for _, l := range lines {
@@ -841,146 +877,160 @@ func (s *Shell) kubeExec(w *World, ka kubeArgs) (outcome, error) {
 	if p.Pod.Stage != "running" {
 		return failure(fmt.Sprintf("error: unable to upgrade connection: container not found (%q)", asString(containersOf(p.Spec)[0]["name"])))
 	}
-	return w.Cluster.execIn(w, p, ka.after), nil
+	cts := containersOf(p.Spec)
+	ct, note := cts[0], ""
+	if name := ka.flags["container"]; name != "" {
+		ct = nil
+		for _, x := range cts {
+			if asString(x["name"]) == name {
+				ct = x
+			}
+		}
+		if ct == nil {
+			return failure(fmt.Sprintf("error: container %s not found in pod %s", name, p.Name))
+		}
+	} else if len(cts) > 1 {
+		note = fmt.Sprintf("Defaulted container %q out of: %s\n", asString(ct["name"]), strings.Join(containerNames(cts), ", "))
+	}
+	o := w.Cluster.execInContainer(w, p, ct, ka.after)
+	o.err = note + o.err
+	if o.status != 0 && !strings.Contains(o.err, "command terminated with exit code") && !strings.HasPrefix(o.err, "OCI runtime exec failed") {
+		o.err += fmt.Sprintf("command terminated with exit code %d\n", o.status)
+	}
+	return o, nil
 }
 
-// execIn runs a small set of commands "inside" a pod: its environment,
-// hostname, mounted config, and the network as the pod sees it.
+// execIn runs a command "inside" a pod's first container.
 func (c *Cluster) execIn(w *World, p *Object, argv []string) outcome {
-	if len(argv) >= 3 && (argv[0] == "sh" || argv[0] == "bash" || argv[0] == "/bin/sh" || argv[0] == "/bin/bash") && argv[1] == "-c" {
-		var out, errs strings.Builder
-		status := 0
-		for _, part := range strings.FieldsFunc(argv[2], func(r rune) bool { return r == ';' || r == '&' }) {
-			fields := strings.Fields(part)
-			if len(fields) == 0 {
-				continue
-			}
-			r := c.execIn(w, p, fields)
-			out.WriteString(r.out)
-			errs.WriteString(r.err)
-			status = r.status
-		}
-		return outcome{out: out.String(), err: errs.String(), status: status}
-	}
-	ct := containersOf(p.Spec)[0]
+	return c.execInContainer(w, p, containersOf(p.Spec)[0], argv)
+}
+
+// execInContainer runs argv in one container of a pod, through the same
+// container shell docker exec uses: sh -c scripts with pipes and
+// expansions, the image's own files and tools, the container's environment,
+// its mounted ConfigMaps and Secrets, and the network as the pod sees it.
+func (c *Cluster) execInContainer(w *World, p *Object, ct map[string]any, argv []string) outcome {
+	return c.podBox(w, p, ct).exec(argv, "")
+}
+
+// podBox describes what commands inside a pod's container can see.
+func (c *Cluster) podBox(w *World, p *Object, ct map[string]any) *containerBox {
 	env, _ := c.podEnv(p, ct)
 	if started, ok := p.Pod.Env[asString(ct["name"])]; ok {
-		env = map[string]string{}
-		for k, v := range started {
-			env[k] = v
-		}
+		env = copyMap(started)
 	}
-	env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+	if env == nil {
+		env = map[string]string{}
+	}
+	env["HOSTNAME"] = p.Name
+	env["PATH"] = firstNonEmpty(env["PATH"], "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
 	env["KUBERNETES_SERVICE_HOST"] = "10.96.0.1"
 	env["KUBERNETES_SERVICE_PORT"] = "443"
-	cmd := argv[0]
-	args := argv[1:]
-	switch cmd {
-	case "env", "printenv":
-		if len(args) == 1 {
-			if v, ok := env[args[0]]; ok {
-				return outcome{out: v + "\n"}
-			}
-			return outcome{status: 1}
-		}
-		var b strings.Builder
-		for _, k := range sortedKeys(env) {
-			b.WriteString(k + "=" + env[k] + "\n")
-		}
-		return outcome{out: b.String()}
-	case "hostname":
-		return outcome{out: p.Name + "\n"}
-	case "whoami":
-		return outcome{out: "root\n"}
-	case "date":
-		return outcome{out: c.timestamp(w.Clock) + "\n"}
-	case "echo":
-		return outcome{out: strings.Join(args, " ") + "\n"}
-	case "ps":
-		b := c.behaviorOf(p, ct)
-		proc := asString(ct["image"])
-		if len(b.Ports) > 0 {
-			proc += " (listening on " + strings.Join(intsToStrings(b.Ports), ",") + ")"
-		}
-		return outcome{out: "PID   USER     TIME  COMMAND\n    1 root      0:00 " + proc + "\n   42 root      0:00 " + strings.Join(argv, " ") + "\n"}
-	case "cat", "ls":
-		if len(args) == 0 {
-			return outcome{out: "bin\ndev\netc\nhome\nproc\nroot\nsys\ntmp\nusr\nvar\n"}
-		}
-		target := args[len(args)-1]
-		switch target {
-		case "/etc/hostname":
-			return outcome{out: p.Name + "\n"}
-		case "/etc/resolv.conf":
-			return outcome{out: "search " + p.NS + ".svc.cluster.local svc.cluster.local cluster.local\nnameserver 10.96.0.10\noptions ndots:5\n"}
-		case "/etc/hosts":
-			return outcome{out: "127.0.0.1\tlocalhost\n" + p.Pod.IP + "\t" + p.Name + "\n"}
-		case "/var/run/secrets/kubernetes.io/serviceaccount/namespace":
-			return outcome{out: p.NS}
-		case "/var/run/secrets/kubernetes.io/serviceaccount", "/var/run/secrets/kubernetes.io/serviceaccount/":
-			if cmd == "ls" {
-				return outcome{out: "ca.crt\nnamespace\ntoken\n"}
-			}
-		case "/var/run/secrets/kubernetes.io/serviceaccount/token":
-			sa := firstNonEmpty(asString(p.Spec["serviceAccountName"]), "default")
-			payload := base64.RawURLEncoding.EncodeToString([]byte(`{"aud":["https://kubernetes.default.svc.cluster.local"],"iss":"https://kubernetes.default.svc.cluster.local","sub":"system:serviceaccount:` + p.NS + `:` + sa + `"}`))
-			return outcome{out: "eyJhbGciOiJSUzI1NiIsImtpZCI6ImxhYiJ9." + payload + ".bGFiLXNpZ25hdHVyZQ"}
-		case "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt":
-			return outcome{out: "-----BEGIN CERTIFICATE-----\nMIIDBTCCAe2gAwIBAgIIlab...(lab: the cluster CA)\n-----END CERTIFICATE-----\n"}
-		}
-		for _, vm := range asList(ct["volumeMounts"]) {
-			mount := asMap(vm)
-			mp := strings.TrimSuffix(asString(mount["mountPath"]), "/")
-			if target != mp && !strings.HasPrefix(target, mp+"/") {
-				continue
-			}
-			files := c.volumeFiles(p, asString(mount["name"]))
-			if target == mp {
-				if cmd == "ls" {
-					return outcome{out: strings.Join(sortedKeys(files), "\n") + "\n"}
-				}
-				return outcome{err: "cat: read error: Is a directory\n", status: 1}
-			}
-			if v, ok := files[strings.TrimPrefix(target, mp+"/")]; ok {
-				if cmd == "ls" {
-					return outcome{out: target + "\n"}
-				}
-				return outcome{out: v}
-			}
-		}
-		return outcome{err: cmd + ": " + target + ": No such file or directory\n", status: 1}
-	case "nslookup", "host", "dig", "getent":
-		if len(args) == 0 {
-			return outcome{err: "usage: nslookup NAME\n", status: 1}
-		}
-		name := args[len(args)-1]
-		o := c.resolveHost(name, p.NS)
-		if o == nil {
-			return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n", err: "** server can't find " + name + ": NXDOMAIN\n", status: 1}
-		}
-		fq, ip := o.Name+"."+o.NS+".svc.cluster.local", asString(o.Spec["clusterIP"])
-		if ext := asString(o.Spec["externalName"]); ext != "" {
-			return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n" + fq + "\tcanonical name = " + ext + ".\n(lab: " + ext + " is outside the cluster; there is no internet to resolve it further)\n"}
-		}
-		if o.Kind == "Pod" {
-			fq, ip = o.Name+"."+asString(o.Spec["subdomain"])+"."+o.NS+".svc.cluster.local", o.Pod.IP
-		}
-		if ip == "None" {
-			var ips []string
-			for _, ep := range c.endpointsOf(o, false) {
-				ips = append(ips, "Name:\t"+fq+"\nAddress: "+ep.Pod.IP)
-			}
-			return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n" + strings.Join(ips, "\n") + "\n"}
-		}
-		return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\nName:\t" + fq + "\nAddress: " + ip + "\n"}
-	case "curl", "wget":
-		return c.curlFrom(w, p, cmd, args)
-	case "redis-cli":
-		return outcome{out: "PONG\n"}
-	case "psql", "mysql":
-		return outcome{out: "(lab: database clients are not simulated; the pod's env shows its connection settings)\n"}
+	env["KUBERNETES_SERVICE_PORT_HTTPS"] = "443"
+	var main []string
+	for _, x := range append(asList(ct["command"]), asList(ct["args"])...) {
+		main = append(main, asString(x))
 	}
-	return outcome{err: fmt.Sprintf("OCI runtime exec failed: exec failed: unable to start container process: exec: %q: executable file not found in $PATH: unknown\n(lab: inside pods: env, printenv, hostname, cat, ls, nslookup, curl, wget, ps, date, sh -c)\ncommand terminated with exit code 126\n", cmd), status: 126}
+	image := asString(ct["image"])
+	if w.Docker != nil {
+		image = dockerFamilyImage(w, image)
+	}
+	sa := firstNonEmpty(asString(p.Spec["serviceAccountName"]), "default")
+	token := "eyJhbGciOiJSUzI1NiIsImtpZCI6ImxhYiJ9." + base64.RawURLEncoding.EncodeToString([]byte(`{"aud":["https://kubernetes.default.svc.cluster.local"],"iss":"https://kubernetes.default.svc.cluster.local","sub":"system:serviceaccount:`+p.NS+`:`+sa+`"}`)) + ".bGFiLXNpZ25hdHVyZQ"
+	const saDir = "/var/run/secrets/kubernetes.io/serviceaccount"
+	box := &containerBox{
+		image:    image,
+		hostname: p.Name,
+		workdir:  asString(ct["workingDir"]),
+		main:     strings.Join(main, " "),
+		clock:    c.timestamp(w.Clock),
+		env:      env,
+		files: map[string]string{
+			"/etc/hostname":      p.Name + "\n",
+			"/etc/resolv.conf":   "search " + p.NS + ".svc.cluster.local svc.cluster.local cluster.local\nnameserver 10.96.0.10\noptions ndots:5\n",
+			"/etc/hosts":         "127.0.0.1\tlocalhost\n" + p.Pod.IP + "\t" + p.Name + "\n",
+			saDir + "/namespace": p.NS,
+			saDir + "/token":     token,
+			saDir + "/ca.crt":    "-----BEGIN CERTIFICATE-----\nMIIDBTCCAe2gAwIBAgIIlab...(lab: the cluster CA)\n-----END CERTIFICATE-----\n",
+		},
+		noShell: strings.Contains(image, "distroless") || image == "scratch",
+	}
+	if box.main == "" {
+		box.main = image
+	}
+	if w.Docker != nil {
+		if img := w.Docker.image(asString(ct["image"])); img != nil {
+			if box.main == image {
+				box.main = strings.Join(append(append([]string(nil), img.Entrypoint...), img.Cmd...), " ")
+			}
+			box.noShell = box.noShell || img.Base == "scratch"
+		}
+	}
+	for _, vm := range asList(ct["volumeMounts"]) {
+		mount := asMap(vm)
+		mp := strings.TrimSuffix(asString(mount["mountPath"]), "/")
+		box.masks = append(box.masks, mp)
+		files := c.volumeFiles(p, asString(mount["name"]))
+		if sub := asString(mount["subPath"]); sub != "" {
+			if v, ok := files[sub]; ok {
+				box.files[mp] = v
+			}
+			continue
+		}
+		for name, v := range files {
+			box.files[mp+"/"+name] = v
+		}
+	}
+	box.extra = func(argv []string, stdin string) (outcome, bool) {
+		args := argv[1:]
+		switch path.Base(argv[0]) {
+		case "curl", "wget":
+			return c.curlFrom(w, p, path.Base(argv[0]), args), true
+		case "nslookup", "host", "dig", "getent":
+			return c.podLookup(p, args), true
+		case "ps":
+			b := c.behaviorOf(p, ct)
+			proc := box.main
+			if len(b.Ports) > 0 {
+				proc += " (listening on " + strings.Join(intsToStrings(b.Ports), ",") + ")"
+			}
+			return outcome{out: "PID   USER     TIME  COMMAND\n    1 root      0:00 " + proc + "\n   42 root      0:00 " + strings.Join(argv, " ") + "\n"}, true
+		case "psql", "mysql":
+			if len(args) > 0 && (args[0] == "--version" || args[0] == "-V") {
+				return outcome{}, false
+			}
+			return outcome{out: "(lab: database clients are not simulated; the pod's env shows its connection settings)\n"}, true
+		}
+		return outcome{}, false
+	}
+	return box
+}
+
+// podLookup answers nslookup and friends from the cluster's DNS.
+func (c *Cluster) podLookup(p *Object, args []string) outcome {
+	if len(args) == 0 {
+		return outcome{err: "usage: nslookup NAME\n", status: 1}
+	}
+	name := args[len(args)-1]
+	o := c.resolveHost(name, p.NS)
+	if o == nil {
+		return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n", err: "** server can't find " + name + ": NXDOMAIN\n", status: 1}
+	}
+	fq, ip := o.Name+"."+o.NS+".svc.cluster.local", asString(o.Spec["clusterIP"])
+	if ext := asString(o.Spec["externalName"]); ext != "" {
+		return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n" + fq + "\tcanonical name = " + ext + ".\n(lab: " + ext + " is outside the cluster; there is no internet to resolve it further)\n"}
+	}
+	if o.Kind == "Pod" {
+		fq, ip = o.Name+"."+asString(o.Spec["subdomain"])+"."+o.NS+".svc.cluster.local", o.Pod.IP
+	}
+	if ip == "None" {
+		var ips []string
+		for _, ep := range c.endpointsOf(o, false) {
+			ips = append(ips, "Name:\t"+fq+"\nAddress: "+ep.Pod.IP)
+		}
+		return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\n" + strings.Join(ips, "\n") + "\n"}
+	}
+	return outcome{out: "Server:\t\t10.96.0.10\nAddress:\t10.96.0.10:53\n\nName:\t" + fq + "\nAddress: " + ip + "\n"}
 }
 
 func (c *Cluster) volumeFiles(p *Object, volume string) map[string]string {
@@ -1247,6 +1297,9 @@ func (s *Shell) kubeEvents(w *World, ka kubeArgs) (outcome, error) {
 	}
 	sort.SliceStable(evs, func(i, j int) bool { return evs[i].Last < evs[j].Last })
 	if len(evs) == 0 {
+		if ka.all {
+			return outcome{err: "No resources found\n"}, nil
+		}
 		return outcome{err: "No events found in " + ka.ns + " namespace.\n"}, nil
 	}
 	if o := ka.flags["output"]; o != "" {
@@ -1893,47 +1946,6 @@ func (s *Shell) kubeConfig(w *World, ka kubeArgs) (outcome, error) {
 
 // ---- explain
 
-var explainDocs = map[string]string{
-	"pod":                       "KIND:     Pod\nVERSION:  v1\n\nDESCRIPTION:\n    Pod is a collection of containers that can run on a host.\n\nFIELDS:\n  apiVersion\t<string>\n  kind\t<string>\n  metadata\t<ObjectMeta>\n  spec\t<PodSpec>\n    Specification of the desired behavior of the pod.\n  status\t<PodStatus>\n",
-	"pod.spec":                  "FIELDS:\n  containers\t<[]Container> -required-\n  initContainers\t<[]Container>\n  restartPolicy\t<string>  Always | OnFailure | Never\n  nodeSelector\t<map[string]string>\n  tolerations\t<[]Toleration>\n  affinity\t<Affinity>\n  volumes\t<[]Volume>\n  serviceAccountName\t<string>\n  terminationGracePeriodSeconds\t<integer>\n",
-	"pod.spec.containers":       "FIELDS:\n  name\t<string> -required-\n  image\t<string>\n  command\t<[]string>  replaces the image ENTRYPOINT\n  args\t<[]string>  replaces the image CMD\n  ports\t<[]ContainerPort>\n  env\t<[]EnvVar>\n  envFrom\t<[]EnvFromSource>\n  resources\t<ResourceRequirements>  requests and limits\n  readinessProbe\t<Probe>  gate for Service traffic\n  livenessProbe\t<Probe>  restart when it fails\n  startupProbe\t<Probe>\n  volumeMounts\t<[]VolumeMount>\n  imagePullPolicy\t<string>  Always | IfNotPresent | Never\n",
-	"deployment":                "KIND:     Deployment\nVERSION:  apps/v1\n\nDESCRIPTION:\n    Deployment enables declarative updates for Pods and ReplicaSets.\n\nFIELDS:\n  apiVersion\t<string>\n  kind\t<string>\n  metadata\t<ObjectMeta>\n  spec\t<DeploymentSpec>\n  status\t<DeploymentStatus>\n",
-	"deployment.spec":           "FIELDS:\n  replicas\t<integer>  default 1\n  selector\t<LabelSelector> -required-  immutable after creation\n  template\t<PodTemplateSpec> -required-  labels must match the selector\n  strategy\t<DeploymentStrategy>  RollingUpdate (default) or Recreate\n  minReadySeconds\t<integer>\n  revisionHistoryLimit\t<integer>  default 10\n  progressDeadlineSeconds\t<integer>  default 600\n  paused\t<boolean>\n",
-	"deployment.spec.strategy":  "FIELDS:\n  type\t<string>  RollingUpdate | Recreate\n  rollingUpdate\t<RollingUpdateDeployment>\n    maxSurge\t<IntOrString>  extra pods during the update, default 25%\n    maxUnavailable\t<IntOrString>  pods that may be unavailable, default 25%\n",
-	"service":                   "KIND:     Service\nVERSION:  v1\n\nDESCRIPTION:\n    Service is a named abstraction of software service (for example, mysql)\n    consisting of local port (for example 3306) that the proxy listens on, and\n    the selector that determines which pods will answer requests sent through\n    the proxy.\n\nFIELDS:\n  spec\t<ServiceSpec>\n",
-	"service.spec":              "FIELDS:\n  selector\t<map[string]string>  pods with these labels receive traffic\n  ports\t<[]ServicePort>  port, targetPort, nodePort, protocol, name\n  type\t<string>  ClusterIP | NodePort | LoadBalancer | ExternalName\n  clusterIP\t<string>  None makes a headless service\n  sessionAffinity\t<string>\n",
-	"ingress.spec":              "FIELDS:\n  ingressClassName\t<string>\n  rules\t<[]IngressRule>  host and http.paths (path, pathType, backend.service.name/port)\n  tls\t<[]IngressTLS>\n  defaultBackend\t<IngressBackend>\n",
-	"horizontalpodautoscaler.spec": "FIELDS:\n  scaleTargetRef\t<CrossVersionObjectReference> -required-\n  minReplicas\t<integer>\n  maxReplicas\t<integer> -required-\n  metrics\t<[]MetricSpec>  type: Resource, resource.name: cpu, target.averageUtilization\n  behavior\t<HorizontalPodAutoscalerBehavior>  scaleDown.stabilizationWindowSeconds\n",
-	"job.spec":                  "FIELDS:\n  template\t<PodTemplateSpec> -required-  restartPolicy Never or OnFailure\n  completions\t<integer>\n  parallelism\t<integer>\n  backoffLimit\t<integer>  default 6\n  activeDeadlineSeconds\t<integer>\n  ttlSecondsAfterFinished\t<integer>\n",
-	"cronjob.spec":              "FIELDS:\n  schedule\t<string> -required-  five cron fields\n  jobTemplate\t<JobTemplateSpec> -required-\n  concurrencyPolicy\t<string>  Allow | Forbid | Replace\n  suspend\t<boolean>\n  successfulJobsHistoryLimit\t<integer>  default 3\n  failedJobsHistoryLimit\t<integer>  default 1\n",
-	"statefulset.spec":          "FIELDS:\n  replicas\t<integer>\n  selector\t<LabelSelector> -required-\n  serviceName\t<string>  headless service for stable DNS names\n  template\t<PodTemplateSpec> -required-\n  volumeClaimTemplates\t<[]PersistentVolumeClaim>  one claim per replica\n  podManagementPolicy\t<string>  OrderedReady | Parallel\n  updateStrategy\t<StatefulSetUpdateStrategy>\n",
-	"networkpolicy.spec":        "FIELDS:\n  podSelector\t<LabelSelector> -required-  pods the policy applies to\n  policyTypes\t<[]string>  Ingress | Egress\n  ingress\t<[]NetworkPolicyIngressRule>  from (podSelector, namespaceSelector, ipBlock) and ports\n  egress\t<[]NetworkPolicyEgressRule>\n",
-	"persistentvolumeclaim.spec": "FIELDS:\n  accessModes\t<[]string>  ReadWriteOnce | ReadOnlyMany | ReadWriteMany | ReadWriteOncePod\n  resources\t<VolumeResourceRequirements>  requests.storage\n  storageClassName\t<string>\n",
-	"configmap":                 "KIND:     ConfigMap\nVERSION:  v1\n\nFIELDS:\n  data\t<map[string]string>  configuration as plain strings\n  binaryData\t<map[string]string>\n  immutable\t<boolean>\n",
-	"secret":                    "KIND:     Secret\nVERSION:  v1\n\nFIELDS:\n  data\t<map[string]string>  base64-encoded values (encoding, not encryption)\n  stringData\t<map[string]string>  plain text, encoded on write\n  type\t<string>  Opaque, kubernetes.io/tls, kubernetes.io/dockerconfigjson ...\n",
-}
-
-func explain(pos []string) (outcome, error) {
-	if len(pos) == 0 {
-		return failure("error: You must specify the type of resource to explain. Use \"kubectl api-resources\" for a complete list of supported resources.")
-	}
-	path := strings.ToLower(pos[0])
-	parts := strings.Split(path, ".")
-	if k, ok := lookupKind(parts[0]); ok {
-		parts[0] = strings.ToLower(k.Kind)
-	}
-	key := strings.Join(parts, ".")
-	if doc, ok := explainDocs[key]; ok {
-		return outcome{out: doc}, nil
-	}
-	if k, ok := lookupKind(parts[0]); ok && len(parts) == 1 {
-		return outcome{out: fmt.Sprintf("KIND:     %s\nVERSION:  %s\n\nFIELDS:\n  apiVersion\t<string>\n  kind\t<string>\n  metadata\t<ObjectMeta>\n  spec\t<%sSpec>\n  status\t<%sStatus>\n", k.Kind, k.APIVersion, k.Kind, k.Kind)}, nil
-	}
-	return failure("error: field \"" + parts[len(parts)-1] + "\" does not exist in the lab's explain notes; try kubectl explain " + parts[0] + ".spec")
-}
-
-// ---- kustomize (apply -k)
-
 func (s *Shell) kustomize(dir string) ([]manifestSource, error) {
 	p, err := s.resolve(strings.TrimSuffix(dir, "/"))
 	if err != nil {
@@ -1986,6 +1998,9 @@ func (s *Shell) kustomize(dir string) ([]manifestSource, error) {
 		var b strings.Builder
 		for i, d := range parsed {
 			meta := asMap(d["metadata"])
+			if kind := asString(d["kind"]); kind == "ConfigMap" || kind == "Secret" {
+				kustomizeOrigin(meta, asString(meta["name"]))
+			}
 			if prefix := asString(k["namePrefix"]); prefix != "" {
 				meta["name"] = prefix + asString(meta["name"])
 			}
@@ -2051,7 +2066,320 @@ func (s *Shell) kustomize(dir string) ([]manifestSource, error) {
 		}
 		out = append(out, manifestSource{strings.TrimPrefix(file, "/lab/"), b.String()})
 	}
+	generated, err := s.kustomizeGenerators(p, k)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.kustomizePatches(p, k, out); err != nil {
+		return nil, err
+	}
+	out = append(generated, out...)
+	// references follow the generated and prefixed names
+	renames := map[string]string{}
+	for _, src := range out {
+		docs, _ := parseYAMLDocuments(src.data)
+		for _, d := range docs {
+			meta := asMap(asMap(d)["metadata"])
+			if origin := stringMap(meta["annotations"])[kustomizeOriginKey]; origin != "" {
+				renames[asString(asMap(d)["kind"])+"/"+origin] = asString(meta["name"])
+			}
+		}
+	}
+	for i := range out {
+		out[i].data = kustomizeRenameRefs(out[i].data, renames)
+	}
 	return out, nil
+}
+
+// kustomizeOriginKey remembers a ConfigMap's or Secret's name before
+// prefixes and hashes, while a kustomization is built, so references to the
+// plain name can be rewritten; kustomizeBuild removes it.
+const kustomizeOriginKey = "lab.gopherforge.app/origin-name"
+
+func kustomizeOrigin(meta map[string]any, name string) {
+	ann := asMap(meta["annotations"])
+	if ann == nil {
+		ann = map[string]any{}
+		meta["annotations"] = ann
+	}
+	if ann[kustomizeOriginKey] == nil {
+		ann[kustomizeOriginKey] = name
+	}
+}
+
+// kustomizeBuild renders a kustomization for apply or kubectl kustomize.
+func (s *Shell) kustomizeBuild(dir string) ([]manifestSource, error) {
+	srcs, err := s.kustomize(dir)
+	if err != nil {
+		return nil, err
+	}
+	for i, src := range srcs {
+		docs, err := parseYAMLDocuments(src.data)
+		if err != nil {
+			continue
+		}
+		var b strings.Builder
+		for j, d := range docs {
+			meta := asMap(asMap(d)["metadata"])
+			if ann := asMap(meta["annotations"]); ann != nil {
+				delete(ann, kustomizeOriginKey)
+				if len(ann) == 0 {
+					delete(meta, "annotations")
+				}
+			}
+			if j > 0 {
+				b.WriteString("---\n")
+			}
+			b.WriteString(marshalYAML(d))
+		}
+		srcs[i].data = b.String()
+	}
+	return srcs, nil
+}
+
+// kustomizeGenerators builds configMapGenerator and secretGenerator entries.
+// Like kustomize, each generated name gets a content hash suffix, and
+// workloads that refer to the plain name are rewritten to the hashed one, so
+// a config change rolls the pods.
+func (s *Shell) kustomizeGenerators(dir string, k map[string]any) ([]manifestSource, error) {
+	var out []manifestSource
+	noHash := dig(k, "generatorOptions", "disableNameSuffixHash") == true
+	for _, kind := range []string{"ConfigMap", "Secret"} {
+		field := map[string]string{"ConfigMap": "configMapGenerator", "Secret": "secretGenerator"}[kind]
+		for _, g := range asList(k[field]) {
+			gm := asMap(g)
+			name := asString(k["namePrefix"]) + asString(gm["name"]) + asString(k["nameSuffix"])
+			data := map[string]any{}
+			for _, lit := range asList(gm["literals"]) {
+				key, val, _ := strings.Cut(asString(lit), "=")
+				data[key] = val
+			}
+			for _, f := range asList(gm["files"]) {
+				key, file, ok := strings.Cut(asString(f), "=")
+				if !ok {
+					file, key = key, path.Base(key)
+				}
+				v, found := s.state.Files[path.Clean(dir+"/"+file)]
+				if !found {
+					return nil, fmt.Errorf("evalsymlink failure on '%s' : lstat %s: no such file or directory", file, path.Clean(dir+"/"+file))
+				}
+				data[key] = v
+			}
+			for _, f := range asList(gm["envs"]) {
+				v, found := s.state.Files[path.Clean(dir+"/"+asString(f))]
+				if !found {
+					return nil, fmt.Errorf("evalsymlink failure on '%s' : no such file or directory", asString(f))
+				}
+				for _, line := range strings.Split(v, "\n") {
+					if key, val, ok := strings.Cut(strings.TrimSpace(line), "="); ok && !strings.HasPrefix(key, "#") {
+						data[key] = val
+					}
+				}
+			}
+			full := name
+			if !noHash && dig(gm, "options", "disableNameSuffixHash") != true {
+				full = name + "-" + hashOf("kustomize", kind, marshalYAML(data))[:10]
+			}
+			meta := map[string]any{"name": full}
+			kustomizeOrigin(meta, asString(gm["name"]))
+			doc := map[string]any{"apiVersion": "v1", "kind": kind, "metadata": meta}
+			if ns := asString(k["namespace"]); ns != "" {
+				asMap(doc["metadata"])["namespace"] = ns
+			}
+			if kind == "Secret" {
+				for key, v := range data {
+					data[key] = base64.StdEncoding.EncodeToString([]byte(asString(v)))
+				}
+				doc["type"] = firstNonEmpty(asString(gm["type"]), "Opaque")
+			}
+			doc["data"] = data
+			out = append(out, manifestSource{"kustomization.yaml", marshalYAML(doc)})
+		}
+	}
+	return out, nil
+}
+
+// kustomizeRenameRefs points envFrom, env valueFrom and volumes at the
+// hashed names of generated ConfigMaps and Secrets.
+func kustomizeRenameRefs(data string, renames map[string]string) string {
+	docs, err := parseYAMLDocuments(data)
+	if err != nil {
+		return data
+	}
+	var b strings.Builder
+	for i, d := range docs {
+		var walk func(v any)
+		walk = func(v any) {
+			switch x := v.(type) {
+			case map[string]any:
+				for key, ref := range map[string]string{"configMapRef": "ConfigMap", "configMapKeyRef": "ConfigMap", "configMap": "ConfigMap", "secretRef": "Secret", "secretKeyRef": "Secret"} {
+					if m := asMap(x[key]); m != nil {
+						if n, ok := renames[ref+"/"+asString(m["name"])]; ok {
+							m["name"] = n
+						}
+					}
+				}
+				if m := asMap(x["secret"]); m != nil {
+					if n, ok := renames["Secret/"+asString(m["secretName"])]; ok {
+						m["secretName"] = n
+					}
+				}
+				for _, val := range x {
+					walk(val)
+				}
+			case []any:
+				for _, val := range x {
+					walk(val)
+				}
+			}
+		}
+		walk(d)
+		if i > 0 {
+			b.WriteString("---\n")
+		}
+		b.WriteString(marshalYAML(d))
+	}
+	return b.String()
+}
+
+// kustomizePatches applies patches (path or inline, with an optional
+// target) and patchesStrategicMerge as strategic merge patches: maps merge,
+// and lists of named items (containers, env, ports) merge by name.
+func (s *Shell) kustomizePatches(dir string, k map[string]any, out []manifestSource) error {
+	type patch struct {
+		doc    map[string]any
+		target map[string]any
+	}
+	var patches []patch
+	load := func(file string) ([]map[string]any, error) {
+		v, ok := s.state.Files[path.Clean(dir+"/"+file)]
+		if !ok {
+			return nil, fmt.Errorf("trouble configuring builtin PatchTransformer: failed to get the patch file from path(%s): open %s: no such file or directory", file, path.Clean(dir+"/"+file))
+		}
+		return parseManifest(manifestSource{file, v})
+	}
+	for _, p := range asList(k["patchesStrategicMerge"]) {
+		docs, err := load(asString(p))
+		if err != nil {
+			return err
+		}
+		for _, d := range docs {
+			patches = append(patches, patch{doc: d})
+		}
+	}
+	for _, p := range asList(k["patches"]) {
+		pm := asMap(p)
+		var docs []map[string]any
+		var err error
+		if file := asString(pm["path"]); file != "" {
+			docs, err = load(file)
+		} else if inline := asString(pm["patch"]); inline != "" {
+			docs, err = parseManifest(manifestSource{"patch", inline})
+		}
+		if err != nil {
+			return err
+		}
+		for _, d := range docs {
+			if _, isJSONPatch := any(d).(map[string]any)["op"]; isJSONPatch {
+				return fmt.Errorf("lab: JSON 6902 patches (op: replace) are not simulated; use a strategic merge patch")
+			}
+			patches = append(patches, patch{doc: d, target: asMap(pm["target"])})
+		}
+	}
+	if len(patches) == 0 {
+		return nil
+	}
+	for i := range out {
+		docs, err := parseYAMLDocuments(out[i].data)
+		if err != nil {
+			return err
+		}
+		var b strings.Builder
+		for j, d := range docs {
+			dm := asMap(d)
+			for _, p := range patches {
+				kind, name := asString(dm["kind"]), asString(dig(dm, "metadata", "name"))
+				if t := p.target; t != nil {
+					if (t["kind"] != nil && asString(t["kind"]) != kind) || (t["name"] != nil && asString(t["name"]) != name) {
+						continue
+					}
+					if sel := asString(t["labelSelector"]); sel != "" {
+						reqs, err := parseSelector(sel)
+						if err != nil || !matches(reqs, stringMap(dig(dm, "metadata", "labels"))) {
+							continue
+						}
+					}
+				} else if asString(p.doc["kind"]) != kind || asString(dig(p.doc, "metadata", "name")) != name {
+					continue
+				}
+				patchDoc := asMap(deepCopy(p.doc))
+				if p.target != nil {
+					delete(asMap(patchDoc["metadata"]), "name")
+				}
+				d = strategicMerge(dm, patchDoc)
+				dm = asMap(d)
+			}
+			if j > 0 {
+				b.WriteString("---\n")
+			}
+			b.WriteString(marshalYAML(d))
+		}
+		out[i].data = b.String()
+	}
+	return nil
+}
+
+// strategicMerge merges patch into target: maps recursively, lists of maps
+// with a name key item by item, anything else replaced; a null removes.
+func strategicMerge(target, patch any) any {
+	pm, ok := patch.(map[string]any)
+	if !ok {
+		if pl, isList := patch.([]any); isList {
+			if tl, both := target.([]any); both && namedList(pl) && namedList(tl) {
+				out := append([]any(nil), tl...)
+				for _, item := range pl {
+					name := asString(asMap(item)["name"])
+					merged := false
+					for i, existing := range out {
+						if asString(asMap(existing)["name"]) == name {
+							out[i] = strategicMerge(existing, item)
+							merged = true
+						}
+					}
+					if !merged {
+						out = append(out, item)
+					}
+				}
+				return out
+			}
+		}
+		return patch
+	}
+	tm, ok := target.(map[string]any)
+	if !ok {
+		tm = map[string]any{}
+	}
+	out := map[string]any{}
+	for key, v := range tm {
+		out[key] = v
+	}
+	for key, v := range pm {
+		if v == nil {
+			delete(out, key)
+			continue
+		}
+		out[key] = strategicMerge(tm[key], v)
+	}
+	return out
+}
+
+func namedList(l []any) bool {
+	for _, item := range l {
+		if m, ok := item.(map[string]any); !ok || m["name"] == nil {
+			return false
+		}
+	}
+	return len(l) > 0
 }
 
 // kubeconfigDoc is the kubeconfig as kubectl config view shows it.

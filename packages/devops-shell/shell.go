@@ -73,6 +73,13 @@ type Shell struct {
 	substErr              strings.Builder
 	output                []Chunk
 	sim                   *World
+	// Statuses of the last pipeline's commands, for ${PIPESTATUS[@]}.
+	pipestatus []int
+	// Trap bodies by signal name for the running script or command line.
+	traps map[string]string
+	// Output of <(command) process substitutions, by /dev/fd path.
+	procFiles map[string]string
+	procNext  int
 }
 type outcome struct {
 	out, err string
@@ -223,6 +230,11 @@ func run(source string, state State, stopped func() bool) Result {
 		}
 		o.status, err = stop.status, nil
 	}
+	if err == nil {
+		// Each command line runs like a short script: its EXIT trap fires
+		// when it ends, also after exit or a set -e failure.
+		err = s.exitTrap(&o)
+	}
 	if saveErr := s.saveWorld(); saveErr != nil {
 		o.err += saveErr.Error() + "\n"
 		s.emit(saveErr.Error()+"\n", true)
@@ -267,17 +279,11 @@ func parse(source string) (*syntax.File, error) {
 				err = errors.New("background jobs are unavailable: commands here are not OS processes")
 			}
 		case *syntax.ParamExp:
-			if x.Excl || x.Names != 0 || x.Index != nil {
-				err = errors.New("arrays and indirect expansion are unavailable; use named variables")
-			}
-		case *syntax.Assign:
-			if x.Array != nil || x.Index != nil {
-				err = errors.New("arrays are unavailable; use named variables")
-			}
-		case *syntax.ArrayExpr:
-			err = errors.New("arrays are unavailable; use named variables")
+			rewriteListParam(x)
 		case *syntax.ProcSubst:
-			err = errors.New("process substitution is unavailable")
+			if x.Op != syntax.CmdIn {
+				err = errors.New("process substitution >(...) is unavailable; write to a file and read it instead")
+			}
 		case *syntax.CoprocClause:
 			err = errors.New("coprocesses are unavailable")
 		case *syntax.ExtGlob:
@@ -346,7 +352,23 @@ func (e labEnv) Get(name string) expand.Variable {
 	case "PWD":
 		return str(s.state.Cwd)
 	case "IFS":
-		return expand.Variable{}
+		// The default " \t\n" is a value, as in bash, so old="$IFS" ...
+		// IFS="$old" restores it; IFS=, read -r a b changes how read and
+		// word splitting split.
+		if v, ok := s.state.Vars["IFS"]; ok {
+			return expand.Variable{Set: true, Kind: expand.String, Str: v}
+		}
+		return expand.Variable{Set: true, Kind: expand.String, Str: " \t\n"}
+	case "PIPESTATUS":
+		return s.pipestatusVar()
+	}
+	if base, ok := strings.CutPrefix(name, listVals); ok {
+		return s.listVar(base, false)
+	}
+	if base, ok := strings.CutPrefix(name, listKeys); ok {
+		return s.listVar(base, true)
+	}
+	switch name {
 	case "#":
 		return str(strconv.Itoa(len(s.args)))
 	case "@", "*":
@@ -366,6 +388,9 @@ func (e labEnv) Get(name string) expand.Variable {
 	}
 	if v, ok := s.state.Vars[name]; ok {
 		return str(v)
+	}
+	if a, ok := s.array(name); ok {
+		return a.variable()
 	}
 	if v, ok := defaultEnv[name]; ok {
 		return str(v)
@@ -390,7 +415,7 @@ func (e labEnv) names() []string {
 		}
 	}
 	for k := range e.s.state.Vars {
-		if k != "?" {
+		if k != "?" && !reservedVar(k) {
 			names = append(names, k)
 		}
 	}
@@ -401,19 +426,32 @@ func (e labEnv) Set(name string, vr expand.Variable) error {
 	if vr.Kind == expand.KeepValue {
 		return nil
 	}
+	if name == "" {
+		// the expander names no variable when (( )) assigns an element
+		return errors.New("assigning array elements inside (( )) is unavailable here; write arr[i]=$((arr[i] + 1))")
+	}
 	if !vr.IsSet() {
-		delete(e.s.state.Vars, name)
+		e.s.unsetVar(name)
 		return nil
 	}
-	if vr.Kind != expand.String {
-		return errors.New("arrays are unavailable; use named variables")
+	switch vr.Kind {
+	case expand.Indexed, expand.Associative:
+		return e.s.storeArray(name, arrayFromVariable(vr))
+	}
+	if base, key, ok := strings.Cut(name, "["); ok && strings.HasSuffix(key, "]") {
+		// ((a[1]++)) and friends name an element
+		return e.s.setElement(base, strings.TrimSuffix(key, "]"), vr.Str, false)
 	}
 	return e.s.setVar(name, vr.Str)
 }
 func (s *Shell) setVar(name, value string) error {
 	switch name {
-	case "HOME", "PWD", "IFS":
-		return errors.New("HOME, PWD and IFS are reserved in this lab")
+	case "HOME", "PWD":
+		return errors.New("HOME and PWD are reserved in this lab")
+	}
+	if _, isArray := s.array(name); isArray {
+		// name=value on an array sets its first element, as in bash
+		return s.setElement(name, "0", value, false)
 	}
 	if len(value) > 4096 {
 		return errors.New("variable exceeds 4 KiB")
@@ -432,15 +470,16 @@ func (s *Shell) setVar(name, value string) error {
 }
 
 func (s *Shell) config() *expand.Config {
-	return &expand.Config{Env: labEnv{s}, CmdSubst: s.substitute, ReadDir2: s.readDir, NoUnset: s.nounset}
+	opts := s.state.Vars[shoptKey]
+	return &expand.Config{Env: labEnv{s}, CmdSubst: s.substitute, ProcSubst: s.procSubst, ReadDir2: s.readDir, NoUnset: s.nounset,
+		NullGlob: strings.Contains(opts, "nullglob"), GlobStar: strings.Contains(opts, "globstar"),
+		DotGlob: strings.Contains(opts, "dotglob"), NoCaseGlob: strings.Contains(opts, "nocaseglob")}
 }
 
 // substitute runs $(...) like a subshell: its variables and directory do not
 // leak back, its files do, and its errors reach the enclosing command.
 func (s *Shell) substitute(w io.Writer, cs *syntax.CmdSubst) error {
-	restore := s.scope()
-	o, err := s.statements(cs.Stmts, &stream{})
-	restore()
+	o, err := s.isolated(cs.Stmts, &stream{})
 	var stop *flow
 	if errors.As(err, &stop) {
 		o.status, err = stop.status, nil
@@ -583,6 +622,11 @@ func (s *Shell) statements(stmts []*syntax.Stmt, in *stream) (outcome, error) {
 	var total outcome
 	for _, stmt := range stmts {
 		o, err := s.statement(stmt, in)
+		if err == nil && o.status != 0 && !o.exempt && s.guard == 0 && s.traps["ERR"] != "" {
+			// the ERR trap runs after a failing command, before set -e acts
+			t, e := s.runTrap("ERR", o.status)
+			o.out, o.err, err = o.out+t.out, o.err+t.err, e
+		}
 		if s.depth == 1 {
 			s.emit(o.out, false)
 			s.emit(o.err, true)
@@ -648,6 +692,9 @@ func (s *Shell) statement(stmt *syntax.Stmt, in *stream) (outcome, error) {
 		s.guard++
 	}
 	o, err := s.command(stmt.Cmd, in)
+	if b, ok := stmt.Cmd.(*syntax.BinaryCmd); !ok || (b.Op != syntax.Pipe && b.Op != syntax.PipeAll) {
+		s.pipestatus = []int{o.status}
+	}
 	if stmt.Negated {
 		s.guard--
 		if o.status == 0 {
@@ -771,6 +818,9 @@ func (s *Shell) redirect(r *syntax.Redirect, fds *[3]sink, in *stream) (*stream,
 	case "/dev/stdin":
 		return in, nil
 	}
+	if v, ok := s.procFiles[name]; ok && fd == 0 {
+		return text(v), nil
+	}
 	p, err := s.resolve(name)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %v", name, err)
@@ -817,12 +867,14 @@ func (s *Shell) command(cmd syntax.Command, in *stream) (outcome, error) {
 			if e != nil {
 				return left, e
 			}
+			statuses := s.pipestatus
 			input := left.out
 			if x.Op == syntax.PipeAll {
 				input += left.err
 				left.err = ""
 			}
 			right, e := s.statement(x.Y, text(input))
+			s.pipestatus = append(append([]int(nil), statuses...), s.pipestatus...)
 			right.err = left.err + right.err
 			if s.pipefail && right.status == 0 && left.status != 0 {
 				right.status = left.status
@@ -848,14 +900,7 @@ func (s *Shell) command(cmd syntax.Command, in *stream) (outcome, error) {
 	case *syntax.Block:
 		return s.statements(x.Stmts, in)
 	case *syntax.Subshell:
-		restore := s.scope()
-		o, err := s.statements(x.Stmts, in)
-		restore()
-		var stop *flow
-		if errors.As(err, &stop) && stop.kind == "exit" {
-			o.status, err = stop.status, nil
-		}
-		return o, err
+		return s.isolated(x.Stmts, in)
 	case *syntax.IfClause:
 		if len(x.Cond) == 0 {
 			return s.statements(x.Then, in)
@@ -943,6 +988,7 @@ func (s *Shell) command(cmd syntax.Command, in *stream) (outcome, error) {
 			return failure("function needs a name")
 		}
 		var b strings.Builder
+		restoreListParams(x.Body)
 		if err := syntax.NewPrinter().Print(&b, x.Body); err != nil {
 			return outcome{}, err
 		}
@@ -1114,28 +1160,34 @@ func (s *Shell) call(x *syntax.CallExpr, in *stream) (outcome, error) {
 	}
 	previous := copyMap(s.state.Vars)
 	for _, a := range x.Assigns {
-		if a.Name == nil || a.Array != nil || a.Index != nil {
+		if a.Name == nil {
 			return outcome{}, errors.New("unsupported assignment")
 		}
-		v, e := s.literal(a.Value)
-		if e != nil {
+		if e := s.assign(a, 0); e != nil {
 			s.state.Vars = previous
+			if isLimit(e) {
+				return outcome{}, e
+			}
 			return s.expansionFailure(e)
-		}
-		if a.Append {
-			v = s.state.Vars[a.Name.Value] + v
-		}
-		if e := s.setVar(a.Name.Value, v); e != nil {
-			s.state.Vars = previous
-			return outcome{}, e
 		}
 	}
 	if len(x.Args) == 0 {
 		return outcome{}, nil
 	}
-	// Prefix assignments are scoped to this invocation, as in a shell.
+	// Prefix assignments are scoped to this invocation, as in a shell; what
+	// the command itself sets (read x, mapfile) stays.
 	if len(x.Assigns) > 0 {
-		defer func() { s.state.Vars = previous }()
+		defer func() {
+			for _, a := range x.Assigns {
+				for _, k := range []string{a.Name.Value, arrayKey(a.Name.Value, false), arrayKey(a.Name.Value, true)} {
+					if v, ok := previous[k]; ok {
+						s.state.Vars[k] = v
+					} else {
+						delete(s.state.Vars, k)
+					}
+				}
+			}
+		}()
 	}
 	if len(args) == 0 {
 		return outcome{}, nil
@@ -1152,7 +1204,7 @@ func (s *Shell) expansionFailure(err error) (outcome, error) {
 	if strings.Contains(err.Error(), "limit") || strings.Contains(err.Error(), "budget") || strings.Contains(err.Error(), "stopped") {
 		return outcome{}, err
 	}
-	return outcome{err: "sh: " + err.Error() + "\n", status: 1}, nil
+	return outcome{err: "sh: " + listParamText(err.Error()) + "\n", status: 1}, nil
 }
 
 func (s *Shell) invoke(args []string, in *stream, functions bool) (outcome, error) {
@@ -1201,6 +1253,10 @@ func (s *Shell) callFunction(name, body string, args []string, in *stream) (outc
 	if errors.As(err, &stop) && stop.kind == "return" {
 		o.status, err = stop.status, nil
 	}
+	if err == nil && s.traps["RETURN"] != "" {
+		t, e := s.runTrap("RETURN", o.status)
+		o.out, o.err, err = o.out+t.out, o.err+t.err, e
+	}
 	return o, err
 }
 
@@ -1214,15 +1270,15 @@ func (s *Shell) runScript(name, source string, args []string, in *stream, scoped
 	}
 	savedArgs, savedName := s.args, s.name
 	s.args, s.name = args, name
-	restore := func() {}
 	if scoped {
-		restore = s.scope()
+		o, err := s.isolated(f.Stmts, in)
+		s.args, s.name = savedArgs, savedName
+		return o, err
 	}
 	o, err := s.statements(f.Stmts, in)
-	restore()
 	s.args, s.name = savedArgs, savedName
 	var stop *flow
-	if errors.As(err, &stop) && ((stop.kind == "exit" && scoped) || (stop.kind == "return" && !scoped)) {
+	if errors.As(err, &stop) && stop.kind == "return" {
 		o.status, err = stop.status, nil
 	}
 	return o, err
@@ -1238,31 +1294,38 @@ func (s *Shell) declare(x *syntax.DeclClause) (outcome, error) {
 		return failure("nameref is unavailable")
 	}
 	var listing []string
+	var kind byte
+	printing, named := false, false
+	var o outcome
 	for _, a := range x.Args {
 		if a.Naked && a.Name == nil {
 			flag, e := s.literal(a.Value)
 			if e != nil {
 				return s.expansionFailure(e)
 			}
-			switch {
-			case strings.ContainsAny(flag, "aA"):
-				return failure(variant + ": arrays are unavailable; use named variables")
-			case flag == "-p" || flag == "-x" || flag == "-r" || flag == "-g" || flag == "-i" || flag == "-l" || flag == "-u" || flag == "-xr":
-				if flag == "-p" {
-					for _, name := range (labEnv{s}).names() {
-						listing = append(listing, "declare -x "+name+"="+strconv.Quote(labEnv{s}.Get(name).Str))
+			if len(flag) < 2 || (flag[0] != '-' && flag[0] != '+') {
+				return failure(variant + ": '" + flag + "': not a valid identifier")
+			}
+			for _, c := range flag[1:] {
+				switch c {
+				case 'a', 'A':
+					kind = byte(c)
+				case 'p':
+					printing = true
+				case 'f', 'F':
+					for _, name := range sortedKeys(s.state.Funcs) {
+						if c == 'F' {
+							listing = append(listing, "declare -f "+name)
+						} else {
+							listing = append(listing, name+" () \n"+s.state.Funcs[name])
+						}
 					}
+				case 'n':
+					return failure(variant + ": namerefs are unavailable; use ${!name} to read a variable named by another")
+				case 'x', 'r', 'g', 'i', 'l', 'u', 't':
+				default:
+					return failure(variant + ": -" + string(c) + ": invalid option")
 				}
-			case flag == "-f" || flag == "-F":
-				for _, name := range sortedKeys(s.state.Funcs) {
-					if flag == "-F" {
-						listing = append(listing, "declare -f "+name)
-					} else {
-						listing = append(listing, name+" () \n"+s.state.Funcs[name])
-					}
-				}
-			default:
-				return failure(variant + ": " + flag + ": invalid option")
 			}
 			continue
 		}
@@ -1270,39 +1333,69 @@ func (s *Shell) declare(x *syntax.DeclClause) (outcome, error) {
 			continue
 		}
 		name := a.Name.Value
+		named = true
+		if printing {
+			line, ok := s.declareLine(name)
+			if !ok {
+				o = joinFailure(o, outcome{err: variant + ": " + name + ": not found\n", status: 1})
+				continue
+			}
+			listing = append(listing, line)
+			continue
+		}
 		if local {
 			frame := s.locals[len(s.locals)-1]
-			if _, saved := frame[name]; !saved {
-				if v, ok := s.state.Vars[name]; ok {
-					frame[name] = &v
-				} else {
-					frame[name] = nil
+			for _, key := range []string{name, arrayKey(name, false), arrayKey(name, true)} {
+				if _, saved := frame[key]; !saved {
+					if v, ok := s.state.Vars[key]; ok {
+						frame[key] = &v
+					} else {
+						frame[key] = nil
+					}
 				}
 			}
 		}
 		if a.Naked {
-			if local {
+			switch {
+			case kind != 0:
+				if _, exists := s.array(name); !exists {
+					s.unsetVar(name)
+					if e := s.storeArray(name, shArray{assoc: kind == 'A'}); e != nil {
+						return outcome{}, e
+					}
+				}
+			case local:
+				s.unsetVar(name)
 				if e := s.setVar(name, ""); e != nil {
 					return outcome{}, e
 				}
 			}
 			continue
 		}
-		v, e := s.literal(a.Value)
-		if e != nil {
+		if local && !a.Append {
+			s.unsetVar(name)
+		}
+		if e := s.assign(a, kind); e != nil {
+			if isLimit(e) {
+				return outcome{}, e
+			}
 			return s.expansionFailure(e)
 		}
-		if a.Append {
-			v = s.state.Vars[name] + v
+	}
+	if printing && !named {
+		for _, name := range (labEnv{s}).names() {
+			line, _ := s.declareLine(name)
+			listing = append(listing, line)
 		}
-		if e := s.setVar(name, v); e != nil {
-			return outcome{}, e
+		for _, name := range s.arrayNames() {
+			line, _ := s.declareLine(name)
+			listing = append(listing, line)
 		}
 	}
 	if len(listing) > 0 {
-		return outcome{out: strings.Join(listing, "\n") + "\n"}, nil
+		o.out = strings.Join(listing, "\n") + "\n"
 	}
-	return outcome{}, nil
+	return o, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {
@@ -1369,7 +1462,12 @@ func (s *Shell) testExpr(expr syntax.TestExpr) (bool, error) {
 			if err != nil {
 				return false, err
 			}
-			return re.MatchString(left), nil
+			groups := re.FindStringSubmatch(left)
+			// BASH_REMATCH holds the match and its groups, or nothing.
+			if e := s.storeArray("BASH_REMATCH", indexedArray(groups)); e != nil {
+				return false, e
+			}
+			return groups != nil, nil
 		}
 		right, err := s.literal(rw)
 		if err != nil {

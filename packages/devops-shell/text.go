@@ -81,15 +81,50 @@ func breToRE2(p string) string {
 }
 
 func (s *Shell) grep(cmd string, args []string, in *stream) (outcome, error) {
-	f, operands, err := options(cmd, args, "ivnclLqEFwxorRhHse:m:")
+	var kept, exprs []string
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--color" || strings.HasPrefix(a, "--color=") || strings.HasPrefix(a, "--colour"):
+			// about the terminal, not the matches
+		case a == "-e" && i+1 < len(args):
+			// -e may repeat: every pattern counts
+			exprs = append(exprs, args[i+1])
+			i++
+		case strings.HasPrefix(a, "--regexp="):
+			exprs = append(exprs, strings.TrimPrefix(a, "--regexp="))
+		case a == "--":
+			kept = append(kept, args[i:]...)
+			i = len(args)
+		default:
+			kept = append(kept, a)
+		}
+	}
+	f, operands, err := options(cmd, kept, "ivnclLqEFwxorRhHse:m:A:B:C:")
 	if err != nil {
 		return optionFailure(err)
 	}
+	after, before := 0, 0
+	for flag, n := range map[byte]*int{'A': &after, 'B': &before, 'C': nil} {
+		v, ok := f[flag]
+		if !ok {
+			continue
+		}
+		k, err := strconv.Atoi(v)
+		if err != nil || k < 0 {
+			return outcome{err: "grep: " + v + ": invalid context length argument\n", status: 2}, nil
+		}
+		if n == nil {
+			after, before = max(after, k), max(before, k)
+		} else {
+			*n = max(*n, k)
+		}
+	}
 	extended, fixed := f['E'] != "" || cmd == "egrep", f['F'] != "" || cmd == "fgrep"
-	var patterns []string
+	patterns := exprs
 	if e, ok := f['e']; ok {
 		patterns = append(patterns, e)
-	} else {
+	}
+	if len(patterns) == 0 {
 		if len(operands) == 0 {
 			return outcome{err: "grep: usage: grep [OPTION]... PATTERN [FILE]...\n", status: 2}, nil
 		}
@@ -164,17 +199,54 @@ func (s *Shell) grep(cmd string, args []string, in *stream) (outcome, error) {
 			continue
 		}
 		count := 0
-		for n, line := range splitLines(src.data) {
+		lines := splitLines(src.data)
+		// context lines (-A -B -C) print with '-' instead of ':', and a "--"
+		// separates groups that are not adjacent, as GNU grep does
+		shown := -1
+		context := func(from, to int) {
+			for k := max(from, shown+1); k < to && k < len(lines); k++ {
+				if shown >= 0 && k > shown+1 {
+					o.out += "--\n"
+				}
+				lead := ""
+				if prefix {
+					lead = src.name + "-"
+				}
+				if f['n'] != "" {
+					lead += strconv.Itoa(k+1) + "-"
+				}
+				o.out += lead + lines[k] + "\n"
+				shown = k
+			}
+		}
+		trailing := 0
+		for n, line := range lines {
 			if limit >= 0 && count >= limit {
+				if trailing > 0 && n > shown {
+					context(n, n+1)
+					trailing--
+					continue
+				}
 				break
 			}
 			if re.MatchString(line) == (f['v'] != "") {
+				if trailing > 0 && f['q'] == "" && f['c'] == "" && f['l'] == "" && f['L'] == "" {
+					context(n, n+1)
+					trailing--
+				}
 				continue
 			}
 			count++
 			matched = true
 			if f['q'] != "" || f['c'] != "" || f['l'] != "" || f['L'] != "" {
 				continue
+			}
+			if before > 0 || after > 0 {
+				context(n-before, n)
+				if shown >= 0 && n > shown+1 {
+					o.out += "--\n"
+				}
+				shown, trailing = n, after
 			}
 			lead := ""
 			if prefix {

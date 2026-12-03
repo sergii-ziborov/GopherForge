@@ -42,11 +42,15 @@ func (s *Shell) kubectl(cmd string, args []string, in *stream) (outcome, error) 
 			break
 		}
 	}
-	// -f may repeat; collect before generic flag parsing
+	// -f may repeat; collect before generic flag parsing. For logs it means
+	// --follow, as in kubectl logs -f deploy/web.
+	follow := len(before) > 0 && before[0] == "logs"
 	var rest []string
 	for i := 0; i < len(before); i++ {
 		a := before[i]
 		switch {
+		case follow && a == "-f":
+			rest = append(rest, "--follow")
 		case (a == "-f" || a == "--filename") && i+1 < len(before):
 			ka.files = append(ka.files, before[i+1])
 			i++
@@ -103,6 +107,9 @@ func (s *Shell) kubectl(cmd string, args []string, in *stream) (outcome, error) 
 	ka.pos = ka.pos[1:]
 	switch sub {
 	case "version":
+		if ka.flags["client"] == "true" {
+			return outcome{out: "Client Version: " + kubeVersion + "\nKustomize Version: v5.7.1\n"}, nil
+		}
 		if w.Cluster == nil {
 			return outcome{out: "Client Version: " + kubeVersion + "\nKustomize Version: v5.7.1\n", err: refused(), status: 1}, nil
 		}
@@ -115,7 +122,9 @@ func (s *Shell) kubectl(cmd string, args []string, in *stream) (outcome, error) 
 		return failure("error: kubectl edit needs an interactive editor. In the lab:\n  kubectl get " + strings.Join(ka.pos, " ") + " -o yaml > obj.yaml\n  nano obj.yaml\n  kubectl apply -f obj.yaml")
 	case "proxy":
 		return failure("error: kubectl proxy is not simulated; use kubectl port-forward")
-	case "plugin", "krew", "debug", "attach", "cp", "certificate", "kustomize":
+	case "kustomize":
+		return s.kubeKustomize(firstNonEmpty(append(ka.pos, ka.flags["kustomize"])...))
+	case "plugin", "krew", "debug", "attach", "cp", "certificate":
 		return failure("error: kubectl " + sub + " is not simulated in the lab cluster")
 	}
 	c := w.Cluster
@@ -146,7 +155,12 @@ func (s *Shell) kubectl(cmd string, args []string, in *stream) (outcome, error) 
 	var o outcome
 	switch sub {
 	case "get":
+		if raw, ok := ka.flags["raw"]; ok {
+			return kubeRaw(c, firstNonEmpty(strings.TrimPrefix(raw, "true"), firstNonEmpty(ka.pos...)))
+		}
 		o, err = s.kubeGet(w, ka)
+	case "diff":
+		o, err = s.kubeDiff(w, ka, in)
 	case "describe":
 		o, err = s.kubeDescribe(w, ka)
 	case "apply", "create", "replace":
@@ -196,21 +210,11 @@ func (s *Shell) kubectl(cmd string, args []string, in *stream) (outcome, error) 
 	case "cluster-info":
 		o = outcome{out: "Kubernetes control plane is running at https://127.0.0.1:6443\nCoreDNS is running at https://127.0.0.1:6443/api/v1/namespaces/kube-system/services/kube-dns:dns/proxy\n\nTo further debug and diagnose cluster problems, use 'kubectl cluster-info dump'.\n"}
 	case "api-resources":
-		t := table{header: []string{"NAME", "SHORTNAMES", "APIVERSION", "NAMESPACED", "KIND"}}
-		for _, k := range kindTable {
-			if k.Kind == "Event" || k.Kind == "Endpoints" {
-				continue
-			}
-			if ns := ka.flags["namespaced"]; ns != "" && ns != strconv.FormatBool(k.Namespaced) {
-				continue
-			}
-			t.add(k.Plural, strings.Join(k.Short, ","), k.APIVersion, strconv.FormatBool(k.Namespaced), k.Kind)
-		}
-		o = outcome{out: t.render(false)}
+		o = apiResources(ka)
 	case "api-versions":
 		o = outcome{out: "apps/v1\nautoscaling/v2\nbatch/v1\nnetworking.k8s.io/v1\npolicy/v1\nrbac.authorization.k8s.io/v1\nstorage.k8s.io/v1\nv1\n"}
 	case "explain":
-		o, err = explain(ka.pos)
+		o, err = explain(ka.pos, ka.flags["recursive"] == "true")
 	default:
 		return failure("error: unknown command \"" + sub + "\" for \"kubectl\"\nRun 'kubectl help' for usage.")
 	}
@@ -240,7 +244,7 @@ Basic:          create · expose · run · set · explain · get · edit (via ap
 Deploy:         rollout · scale · autoscale
 Cluster:        cluster-info · top · cordon · uncordon · drain · taint
 Troubleshoot:   describe · logs · exec · port-forward · events · wait · auth
-Advanced:       apply · patch · replace · label · annotate
+Advanced:       diff · apply · patch · replace · kustomize · label · annotate
 Settings:       config (get-contexts, use-context, set-context --current --namespace)
 Other:          api-resources · api-versions · version
 
@@ -655,7 +659,7 @@ func (s *Shell) readManifests(ka kubeArgs, in *stream) ([]manifestSource, error)
 		srcs = append(srcs, manifestSource{f, data})
 	}
 	if k := ka.flags["kustomize"]; k != "" {
-		ks, err := s.kustomize(k)
+		ks, err := s.kustomizeBuild(k)
 		if err != nil {
 			return nil, err
 		}
@@ -866,6 +870,9 @@ func (c *Cluster) objectFrom(w *World, doc map[string]any, ka kubeArgs, file, ve
 		}
 		if err := validPodSpec(asMap(dig(o.Spec, "template", "spec")), "spec.template.spec", invalid); err != nil {
 			return nil, err
+		}
+		if _, isText := o.Spec["replicas"].(string); isText {
+			return nil, strict(fmt.Errorf("json: cannot unmarshal string into Go struct field %sSpec.spec.replicas of type int32", kind))
 		}
 		if r := asInt(o.Spec["replicas"], 1); r < 0 {
 			return nil, invalid("spec.replicas", fmt.Sprintf("Invalid value: %d: must be greater than or equal to 0", r))
@@ -1184,6 +1191,18 @@ func (c *Cluster) defaults(w *World, o *Object) {
 			o.Status = map[string]any{}
 		}
 		o.Status["phase"] = firstNonEmpty(asString(o.Status["phase"]), "Pending")
+	case "PersistentVolume":
+		// A volume an administrator creates by hand waits for a claim, and
+		// keeps its data when the claim goes (Retain), unlike provisioned ones.
+		if o.Status == nil {
+			o.Status = map[string]any{}
+		}
+		if asString(o.Spec["persistentVolumeReclaimPolicy"]) == "" {
+			o.Spec["persistentVolumeReclaimPolicy"] = "Retain"
+		}
+		if o.Spec["claimRef"] == nil {
+			o.Status["phase"] = firstNonEmpty(asString(o.Status["phase"]), "Available")
+		}
 	}
 }
 
@@ -1251,8 +1270,11 @@ func (s *Shell) kubeCreate(w *World, ka kubeArgs) (outcome, error) {
 	what := ka.pos[0]
 	args := ka.pos[1:]
 	if what == "secret" {
+		if len(args) > 0 && (args[0] == "tls" || args[0] == "docker-registry") {
+			return s.createTypedSecret(w, ka, args[0], args[1:])
+		}
 		if len(args) == 0 || args[0] != "generic" {
-			return failure("error: kubectl create secret generic NAME --from-literal=KEY=VALUE (tls and docker-registry secrets are not simulated)")
+			return failure("error: kubectl create secret generic|tls|docker-registry NAME ...\n  generic NAME --from-literal=KEY=VALUE | --from-file=PATH | --from-env-file=PATH\n  tls NAME --cert=tls.crt --key=tls.key\n  docker-registry NAME --docker-server=S --docker-username=U --docker-password=P")
 		}
 		what, args = "generic", args[1:]
 	}
@@ -1483,6 +1505,59 @@ func (s *Shell) kubeCreate(w *World, ka kubeArgs) (outcome, error) {
 	default:
 		return failure("error: unknown resource type for create: " + what)
 	}
+	return s.createDoc(w, ka, doc)
+}
+
+// createTypedSecret builds the two typed secrets kubectl has generators for:
+// a TLS key pair read from lab files, and registry credentials in the
+// .dockerconfigjson layout image pulls use.
+func (s *Shell) createTypedSecret(w *World, ka kubeArgs, typ string, args []string) (outcome, error) {
+	if len(args) != 1 {
+		return failure(fmt.Sprintf("error: exactly one NAME is required, got %d", len(args)))
+	}
+	meta := map[string]any{"name": args[0]}
+	if ka.flags["namespace"] != "" || ka.flags["dry-run"] == "" {
+		meta["namespace"] = ka.ns
+	}
+	data := map[string]any{}
+	doc := map[string]any{"apiVersion": "v1", "kind": "Secret", "metadata": meta, "data": data}
+	b64 := func(v string) string { return base64.StdEncoding.EncodeToString([]byte(v)) }
+	if typ == "tls" {
+		certPath, keyPath := ka.flags["cert"], ka.flags["key"]
+		if certPath == "" || keyPath == "" {
+			return failure("error: required flag(s) \"cert\", \"key\" not set")
+		}
+		var pems [2]string
+		for i, name := range []string{certPath, keyPath} {
+			p, err := s.resolve(name)
+			v, ok := s.state.Files[p]
+			if err != nil || !ok {
+				return failure("error: open " + name + ": no such file or directory")
+			}
+			pems[i] = v
+		}
+		if !strings.Contains(pems[0], "-----BEGIN CERTIFICATE-----") {
+			return failure("error: failed to load key pair tls: failed to find any PEM data in certificate input")
+		}
+		if !strings.Contains(pems[1], "PRIVATE KEY-----") {
+			return failure("error: failed to load key pair tls: failed to find any PEM data in key input")
+		}
+		doc["type"] = "kubernetes.io/tls"
+		data["tls.crt"], data["tls.key"] = b64(pems[0]), b64(pems[1])
+		return s.createDoc(w, ka, doc)
+	}
+	user, pass := ka.flags["docker-username"], ka.flags["docker-password"]
+	if user == "" || pass == "" {
+		return failure("error: missing required flag(s): --docker-username, --docker-password")
+	}
+	server := firstNonEmpty(ka.flags["docker-server"], "https://index.docker.io/v1/")
+	entry := map[string]any{"username": user, "password": pass, "auth": b64(user + ":" + pass)}
+	if email := ka.flags["docker-email"]; email != "" {
+		entry["email"] = email
+	}
+	config, _ := json.Marshal(map[string]any{"auths": map[string]any{server: entry}})
+	doc["type"] = "kubernetes.io/dockerconfigjson"
+	data[".dockerconfigjson"] = b64(string(config))
 	return s.createDoc(w, ka, doc)
 }
 

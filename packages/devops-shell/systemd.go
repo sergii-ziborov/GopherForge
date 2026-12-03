@@ -23,8 +23,8 @@ type Unit struct {
 }
 
 type Systemd struct {
-	Units  map[string]*Unit `json:"units"`
-	NextPID int             `json:"nextPID"`
+	Units   map[string]*Unit `json:"units"`
+	NextPID int              `json:"nextPID"`
 }
 
 const demoUnit = `[Unit]
@@ -471,8 +471,8 @@ func (s *Shell) psCmd(cmd string, args []string, in *stream) (outcome, error) {
 		}
 	}
 	type proc struct {
-		pid           int
-		etime, args   string
+		pid         int
+		etime, args string
 	}
 	procs := []proc{{1, "01:00:00", "/sbin/init"}, {42, age(w.Clock), "-bash"}}
 	for _, name := range sortedKeys(sd.Units) {

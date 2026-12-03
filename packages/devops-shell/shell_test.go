@@ -54,7 +54,7 @@ func TestNoHostPathsProcessesNetworkOrSyntaxEscapes(t *testing.T) {
 			t.Fatalf("unexpected executor for %s: %+v", source, r)
 		}
 	}
-	for _, source := range []string{"echo changed > marker; echo x &", "echo changed > marker; cat <(ls)", "echo changed > marker; a=(1 2)", "echo changed > marker; echo ${!x}"} {
+	for _, source := range []string{"echo changed > marker; echo x &", "echo changed > marker; tee >(cat)", "echo changed > marker; coproc cat", "echo changed > marker; echo @(a|b)"} {
 		r := run(source, initialState(), nil)
 		if r.Status == 0 || len(r.State.Files) != 0 {
 			t.Fatalf("unsupported syntax mutated state: %s %+v", source, r)

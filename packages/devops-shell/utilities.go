@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,7 +41,14 @@ func init() {
 		"command": (*Shell).commandBuiltin, "type": (*Shell).typeBuiltin, "which": (*Shell).typeBuiltin,
 		"whoami": (*Shell).identity, "id": (*Shell).identity, "hostname": (*Shell).identity, "uname": (*Shell).identity,
 		"sha256sum": (*Shell).sha256sum, "base64": (*Shell).base64,
-		"clear": func(*Shell, string, []string, *stream) (outcome, error) { return outcome{out: "\x1b[2J"}, nil },
+		"trap": (*Shell).trap, "shopt": (*Shell).shopt, "pushd": (*Shell).dirsCmd, "popd": (*Shell).dirsCmd, "dirs": (*Shell).dirsCmd,
+		"mapfile": (*Shell).mapfile, "readarray": (*Shell).mapfile, "jq": (*Shell).jq, "yq": (*Shell).yq,
+		"envsubst": (*Shell).envsubst, "watch": (*Shell).watch, "timeout": (*Shell).timeout,
+		"paste": (*Shell).paste, "tac": (*Shell).tac, "column": (*Shell).column, "stat": (*Shell).stat,
+		"md5sum": (*Shell).digest, "sha1sum": (*Shell).digest, "yes": (*Shell).yes, "expr": (*Shell).expr,
+		"getopts": (*Shell).getopts, "less": (*Shell).pager, "more": (*Shell).pager, "bc": (*Shell).bc,
+		"hash": (*Shell).hashBuiltin, "comm": (*Shell).comm, "file": (*Shell).fileCmd,
+		"clear":   func(*Shell, string, []string, *stream) (outcome, error) { return outcome{out: "\x1b[2J"}, nil },
 		"kubectl": (*Shell).kubectl, "k": (*Shell).kubectl, "kind": (*Shell).kind, "minikube": (*Shell).minikube,
 		"cluster": (*Shell).cluster, "traffic": (*Shell).traffic, "curl": (*Shell).curl, "wget": (*Shell).curl,
 		"docker": (*Shell).dockerCmd, "podman": (*Shell).dockerCmd, "git": (*Shell).gitCmd,
@@ -53,21 +61,30 @@ func init() {
 var unavailable = map[string]string{
 	"terraform": "no cloud provider is reachable", "ssh": "the lab has no network", "scp": "the lab has no network",
 	"ping": "the lab has no network",
-	"nc": "the lab has no network", "dig": "the lab has no network", "nslookup": "the lab has no network",
+	"nc":   "the lab has no network", "dig": "the lab has no network", "nslookup": "the lab has no network",
 	"sudo": "you already own everything in /lab", "su": "you already own everything in /lab",
 	"apt": "packages cannot be installed", "apt-get": "packages cannot be installed", "brew": "packages cannot be installed",
 	"yum": "packages cannot be installed", "pip": "packages cannot be installed", "npm": "packages cannot be installed",
 	"service": "use systemctl", "top": "commands here are not OS processes; kubectl top and docker stats are simulated",
 	"jobs": "commands here are not OS processes", "bg": "commands here are not OS processes", "fg": "commands here are not OS processes",
-	"exec": "commands here are not OS processes", "ln": "links are not modelled in /lab", "chown": "ownership is not modelled in /lab",
-"go": "use the Build tab to compile Go", "python": "only the shell runs here",
+	"exec": "commands here are not OS processes",
+	"tar":  "archives are not modelled in /lab", "gzip": "archives are not modelled in /lab", "gunzip": "archives are not modelled in /lab",
+	"zip": "archives are not modelled in /lab", "unzip": "archives are not modelled in /lab", "ln": "links are not modelled in /lab", "chown": "ownership is not modelled in /lab",
+	"go": "use the Build tab to compile Go", "python": "only the shell runs here",
 	"python3": "only the shell runs here", "node": "only the shell runs here",
 	"history": "history is available at the interactive prompt", "nano": "type nano FILE at the prompt to open the editor",
 	"vi": "type vi FILE at the prompt to open the editor", "vim": "type vim FILE at the prompt to open the editor",
 }
 
-func (s *Shell) utility(a []string, in *stream) (outcome, error) {
+func (s *Shell) utility(a []string, in *stream) (o outcome, err error) {
 	cmd, args := a[0], a[1:]
+	// A bug in one simulated tool fails that command instead of taking the
+	// whole lab session (and the WebAssembly instance) down with it.
+	defer func() {
+		if r := recover(); r != nil {
+			o, err = outcome{err: fmt.Sprintf("%s: internal error in the lab simulation (%v); the command did not finish\n", cmd, r), status: 70}, nil
+		}
+	}()
 	fn, ok := utilities[cmd]
 	if !ok {
 		reason := unavailable[cmd]
@@ -129,41 +146,34 @@ func options(cmd string, args []string, spec string) (map[byte]string, []string,
 	}
 	return flags, args[i:], nil
 }
+
+// longOptions rewrites GNU long options into the short ones options()
+// understands: --decode becomes -d, --wrap=0 becomes -w 0.
+func longOptions(args []string, long map[string]string) []string {
+	var out []string
+	for i, a := range args {
+		if a == "--" {
+			return append(out, args[i:]...)
+		}
+		name, value, hasValue := strings.Cut(a, "=")
+		short, ok := long[name]
+		switch {
+		case !ok:
+			out = append(out, a)
+		case hasValue:
+			out = append(out, short, value)
+		default:
+			out = append(out, short)
+		}
+	}
+	return out
+}
+
 func optionFailure(err error) (outcome, error) {
 	return outcome{err: err.Error() + "\n", status: 2}, nil
 }
 
 // read gathers the named files, or stdin when there are none.
-func (s *Shell) read(cmd string, args []string, in *stream) (outcome, error) {
-	f, names, err := options(cmd, args, "rp:sn:t:")
-	if err != nil {
-		return optionFailure(err)
-	}
-	line, ok := in.line()
-	if len(names) == 0 {
-		names = []string{"REPLY"}
-	}
-	if f['r'] == "" {
-		line = strings.ReplaceAll(line, "\\", "")
-	}
-	fields := strings.Fields(line)
-	for i, name := range names {
-		v := ""
-		if i < len(fields) && i == len(names)-1 {
-			v = strings.Join(fields[i:], " ")
-		} else if i < len(fields) {
-			v = fields[i]
-		}
-		if !validName(name) {
-			return failure("read: '" + name + "': not a valid identifier")
-		}
-		if e := s.setVar(name, v); e != nil {
-			return outcome{}, e
-		}
-	}
-	return outcome{status: boolStatus(ok)}, nil
-}
-
 type source struct {
 	name, data string
 	err        error
@@ -179,6 +189,10 @@ func (s *Shell) inputs(names []string, in *stream) []source {
 	for _, name := range names {
 		if name == "-" {
 			out = append(out, source{name: "-", data: in.rest()})
+			continue
+		}
+		if v, ok := s.procFiles[name]; ok {
+			out = append(out, source{name: name, data: v})
 			continue
 		}
 		p, err := s.resolve(name)
@@ -989,6 +1003,10 @@ func (s *Shell) printf(cmd string, args []string, in *stream) (outcome, error) {
 		}
 		return o, err
 	}
+	if len(args) > 0 && args[0] == "--" {
+		// the end of options, so a format may start with a dash
+		args = args[1:]
+	}
 	if len(args) == 0 {
 		return failure("printf: usage: printf FORMAT [ARGUMENTS...]")
 	}
@@ -1696,7 +1714,8 @@ func (s *Shell) realpath(cmd string, args []string, in *stream) (outcome, error)
 }
 
 func (s *Shell) seq(cmd string, args []string, in *stream) (outcome, error) {
-	f, nums, err := options(cmd, args, "s:w")
+	args = longOptions(args, map[string]string{"--separator": "-s", "--format": "-f", "--equal-width": "-w"})
+	f, nums, err := options(cmd, args, "s:wf:")
 	if err != nil && !(len(args) > 0 && strings.HasPrefix(args[0], "-") && isNumber(args[0])) {
 		return optionFailure(err)
 	}
@@ -1735,6 +1754,11 @@ func (s *Shell) seq(cmd string, args []string, in *stream) (outcome, error) {
 	if v, ok := f['s']; ok {
 		sep, _ = escapes(v)
 	}
+	// -f takes one floating point conversion, as in GNU seq: %g %03g %.2f %e
+	format := f['f']
+	if format != "" && !seqFormat.MatchString(format) {
+		return failure("seq: format '" + format + "' has no % directive or an unknown one")
+	}
 	var out []string
 	width := 0
 	if f['w'] != "" {
@@ -1744,6 +1768,10 @@ func (s *Shell) seq(cmd string, args []string, in *stream) (outcome, error) {
 		if len(out) >= 10000 {
 			return outcome{}, errors.New("seq stopped at 10000 numbers")
 		}
+		if format != "" {
+			out = append(out, fmt.Sprintf(format, v))
+			continue
+		}
 		out = append(out, fmt.Sprintf("%0*s", width, strconv.FormatFloat(v, 'f', decimals, 64)))
 	}
 	if len(out) == 0 {
@@ -1751,6 +1779,9 @@ func (s *Shell) seq(cmd string, args []string, in *stream) (outcome, error) {
 	}
 	return outcome{out: strings.Join(out, sep) + "\n"}, nil
 }
+
+var seqFormat = regexp.MustCompile(`^[^%]*(%%[^%]*)*%[-+ #0]*[0-9]*(\.[0-9]+)?[eEfFgG]([^%]|%%)*$`)
+
 func isNumber(v string) bool { _, err := strconv.ParseFloat(v, 64); return err == nil }
 
 func (s *Shell) date(cmd string, args []string, in *stream) (outcome, error) {
@@ -1890,7 +1921,9 @@ func (s *Shell) env(cmd string, args []string, in *stream) (outcome, error) {
 	}
 	var out strings.Builder
 	for _, name := range e.names() {
-		out.WriteString(name + "=" + e.Get(name).Str + "\n")
+		if name != "IFS" {
+			out.WriteString(name + "=" + e.Get(name).Str + "\n")
+		}
 	}
 	return outcome{out: out.String()}, nil
 }
@@ -1916,6 +1949,10 @@ func (s *Shell) set(cmd string, args []string, in *stream) (outcome, error) {
 		var out strings.Builder
 		for _, name := range (labEnv{s}).names() {
 			out.WriteString(name + "=" + strconv.Quote(labEnv{s}.Get(name).Str) + "\n")
+		}
+		for _, name := range s.arrayNames() {
+			line, _ := s.declareLine(name)
+			out.WriteString(name + "=" + line[strings.Index(line, "=")+1:] + "\n")
 		}
 		return outcome{out: out.String()}, nil
 	}
@@ -1972,14 +2009,21 @@ func (s *Shell) unset(cmd string, args []string, in *stream) (outcome, error) {
 		case "-v":
 			functions = false
 		default:
-			if a == "HOME" || a == "PWD" || a == "IFS" {
+			if a == "HOME" || a == "PWD" {
 				return failure("unset: " + a + ": cannot unset: reserved in this lab")
 			}
-			if functions {
+			_, isArray := s.array(a)
+			_, isVar := s.state.Vars[a]
+			switch {
+			case functions:
 				delete(s.state.Funcs, a)
-			} else if _, ok := s.state.Vars[a]; ok {
-				delete(s.state.Vars, a)
-			} else {
+			case strings.Contains(a, "[") && strings.HasSuffix(a, "]"):
+				if err := s.unsetElement(a); err != nil {
+					return failure("unset: " + err.Error())
+				}
+			case isVar || isArray:
+				s.unsetVar(a)
+			default:
 				delete(s.state.Funcs, a)
 			}
 		}
@@ -2168,13 +2212,15 @@ func (s *Shell) source(cmd string, args []string, in *stream) (outcome, error) {
 	if len(args) == 0 {
 		return failure(cmd + ": filename argument required")
 	}
-	p, err := s.resolve(args[0])
-	if err != nil {
-		return fail(cmd, args[0], err), nil
-	}
-	v, ok := s.state.Files[p]
+	v, ok := s.procFiles[args[0]]
 	if !ok {
-		return fail(cmd, args[0], errors.New("No such file or directory")), nil
+		p, err := s.resolve(args[0])
+		if err != nil {
+			return fail(cmd, args[0], err), nil
+		}
+		if v, ok = s.state.Files[p]; !ok {
+			return fail(cmd, args[0], errors.New("No such file or directory")), nil
+		}
 	}
 	params := s.args
 	if len(args) > 1 {
@@ -2228,14 +2274,21 @@ func (s *Shell) known(name string) string {
 }
 func (s *Shell) typeBuiltin(cmd string, args []string, in *stream) (outcome, error) {
 	var o outcome
+	terse := false
 	for _, name := range args {
 		if strings.HasPrefix(name, "-") {
+			// type -t prints only the kind: function, keyword or builtin
+			terse = terse || strings.Contains(name, "t")
 			continue
 		}
 		kind := s.known(name)
 		switch {
+		case kind == "" && terse:
+			o.status = 1
 		case kind == "":
 			o = joinFailure(o, outcome{err: cmd + ": " + name + ": not found\n", status: 1})
+		case terse:
+			o.out += strings.TrimPrefix(strings.TrimPrefix(strings.TrimPrefix(kind, "a "), "shell "), "shell ") + "\n"
 		case cmd == "which" && kind == "a shell builtin":
 			o.out += name + ": built into the lab shell\n"
 		case cmd == "which":
@@ -2293,7 +2346,11 @@ func (s *Shell) sha256sum(cmd string, args []string, in *stream) (outcome, error
 	return o, nil
 }
 func (s *Shell) base64(cmd string, args []string, in *stream) (outcome, error) {
-	f, names, err := options(cmd, args, "dw:i")
+	args = longOptions(args, map[string]string{"--decode": "-d", "--wrap": "-w", "--ignore-garbage": "-i"})
+	f, names, err := options(cmd, args, "dw:iD")
+	if f['D'] != "" {
+		f['d'] = "1" // macOS spells decode -D
+	}
 	if err != nil {
 		return optionFailure(err)
 	}

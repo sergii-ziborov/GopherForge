@@ -266,7 +266,9 @@ func (c *Cluster) owned(owner *Object, kind string) []*Object {
 			out = append(out, o)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Created < out[j].Created || (out[i].Created == out[j].Created && out[i].Name < out[j].Name) })
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Created < out[j].Created || (out[i].Created == out[j].Created && out[i].Name < out[j].Name)
+	})
 	return out
 }
 
@@ -486,24 +488,24 @@ func formatLabels(labels map[string]string) string {
 // ---- strict decoding: the fields kubectl would reject as unknown
 
 var schema = map[string][]string{
-	"metadata":       {"name", "namespace", "labels", "annotations", "generateName", "uid", "resourceVersion", "creationTimestamp", "ownerReferences", "finalizers"},
-	"pod":            {"containers", "initContainers", "volumes", "restartPolicy", "nodeSelector", "nodeName", "affinity", "tolerations", "serviceAccountName", "serviceAccount", "terminationGracePeriodSeconds", "securityContext", "hostname", "subdomain", "dnsPolicy", "priorityClassName", "topologySpreadConstraints", "imagePullSecrets", "automountServiceAccountToken", "enableServiceLinks", "hostNetwork", "activeDeadlineSeconds", "schedulerName", "dnsConfig", "hostAliases", "readinessGates", "runtimeClassName", "preemptionPolicy", "overhead", "os", "shareProcessNamespace", "hostPID", "hostIPC", "ephemeralContainers", "setHostnameAsFQDN", "resourceClaims", "resources"},
-	"container":      {"name", "image", "imagePullPolicy", "command", "args", "ports", "env", "envFrom", "resources", "readinessProbe", "livenessProbe", "startupProbe", "volumeMounts", "workingDir", "securityContext", "lifecycle", "stdin", "tty", "terminationMessagePath", "terminationMessagePolicy", "restartPolicy"},
-	"deployment":     {"replicas", "selector", "template", "strategy", "minReadySeconds", "revisionHistoryLimit", "paused", "progressDeadlineSeconds"},
-	"service":        {"selector", "ports", "type", "clusterIP", "clusterIPs", "externalTrafficPolicy", "sessionAffinity", "externalName", "loadBalancerIP", "ipFamilies", "ipFamilyPolicy", "internalTrafficPolicy", "publishNotReadyAddresses"},
-	"servicePort":    {"name", "port", "targetPort", "protocol", "nodePort", "appProtocol"},
-	"containerPort":  {"name", "containerPort", "protocol", "hostPort", "hostIP"},
-	"probe":          {"httpGet", "tcpSocket", "exec", "grpc", "initialDelaySeconds", "periodSeconds", "timeoutSeconds", "successThreshold", "failureThreshold", "terminationGracePeriodSeconds"},
-	"resources":      {"requests", "limits", "claims"},
-	"statefulset":    {"replicas", "selector", "template", "serviceName", "volumeClaimTemplates", "podManagementPolicy", "updateStrategy", "minReadySeconds", "revisionHistoryLimit", "persistentVolumeClaimRetentionPolicy", "ordinals"},
-	"daemonset":      {"selector", "template", "updateStrategy", "minReadySeconds", "revisionHistoryLimit"},
-	"job":            {"template", "completions", "parallelism", "backoffLimit", "activeDeadlineSeconds", "ttlSecondsAfterFinished", "completionMode", "suspend", "selector", "manualSelector", "podFailurePolicy", "backoffLimitPerIndex", "maxFailedIndexes"},
-	"cronjob":        {"schedule", "jobTemplate", "concurrencyPolicy", "suspend", "successfulJobsHistoryLimit", "failedJobsHistoryLimit", "startingDeadlineSeconds", "timeZone"},
-	"hpa":            {"scaleTargetRef", "minReplicas", "maxReplicas", "metrics", "behavior", "targetCPUUtilizationPercentage"},
-	"ingress":        {"ingressClassName", "rules", "tls", "defaultBackend"},
-	"networkpolicy":  {"podSelector", "policyTypes", "ingress", "egress"},
-	"pvc":            {"accessModes", "resources", "storageClassName", "volumeMode", "volumeName", "selector", "dataSource"},
-	"envVar":         {"name", "value", "valueFrom"},
+	"metadata":      {"name", "namespace", "labels", "annotations", "generateName", "uid", "resourceVersion", "creationTimestamp", "ownerReferences", "finalizers", "generation", "managedFields", "deletionTimestamp", "deletionGracePeriodSeconds", "selfLink"},
+	"pod":           {"containers", "initContainers", "volumes", "restartPolicy", "nodeSelector", "nodeName", "affinity", "tolerations", "serviceAccountName", "serviceAccount", "terminationGracePeriodSeconds", "securityContext", "hostname", "subdomain", "dnsPolicy", "priorityClassName", "topologySpreadConstraints", "imagePullSecrets", "automountServiceAccountToken", "enableServiceLinks", "hostNetwork", "activeDeadlineSeconds", "schedulerName", "dnsConfig", "hostAliases", "readinessGates", "runtimeClassName", "preemptionPolicy", "overhead", "os", "shareProcessNamespace", "hostPID", "hostIPC", "ephemeralContainers", "setHostnameAsFQDN", "resourceClaims", "resources"},
+	"container":     {"name", "image", "imagePullPolicy", "command", "args", "ports", "env", "envFrom", "resources", "readinessProbe", "livenessProbe", "startupProbe", "volumeMounts", "workingDir", "securityContext", "lifecycle", "stdin", "tty", "terminationMessagePath", "terminationMessagePolicy", "restartPolicy"},
+	"deployment":    {"replicas", "selector", "template", "strategy", "minReadySeconds", "revisionHistoryLimit", "paused", "progressDeadlineSeconds"},
+	"service":       {"selector", "ports", "type", "clusterIP", "clusterIPs", "externalTrafficPolicy", "sessionAffinity", "externalName", "loadBalancerIP", "ipFamilies", "ipFamilyPolicy", "internalTrafficPolicy", "publishNotReadyAddresses"},
+	"servicePort":   {"name", "port", "targetPort", "protocol", "nodePort", "appProtocol"},
+	"containerPort": {"name", "containerPort", "protocol", "hostPort", "hostIP"},
+	"probe":         {"httpGet", "tcpSocket", "exec", "grpc", "initialDelaySeconds", "periodSeconds", "timeoutSeconds", "successThreshold", "failureThreshold", "terminationGracePeriodSeconds"},
+	"resources":     {"requests", "limits", "claims"},
+	"statefulset":   {"replicas", "selector", "template", "serviceName", "volumeClaimTemplates", "podManagementPolicy", "updateStrategy", "minReadySeconds", "revisionHistoryLimit", "persistentVolumeClaimRetentionPolicy", "ordinals"},
+	"daemonset":     {"selector", "template", "updateStrategy", "minReadySeconds", "revisionHistoryLimit"},
+	"job":           {"template", "completions", "parallelism", "backoffLimit", "activeDeadlineSeconds", "ttlSecondsAfterFinished", "completionMode", "suspend", "selector", "manualSelector", "podFailurePolicy", "backoffLimitPerIndex", "maxFailedIndexes"},
+	"cronjob":       {"schedule", "jobTemplate", "concurrencyPolicy", "suspend", "successfulJobsHistoryLimit", "failedJobsHistoryLimit", "startingDeadlineSeconds", "timeZone"},
+	"hpa":           {"scaleTargetRef", "minReplicas", "maxReplicas", "metrics", "behavior", "targetCPUUtilizationPercentage"},
+	"ingress":       {"ingressClassName", "rules", "tls", "defaultBackend"},
+	"networkpolicy": {"podSelector", "policyTypes", "ingress", "egress"},
+	"pvc":           {"accessModes", "resources", "storageClassName", "volumeMode", "volumeName", "selector", "dataSource"},
+	"envVar":        {"name", "value", "valueFrom"},
 }
 
 var specSchema = map[string]string{

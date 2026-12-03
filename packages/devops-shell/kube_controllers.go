@@ -201,6 +201,11 @@ func (c *Cluster) newPod(w *World, owner *Object, name string, template map[stri
 	if p.Spec == nil {
 		p.Spec = map[string]any{}
 	}
+	// The API server defaults restartPolicy, so a pod read back with
+	// -o yaml and applied again compares equal to the stored one.
+	if asString(p.Spec["restartPolicy"]) == "" {
+		p.Spec["restartPolicy"] = "Always"
+	}
 	c.applyLimitRanges(p)
 	if why := c.quotaProblem(p); why != "" {
 		c.event(w, owner.Kind, owner.Name, owner.NS, "Warning", "FailedCreate", "Error creating: pods \""+name+"\" is forbidden: "+why, strings.ToLower(owner.Kind)+"-controller")
@@ -935,10 +940,24 @@ func (c *Cluster) bindClaims(w *World) {
 		if pvc.Status["phase"] == "Bound" || pvc.Deleting > 0 {
 			continue
 		}
-		class := asString(pvc.Spec["storageClassName"])
-		if class == "" {
+		class, set := pvc.Spec["storageClassName"].(string)
+		if !set {
 			class = "standard"
 			pvc.Spec["storageClassName"] = class
+		}
+		if pv := c.matchingVolume(pvc, class); pv != nil {
+			pv.Spec["claimRef"] = map[string]any{"kind": "PersistentVolumeClaim", "name": pvc.Name, "namespace": pvc.NS, "uid": pvc.UID}
+			pv.Status["phase"] = "Bound"
+			pvc.Spec["volumeName"] = pv.Name
+			pvc.Status["phase"] = "Bound"
+			pvc.Status["capacity"] = asString(dig(pv.Spec, "capacity", "storage"))
+			continue
+		}
+		if class == "" || pvc.Spec["volumeName"] != nil || pvc.Spec["selector"] != nil {
+			// no dynamic provisioning for these: wait for a matching volume
+			pvc.Status["phase"] = "Pending"
+			c.event(w, "PersistentVolumeClaim", pvc.Name, pvc.NS, "Normal", "FailedBinding", "no persistent volumes available for this claim and no storage class is set", "persistentvolume-controller")
+			continue
 		}
 		sc := c.find("StorageClass", "", class)
 		if sc == nil {
@@ -983,6 +1002,9 @@ func (c *Cluster) bindClaims(w *World) {
 		if ref == nil || c.find("PersistentVolumeClaim", asString(ref["namespace"]), asString(ref["name"])) != nil {
 			continue
 		}
+		if pv.Status == nil {
+			pv.Status = map[string]any{}
+		}
 		if asString(pv.Spec["persistentVolumeReclaimPolicy"]) == "Retain" {
 			pv.Status["phase"] = "Released"
 		} else {
@@ -992,6 +1014,42 @@ func (c *Cluster) bindClaims(w *World) {
 }
 
 // ---- scheduler
+
+// matchingVolume finds the smallest Available PersistentVolume a claim may
+// bind to: same storage class, the access modes it asks for, enough
+// capacity, and the volume name or label selector it names.
+func (c *Cluster) matchingVolume(pvc *Object, class string) *Object {
+	want, _ := parseMemory(asString(dig(pvc.Spec, "resources", "requests", "storage")))
+	var best *Object
+	bestSize := 0
+	for _, pv := range c.list("PersistentVolume", "") {
+		if pv.Spec["claimRef"] != nil || pv.Deleting > 0 || asString(pv.Status["phase"]) == "Released" {
+			continue
+		}
+		if asString(pv.Spec["storageClassName"]) != class {
+			continue
+		}
+		if name := asString(pvc.Spec["volumeName"]); name != "" && name != pv.Name {
+			continue
+		}
+		if sel := selectorFrom(pvc.Spec["selector"], false); len(sel) > 0 && !matches(sel, pv.Labels) {
+			continue
+		}
+		modes := stringsOf(asList(pv.Spec["accessModes"]))
+		fits := true
+		for _, m := range stringsOf(asList(pvc.Spec["accessModes"])) {
+			fits = fits && contains(modes, m)
+		}
+		size, _ := parseMemory(asString(dig(pv.Spec, "capacity", "storage")))
+		if !fits || size < want {
+			continue
+		}
+		if best == nil || size < bestSize {
+			best, bestSize = pv, size
+		}
+	}
+	return best
+}
 
 func (c *Cluster) schedule(w *World) {
 	for _, p := range c.list("Pod", "") {

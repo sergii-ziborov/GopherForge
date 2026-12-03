@@ -402,6 +402,13 @@ func (c *Cluster) rows(w *World, kind string, objects []*Object, wide bool) tabl
 				start = j.Created
 			}
 			t.add(j.Name, status, fmt.Sprintf("%d/%d", asInt(j.Status["succeeded"], 0), asInt(j.Spec["completions"], 1)), age(end-start), age(w.Clock-j.Created))
+			if wide {
+				names, images := containerImages(asMap(dig(j.Spec, "template", "spec")))
+				t.rows[len(t.rows)-1] = append(t.rows[len(t.rows)-1], names, images, "batch.kubernetes.io/controller-uid="+j.UID)
+			}
+		}
+		if wide {
+			t.header = append(t.header, "CONTAINERS", "IMAGES", "SELECTOR")
 		}
 	case "CronJob":
 		t.header = []string{"NAME", "SCHEDULE", "TIMEZONE", "SUSPEND", "ACTIVE", "LAST SCHEDULE", "AGE"}
@@ -417,6 +424,13 @@ func (c *Cluster) rows(w *World, kind string, objects []*Object, wide bool) tabl
 				last = age(w.Clock - asFloat(cj.Status["lastScheduleTime"]))
 			}
 			t.add(cj.Name, asString(cj.Spec["schedule"]), firstNonEmpty(asString(cj.Spec["timeZone"]), "<none>"), strconv.FormatBool(cj.Spec["suspend"] == true), strconv.Itoa(active), last, age(w.Clock-cj.Created))
+			if wide {
+				names, images := containerImages(asMap(dig(cj.Spec, "jobTemplate", "spec", "template", "spec")))
+				t.rows[len(t.rows)-1] = append(t.rows[len(t.rows)-1], names, images, "<none>")
+			}
+		}
+		if wide {
+			t.header = append(t.header, "CONTAINERS", "IMAGES", "SELECTOR")
 		}
 	case "ConfigMap":
 		t.header = []string{"NAME", "DATA", "AGE"}
@@ -467,10 +481,13 @@ func (c *Cluster) rows(w *World, kind string, objects []*Object, wide bool) tabl
 			t.add(o.Name, firstNonEmpty(asString(o.Status["phase"]), "Pending"), asString(o.Spec["volumeName"]), asString(o.Status["capacity"]), accessModes(o.Spec["accessModes"]), asString(o.Spec["storageClassName"]), "<unset>", age(w.Clock-o.Created))
 		}
 	case "PersistentVolume":
-		t.header = []string{"NAME", "CAPACITY", "ACCESS MODES", "RECLAIM POLICY", "STATUS", "CLAIM", "STORAGECLASS", "AGE"}
+		t.header = []string{"NAME", "CAPACITY", "ACCESS MODES", "RECLAIM POLICY", "STATUS", "CLAIM", "STORAGECLASS", "VOLUMEATTRIBUTESCLASS", "REASON", "AGE"}
 		for _, o := range objects {
-			ref := asMap(o.Spec["claimRef"])
-			t.add(o.Name, asString(dig(o.Spec, "capacity", "storage")), accessModes(o.Spec["accessModes"]), firstNonEmpty(asString(o.Spec["persistentVolumeReclaimPolicy"]), "Delete"), firstNonEmpty(asString(o.Status["phase"]), "Bound"), asString(ref["namespace"])+"/"+asString(ref["name"]), asString(o.Spec["storageClassName"]), age(w.Clock-o.Created))
+			claim := ""
+			if ref := asMap(o.Spec["claimRef"]); ref != nil {
+				claim = asString(ref["namespace"]) + "/" + asString(ref["name"])
+			}
+			t.add(o.Name, asString(dig(o.Spec, "capacity", "storage")), accessModes(o.Spec["accessModes"]), firstNonEmpty(asString(o.Spec["persistentVolumeReclaimPolicy"]), "Delete"), firstNonEmpty(asString(o.Status["phase"]), "Bound"), claim, asString(o.Spec["storageClassName"]), "<unset>", "", age(w.Clock-o.Created))
 		}
 	case "StorageClass":
 		t.header = []string{"NAME", "PROVISIONER", "RECLAIMPOLICY", "VOLUMEBINDINGMODE", "ALLOWVOLUMEEXPANSION", "AGE"}
@@ -499,9 +516,28 @@ func (c *Cluster) rows(w *World, kind string, objects []*Object, wide bool) tabl
 		}
 	case "RoleBinding", "ClusterRoleBinding":
 		t.header = []string{"NAME", "ROLE", "AGE"}
+		if wide {
+			t.header = append(t.header, "USERS", "GROUPS", "SERVICEACCOUNTS")
+		}
 		for _, o := range objects {
 			ref := asMap(o.Extra["roleRef"])
-			t.add(o.Name, asString(ref["kind"])+"/"+asString(ref["name"]), age(w.Clock-o.Created))
+			row := []string{o.Name, asString(ref["kind"]) + "/" + asString(ref["name"]), age(w.Clock - o.Created)}
+			if wide {
+				var users, groups, sas []string
+				for _, sub := range asList(o.Extra["subjects"]) {
+					sm := asMap(sub)
+					switch asString(sm["kind"]) {
+					case "User":
+						users = append(users, asString(sm["name"]))
+					case "Group":
+						groups = append(groups, asString(sm["name"]))
+					case "ServiceAccount":
+						sas = append(sas, asString(sm["namespace"])+"/"+asString(sm["name"]))
+					}
+				}
+				row = append(row, strings.Join(users, ", "), strings.Join(groups, ", "), strings.Join(sas, ", "))
+			}
+			t.add(row...)
 		}
 	case "PodDisruptionBudget":
 		t.header = []string{"NAME", "MIN AVAILABLE", "MAX UNAVAILABLE", "ALLOWED DISRUPTIONS", "AGE"}
@@ -812,6 +848,47 @@ func (c *Cluster) describe(w *World, o *Object) string {
 		if rs := c.find("ReplicaSet", o.NS, newRS); rs != nil {
 			line("NewReplicaSet", fmt.Sprintf("%s (%d/%d replicas created)", rs.Name, asInt(rs.Status["replicas"], 0), asInt(rs.Spec["replicas"], 0)))
 		}
+	case "Ingress":
+		labels("Labels", o.Labels)
+		address := ""
+		if c.ingressReady() {
+			address = "localhost"
+		}
+		line("Address", address)
+		line("Ingress Class", firstNonEmpty(asString(o.Spec["ingressClassName"]), "<none>"))
+		backend := func(svc map[string]any) string {
+			name := asString(svc["name"])
+			port := firstNonEmpty(asString(dig(svc, "port", "number")), asString(dig(svc, "port", "name")))
+			target := c.liveService(name, o.NS)
+			eps := "<error: services \"" + name + "\" not found>"
+			if target != nil {
+				var ips []string
+				for _, ep := range c.endpointsOf(target, false) {
+					tp, _ := targetPortOf(target, asInt(port, 0), ep)
+					ips = append(ips, ep.Pod.IP+":"+strconv.Itoa(tp))
+				}
+				eps = "(" + firstNonEmpty(strings.Join(ips, ","), "<none>") + ")"
+			}
+			return name + ":" + port + " " + eps
+		}
+		line("Default backend", "<default>")
+		if db := asMap(dig(o.Spec, "defaultBackend", "service")); db != nil {
+			line("Default backend", backend(db))
+		}
+		for _, tls := range asList(o.Spec["tls"]) {
+			tm := asMap(tls)
+			b.WriteString("TLS:\n  " + asString(tm["secretName"]) + " terminates " + strings.Join(stringsOf(asList(tm["hosts"])), ",") + "\n")
+		}
+		b.WriteString("Rules:\n  Host        Path  Backends\n  ----        ----  --------\n")
+		for _, r := range asList(o.Spec["rules"]) {
+			rm := asMap(r)
+			fmt.Fprintf(&b, "  %s  \n", firstNonEmpty(asString(rm["host"]), "*"))
+			for _, p := range asList(dig(rm, "http", "paths")) {
+				pm := asMap(p)
+				fmt.Fprintf(&b, "              %s   %s\n", firstNonEmpty(asString(pm["path"]), "/"), backend(asMap(dig(pm, "backend", "service"))))
+			}
+		}
+		labels("Annotations", o.Annotations)
 	case "Service":
 		labels("Labels", o.Labels)
 		labels("Annotations", o.Annotations)
@@ -852,6 +929,7 @@ func (c *Cluster) describe(w *World, o *Object) string {
 					for _, k := range sortedKeys(o.Data) {
 						fmt.Fprintf(&b, "%s:\n----\n%s\n\n", k, asString(o.Data[k]))
 					}
+					b.WriteString("\nBinaryData\n====\n\n")
 					continue
 				}
 				b.WriteString(strings.ToUpper(key[:1]) + key[1:] + ":\n")
