@@ -39,9 +39,11 @@ release. **1.3.5 (59)** is in private TestFlight and App Review: it adds project
 templates, SQLite projects with a per-project database browser and the SQLite
 course.
 
-The 1.3.4 (58) build has 320 lessons for guided study in 38 units. The current
-source and 1.3.5 (59) add a dedicated SQLite course: **339 lessons for guided study, including
-292 readings, in 41 units**, and the same 22 question-and-answer challenges.
+The 1.3.4 (58) build has 320 lessons for guided study in 38 units. 1.3.5 (59)
+added a dedicated SQLite course (339 lessons in 41 units), and 1.3.7 (63) the
+Kubernetes and Drones with Go courses. The current source and 1.3.9 (65), which
+doubles Drones with Go to 38 lessons, have **407 lessons for guided study, including
+360 readings, in 51 units**, and the same 22 question-and-answer challenges.
 
 The 1.3.3 course has **229 lessons for guided study, including 182 readings,
 and 22 question-and-answer challenges in 29 units**, with the previous 220 teaching lessons and

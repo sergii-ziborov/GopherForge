@@ -97,10 +97,12 @@ export default function Downloads() {
       <CourseCards items={build63} />
       {next.length > 0 && (
         <>
-          <h2>Planned for a later update</h2>
+          <h2>For 1.3.9</h2>
           <p>
-            These revisions install in a later app update; earlier versions
-            decline them on import.
+            1.3.9 (65), now in TestFlight, pins these revisions: Drones with Go
+            grows to 38 lessons with the Autonomy and Operations units. Its
+            other files are the same as for 1.3.7 and 1.3.8; earlier versions
+            decline these on import.
           </p>
           <CourseCards items={next} />
         </>

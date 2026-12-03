@@ -16,6 +16,41 @@ export default function Updates() {
         <br />
         <em>What’s next.</em>
       </h1>
+      <section className="release" id="v139">
+        <span className="release-badge">
+          NATIVE {releases.beta.version} ({releases.beta.build}) ·{" "}
+          {releases.beta.status.toUpperCase()}
+        </span>
+        <h2>Drones with Go doubles to 38 lessons, and the DevOps terminal gets much closer to the real tools.</h2>
+        <p>
+          The <Link href="/courses/drones">Drones with Go course</Link> gains two
+          units. Autonomy covers rangefinders and lidar scans, reactive
+          avoidance, potential fields and gap following, orbiting a structure
+          at a constant standoff, occupancy grids, planning in configuration
+          space, behaviour trees, precision landing on a beacon and flying
+          without GPS. Operations covers radio range and link loss, flight logs,
+          energy planning, preflight checks as code, Remote ID, strategic
+          deconfliction, a fleet backend, property-based flight tests and
+          incident analysis.
+        </p>
+        <p>
+          The flight simulator now has obstacles that a rangefinder can measure,
+          landing pads with a beacon, a radio link with limited range and a
+          link-loss failsafe, and GPS outages that make the drone drift with the
+          wind. The replay draws obstacles, pads and the link range. The 19
+          earlier lessons fly exactly as before.
+        </p>
+        <p>
+          The DevOps terminal, in the app and on the{" "}
+          <Link href="/terminal">web</Link>, now handles much more of what
+          tutorials type: kubectl diff, kustomize, explain, exec with pipes,
+          static PersistentVolumes and the tutorials&apos; image tags; helm
+          --wait and --atomic, dependencies and packages; docker HEALTHCHECK,
+          networks, volumes and --format; git rebase, cherry-pick, revert,
+          reflog, blame and log --graph; and shell arrays, trap, jq and yq. It
+          is still a simulation that runs on the device.
+        </p>
+      </section>
       <section className="release" id="v138">
         <span className="release-badge">
           NATIVE {releases.next.version} ({releases.next.build}) ·{" "}
