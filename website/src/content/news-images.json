@@ -736,5 +736,95 @@
   "width": 1536,
   "height": 1024,
   "alt": "A four-panel infographic headed DSN pragmas, one writer, BEGIN IMMEDIATE and VACUUM INTO, summarising the guide's SQLite practices."
+ },
+ "websafe-hero": {
+  "src": "/images/news/websafe-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer guards a walled courtyard where a copper turnstile turns away an envelope from an outside road, beside sealed drawers, a weighing scale and an hourglass."
+ },
+ "websafe-detail": {
+  "src": "/images/news/websafe-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "The mascot opens a drawer inside a glowing boundary while two cables leading outside it are clamped at the line and a cable that stays inside is left alone."
+ },
+ "websafe-infographic": {
+  "src": "/images/news/websafe-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel diagram headed origin, path, size and time shows a turnstile, a bounded set of drawers, a weighing scale and an hourglass."
+ },
+ "reconciler-hero": {
+  "src": "/images/news/reconciler-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer watches a copper arm make a built model match its blueprint beside a looping conveyor of blank cards."
+ },
+ "reconciler-detail": {
+  "src": "/images/news/reconciler-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A copper clasp keeps a departing cabinet in place until the mascot removes a distant signpost tied to it by a cable."
+ },
+ "reconciler-infographic": {
+  "src": "/images/news/reconciler-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel infographic headed read state, create or update, report status and finalize summarises the reconcile loop."
+ },
+ "gocontainer-hero": {
+  "src": "/images/news/gocontainer-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer adjusts a copper governor on an open translucent container that holds a small two-piston engine."
+ },
+ "gocontainer-detail": {
+  "src": "/images/news/gocontainer-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "The mascot sets a copper ring inside a glass tank a little below its fixed rim, leaving a band of headroom above the liquid."
+ },
+ "gocontainer-infographic": {
+  "src": "/images/news/gocontainer-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel diagram headed CPU, memory, image and signal shows an engine sized to a governor, a tank with headroom, a minimal crate and an orderly exit."
+ },
+ "sqliteschema-hero": {
+  "src": "/images/news/sqliteschema-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer watches sealed crates move on a conveyor from an old glass case into a new copper-framed one."
+ },
+ "sqliteschema-detail": {
+  "src": "/images/news/sqliteschema-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "The engineer reattaches tagged fixtures to a new glass case on a turntable while an ivory tally drum keeps its raised setting."
+ },
+ "sqliteschema-infographic": {
+  "src": "/images/news/sqliteschema-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel diagram headed keys off, copy, swap and check shows a table rebuild from disabling foreign keys to verifying links."
+ },
+ "dronelink-hero": {
+  "src": "/images/news/dronelink-hero.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "An original turquoise rodent engineer at a field ground station receives a ribbon of glowing tiles from a distant quadcopter and sets a cracked tile aside."
+ },
+ "dronelink-detail": {
+  "src": "/images/news/dronelink-detail.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A conveyor of sealed parcels passes a copper inspection gate; a damaged parcel is lifted off and the belt advances one notch so the next parcels continue."
+ },
+ "dronelink-infographic": {
+  "src": "/images/news/dronelink-infographic.webp",
+  "width": 1536,
+  "height": 1024,
+  "alt": "A four-panel infographic headed frame, check, heartbeat and failsafe, summarising how a ground station decodes and supervises a drone telemetry link."
  }
 }
