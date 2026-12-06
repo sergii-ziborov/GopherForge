@@ -92,61 +92,55 @@ struct LearnHomeView: View {
     }
 
     private var course: some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                // Plain, so the unit rail below can be plain too. Laziness here
-                // bought nothing — this stack has five children — and it cost the
-                // rail its own: a lazy stack inside a lazy stack builds every row
-                // to report a size, then pays to negotiate that size again. See
-                // `CourseJourneyView`.
-                VStack(spacing: 26) {
-                    CourseHeroCard(
-                        doneCount: doneCount,
-                        totalCount: teachingLessons.count,
-                        unitCount: units.count,
-                        verifiedCount: progress.compilerVerified.count,
-                        isFinished: doneCount == teachingLessons.count && !teachingLessons.isEmpty,
-                        resumeTitle: resumeInThisCourse?.title,
-                        onContinue: { openedLessonID = nextLesson?.id }
-                    )
+        ScrollView {
+            // Plain, so the unit rail below can be plain too. Laziness here
+            // bought nothing — this stack has five children — and it cost the
+            // rail its own: a lazy stack inside a lazy stack builds every row
+            // to report a size, then pays to negotiate that size again. See
+            // `CourseJourneyView`.
+            VStack(spacing: 26) {
+                CourseHeroCard(
+                    doneCount: doneCount,
+                    totalCount: teachingLessons.count,
+                    unitCount: units.count,
+                    verifiedCount: progress.compilerVerified.count,
+                    isFinished: doneCount == teachingLessons.count && !teachingLessons.isEmpty,
+                    resumeTitle: resumeInThisCourse?.title,
+                    onContinue: { openedLessonID = nextLesson?.id }
+                )
 
-                    LearnToolRow(
-                        mistakesCount: progress.pendingMistakeConcepts.count,
-                        badgesEarned: AchievementCatalog.earnedLevelCount(by: stats),
-                        badgesTotal: AchievementCatalog.totalLevelCount,
-                        stats: stats
-                    )
+                LearnToolRow(
+                    mistakesCount: progress.pendingMistakeConcepts.count,
+                    badgesEarned: AchievementCatalog.earnedLevelCount(by: stats),
+                    badgesTotal: AchievementCatalog.totalLevelCount,
+                    stats: stats
+                )
 
-                    NavigationLink { PracticeLibraryView() } label: {
-                        Label("Practice · code, predictions and labs", systemImage: "pencil.and.outline")
-                            .font(.callout.weight(.semibold))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16)
-                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
-                    }
-                    .accessibilityIdentifier("learn.practiceLibrary")
-
-                    // The dedicated courses sit below the whole Go path; these
-                    // chips say they exist and jump to each one.
-                    DedicatedCourseChips { id in
-                        withAnimation { reader.scrollTo(DedicatedCoursesList.anchor(id), anchor: .top) }
-                    }
-
-                    unitPath
-
-                    specializedCourses
-
-                    if !weakest.isEmpty {
-                        WeakestConceptsCard(concepts: weakest)
-                    }
-
-                    CoursePathLegend()
+                NavigationLink { PracticeLibraryView() } label: {
+                    Label("Practice · code, predictions and labs", systemImage: "pencil.and.outline")
+                        .font(.callout.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18))
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 20)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("learn.practiceLibrary")
+
+                DedicatedCourseChips()
+
+                unitPath
+
+                DedicatedCoursesList()
+
+                if !weakest.isEmpty {
+                    WeakestConceptsCard(concepts: weakest)
+                }
+
+                CoursePathLegend()
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 20)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
         }
         .navigationDestination(item: $openedLessonID) { lessonID in
             if let lesson = GoCourseCatalog.lesson(id: lessonID) {
@@ -209,29 +203,23 @@ struct LearnHomeView: View {
         }
     }
 
-    private var specializedCourses: some View { DedicatedCoursesList() }
-
     /// The Go course's card, with the dedicated courses still reachable: each
     /// one downloads and opens on its own.
     private var withoutGoCourse: some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    DedicatedCourseChips { id in
-                        withAnimation { reader.scrollTo(DedicatedCoursesList.anchor(id), anchor: .top) }
-                    }
-                    if let go = downloads.library.catalog.first(where: { $0.id == "go" }) {
-                        CourseDownloadCard(course: go)
-                    }
-                    Text("Download once, then study offline. Lessons never download on their own.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    DedicatedCoursesList()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                DedicatedCourseChips()
+                if let go = downloads.library.catalog.first(where: { $0.id == "go" }) {
+                    CourseDownloadCard(course: go)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 20)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
+                Text("Download once, then study offline. Lessons never download on their own.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                DedicatedCoursesList()
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 20)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -282,9 +270,6 @@ extension CoursePathState {
 /// The dedicated courses below the Go path, and in place of it when the Go
 /// course is not downloaded.
 struct DedicatedCoursesList: View {
-    /// Where a chip scrolls to.
-    static func anchor(_ id: String) -> String { "dedicated." + id }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Dedicated courses")
@@ -292,7 +277,7 @@ struct DedicatedCoursesList: View {
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
             ForEach(CourseMembership.specialized, id: \.id) { course in
-                DedicatedCourseSection(course: course).id(Self.anchor(course.id))
+                DedicatedCourseSection(course: course)
             }
         }
     }
@@ -305,7 +290,6 @@ struct DedicatedCourseChips: View {
     /// Courses this version adds.
     static let new: Set<String> = ["kubernetes", "drones"]
     @State private var downloads = CourseDownloadsModel.shared
-    let open: (String) -> Void
 
     var body: some View {
         let _ = downloads.revision
@@ -318,7 +302,7 @@ struct DedicatedCourseChips: View {
                 HStack(spacing: 8) {
                     let specialized = CourseMembership.specialized
                     ForEach(specialized.filter { Self.new.contains($0.id) } + specialized.filter { !Self.new.contains($0.id) }, id: \.id) { course in
-                        chip(course.id, title: downloads.library.catalog.first { $0.id == course.id }?.title ?? course.id.capitalized)
+                        chip(course, title: downloads.library.catalog.first { $0.id == course.id }?.title ?? course.id.capitalized)
                     }
                 }
                 .padding(.vertical, 2)
@@ -327,9 +311,12 @@ struct DedicatedCourseChips: View {
         }
     }
 
-    private func chip(_ id: String, title: String) -> some View {
+    private func chip(_ course: CourseMembership.Course, title: String) -> some View {
+        let id = course.id
         let tint = CourseDownloadCard.tint(id)
-        return Button { open(id) } label: {
+        return NavigationLink {
+            DeferredCourseDestination { DedicatedCourseDetailView(course: course, title: title) }
+        } label: {
             HStack(spacing: 6) {
                 Image(systemName: CourseDownloadCard.symbol(id)).foregroundStyle(tint)
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -345,9 +332,28 @@ struct DedicatedCourseChips: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(tint.opacity(0.12), in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("learn.chip.\(id)")
+    }
+}
+
+private struct DedicatedCourseDetailView: View {
+    let course: CourseMembership.Course
+    let title: String
+
+    var body: some View {
+        ScrollView {
+            DedicatedCourseSection(course: course, showsTitle: false)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 20)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
     }
 }
 
@@ -363,6 +369,7 @@ private struct DedicatedCourseSection: View {
     @Environment(LearnProgress.self) private var progress
     @State private var downloads = CourseDownloadsModel.shared
     let course: CourseMembership.Course
+    var showsTitle = true
 
     var body: some View {
         let _ = downloads.revision
@@ -371,7 +378,9 @@ private struct DedicatedCourseSection: View {
         let next = units.first { unit in unit.teachingLessons.contains { !progress.completed.contains($0.id) } }?.id
         VStack(alignment: .leading, spacing: 10) {
             if !units.isEmpty {
-                Text(descriptor?.title ?? units[0].title).font(.headline)
+                if showsTitle {
+                    Text(descriptor?.title ?? units[0].title).font(.headline)
+                }
                 CourseJourneyView(items: units.map { item(for: $0, next: next) }) { item in
                     if let unit = GoCourseCatalog.unit(id: item.id) {
                         UnitDetailView(unit: unit)

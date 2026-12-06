@@ -2,6 +2,33 @@ import XCTest
 
 @MainActor
 final class CourseDownloadsUITests: XCTestCase {
+    func testDownloadedDronesShortcutOpensCourseAndFirstUnit() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GopherForgeSection", "learn", "-GopherForgeCourseFixtures"]
+        app.launch()
+        let area = app.segmentedControls["learn.area"]
+        XCTAssertTrue(area.waitForExistence(timeout: 25))
+        area.buttons["Course"].tap()
+        XCTAssertTrue(app.buttons["unit.core"].exists, "The Go path is installed")
+
+        let chip = app.buttons["learn.chip.drones"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 10))
+        XCTAssertTrue(chip.isHittable)
+        chip.tap()
+        let course = app.navigationBars["Drones with Go"]
+        XCTAssertTrue(course.waitForExistence(timeout: 10))
+        let unit = app.buttons["unit.drones-foundations"]
+        let visible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in unit.isHittable }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [visible], timeout: 10), .completed, "Drones opens without scrolling the Go path by hand")
+        unit.tap()
+        XCTAssertTrue(app.buttons["lesson.drones.architecture"].waitForExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(course.waitForExistence(timeout: 10))
+        course.buttons.firstMatch.tap()
+        XCTAssertTrue(area.waitForExistence(timeout: 10))
+    }
+
     func testDownloadedCoursesAndActualDevOpsShell() {
         let app = XCUIApplication()
         app.launchArguments = ["-GopherForgeSection", "learn", "-GopherForgeCourseFixtures"]
@@ -183,11 +210,15 @@ final class CourseDownloadsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["learn.chip.drones"].exists)
         let chips = XCTAttachment(screenshot: app.screenshot()); chips.name = "learn-new-course-chips"; chips.lifetime = .keepAlways; add(chips)
         chip.tap()
+        let openedCourse = app.navigationBars["Kubernetes in practice"]
+        XCTAssertTrue(openedCourse.waitForExistence(timeout: 10))
         let download = app.buttons["courses.download.kubernetes"]
         XCTAssertTrue(download.waitForExistence(timeout: 10))
-        XCTAssertTrue(download.isHittable, "the chip scrolls to the course and its download")
+        XCTAssertTrue(download.isHittable, "the selected course offers its download")
         let course = XCTAttachment(screenshot: app.screenshot()); course.name = "learn-kubernetes-course"; course.lifetime = .keepAlways; add(course)
 
+        openedCourse.buttons.firstMatch.tap()
+        XCTAssertTrue(area.waitForExistence(timeout: 10))
         area.buttons["DevOps"].tap()
         XCTAssertTrue(app.buttons["devops.kubernetes"].waitForExistence(timeout: 10))
         let devops = XCTAttachment(screenshot: app.screenshot()); devops.name = "devops-without-downloads"; devops.lifetime = .keepAlways; add(devops)
