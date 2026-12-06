@@ -6,6 +6,7 @@ import build59 from "@/content/course-downloads-1.3.5-59.json";
 import build61 from "@/content/course-downloads-1.3.6-61.json";
 import build63 from "@/content/course-downloads-1.3.7-63.json";
 import build65 from "@/content/course-downloads-1.3.9-65.json";
+import build67 from "@/content/course-downloads-1.3.9-67.json";
 import { pageMetadata } from "@/lib/page-metadata";
 import { releases } from "@/lib/releases";
 import { Breadcrumbs } from "@/components/StructuredData";
@@ -66,9 +67,10 @@ export default function Downloads() {
   const previous = build59.filter((c) => !build61Files.has(c.fileName));
   const build63Files = new Set(build63.map((c) => c.fileName));
   const before = build61.filter((c) => !build63Files.has(c.fileName));
-  const betaOnly = build65.filter((c) => !build63Files.has(c.fileName));
-  const build65Files = new Set(build65.map((c) => c.fileName));
-  const newerPacks = courses.filter((c) => !build65Files.has(c.fileName));
+  const earlierBeta = build65.filter((c) => !build63Files.has(c.fileName));
+  const betaOnly = build67.filter((c) => !build63Files.has(c.fileName));
+  const betaFiles = new Set(build67.map((c) => c.fileName));
+  const newerPacks = courses.filter((c) => !betaFiles.has(c.fileName));
   return (
     <div className="page downloads-page">
       <Breadcrumbs
@@ -101,10 +103,20 @@ export default function Downloads() {
         <>
           <h2>Internal TestFlight {releases.beta.version} ({releases.beta.build})</h2>
           <p>
-            This build pins the 38-lesson Drones pack and uses the same files
-            as App Store {releases.public.version} for the other courses.
+            This build includes the 42-lesson Drones pack. Use the App Store
+            downloads above for the rest of the courses.
           </p>
           <CourseCards items={betaOnly} />
+        </>
+      )}
+      {earlierBeta.length > 0 && (
+        <>
+          <h2>For TestFlight 1.3.9 (65)</h2>
+          <p>
+            Build 65 uses the 38-lesson Drones pack. Use the App Store downloads
+            above for the rest of the courses.
+          </p>
+          <CourseCards items={earlierBeta} />
         </>
       )}
       {newerPacks.length > 0 && (

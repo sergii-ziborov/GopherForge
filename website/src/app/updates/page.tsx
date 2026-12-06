@@ -21,7 +21,13 @@ export default function Updates() {
           NATIVE {releases.beta.version} ({releases.beta.build}) ·{" "}
           {releases.beta.status.toUpperCase()}
         </span>
-        <h2>Drones with Go doubles to 38 lessons, and the DevOps terminal gets much closer to the real tools.</h2>
+        <h2>Drones with Go reaches 42 lessons, and course shortcuts open directly.</h2>
+        <p>
+          In Learn, tap a course under Jump to a course to open its units or its
+          download screen. Drones with Go adds four offline labs for reading
+          sensor traces, recording a flight to CSV, handling a missing
+          measurement and comparing replays.
+        </p>
         <p>
           The <Link href="/courses/drones">Drones with Go course</Link> gains two
           units. Autonomy covers rangefinders and lidar scans, reactive
