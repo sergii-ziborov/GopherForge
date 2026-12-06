@@ -186,14 +186,14 @@
       "starter": "kubectl get pods\nkubectl describe pod -l app=shop | tail -n 8\n",
       "checks": [
         {
-          "description": "shop has 2 ready replicas",
-          "command": "kubectl get deploy shop -o jsonpath='{.status.readyReplicas}'",
-          "equals": "2"
+          "description": "shop has exactly 2 replicas, both updated and ready",
+          "command": "kubectl get deploy shop -o jsonpath='{.status.replicas}/{.status.updatedReplicas}/{.status.readyReplicas}'",
+          "equals": "2/2/2"
         },
         {
           "description": "shop runs an nginx image that exists",
-          "command": "kubectl get deploy shop -o jsonpath='{.spec.template.spec.containers[0].image}'",
-          "contains": "nginx:1.2"
+          "command": "kubectl get deploy shop -o jsonpath='{.spec.template.spec.containers[0].image}' | grep -E '^((docker.io/)?library/)?nginx(:[^ @]+)?(@sha256:[0-9a-f]+)?$'",
+          "contains": "nginx"
         }
       ],
       "setup": "kind create cluster >/dev/null\nkubectl create deployment shop --image=nginx:1.99 --replicas=2 >/dev/null\ncluster tick 20s >/dev/null",
@@ -293,14 +293,24 @@
       "starter": "kubectl exec frontend -- wget -qO- http://api\nkubectl exec other -- wget -qO- http://api\nkubectl get pods --show-labels\n",
       "checks": [
         {
+          "description": "frontend is still running with the frontend role",
+          "command": "kubectl get pod frontend -o jsonpath='{.status.phase}/{.metadata.labels.role}'",
+          "equals": "Running/frontend"
+        },
+        {
           "description": "frontend can call the api",
           "command": "kubectl exec frontend -- wget -qO- http://api",
           "contains": "gopherforge web"
         },
         {
-          "description": "other is blocked",
-          "command": "kubectl exec other -- curl -s -m 2 http://api || echo blocked",
-          "equals": "blocked"
+          "description": "other is still running with the batch role",
+          "command": "kubectl get pod other -o jsonpath='{.status.phase}/{.metadata.labels.role}'",
+          "equals": "Running/batch"
+        },
+        {
+          "description": "a NetworkPolicy selecting an API pod denies the other client",
+          "command": "kubectl exec other -- curl -v -sS -m 10 http://api 2>&1 | grep -E 'a NetworkPolicy selecting api-.* does not allow this source'",
+          "contains": "does not allow this source"
         }
       ],
       "setup": "kind create cluster >/dev/null\nkubectl create deployment api --image=gopherforge/web:v1 --replicas=2 --port=8080 >/dev/null\nkubectl expose deployment api --port=80 --target-port=8080 >/dev/null\nkubectl run frontend --image=busybox --labels=role=frontend -- sleep 3600 >/dev/null\nkubectl run other --image=busybox --labels=role=batch -- sleep 3600 >/dev/null\nkubectl rollout status deployment/api >/dev/null\nkubectl wait --for=condition=Ready pod/frontend pod/other >/dev/null",

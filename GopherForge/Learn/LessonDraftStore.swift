@@ -86,7 +86,10 @@ actor LessonDraftStore {
         case let .fillGaps(template, blanks): task = ["fillGaps", template] + blanks
         case let .predict(source, question, answer): task = ["predict", source, question, answer]
         }
-        return digest([lesson.id] + task)
+        let fixtures = lesson.testExercise.map { exercise in
+            [exercise.implementation, exercise.testName] + exercise.variants.flatMap { [$0.description, $0.source] }
+        } ?? []
+        return digest([lesson.id] + task + fixtures + (lesson.publicTest.map { [$0] } ?? []))
     }
     private static func digest(_ values: [String]) -> String {
         SHA256.hash(data: (try? JSONEncoder().encode(values)) ?? Data()).map { String(format: "%02x", $0) }.joined()

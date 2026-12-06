@@ -77,9 +77,12 @@ import {
   type PeerCursor,
 } from "@/lib/playground-identity";
 const initialFiles: Record<string, string> = { ...starters.blank.files };
-export function Playground() {
+export function Playground({ project }: { project?: { id: string; title: string; href?: string; virtualDevice?: boolean; files: Record<string, string> } }) {
+  const storageScope = project ? `lesson.${project.id}` : "local";
+  const storageKey = (name: string) => `gopherforge.playground.${name}.v1${project ? `.${storageScope}` : ""}`;
+  const localPath = project?.href ?? "/playground";
   const [room, setRoom] = useState<Room | null>(null),
-    [files, setFiles] = useState<Record<string, string>>(initialFiles);
+    [files, setFiles] = useState<Record<string, string>>(project?.files ?? initialFiles);
   const [databases, setDatabases] = useState<Record<string, Uint8Array>>({});
   // The latest databases, for callbacks that outlive a render.
   const databasesRef = useRef(databases);
@@ -90,7 +93,7 @@ export function Playground() {
     databasesTouched.current = true;
     databasesRef.current = next;
     setDatabases(next);
-    writeDatabases(next).catch((e) =>
+    writeDatabases(next, storageScope).catch((e) =>
       setMessage(
         e instanceof Error
           ? e.message
@@ -198,7 +201,7 @@ export function Playground() {
   useEffect(() => {
     try {
       const saved = JSON.parse(
-        localStorage.getItem("gopherforge.playground.breakpoints.v1") ?? "{}",
+        localStorage.getItem(storageKey("breakpoints")) ?? "{}",
       );
       const next: Record<string, number[]> = {};
       for (const [file, lines] of Object.entries(saved))
@@ -221,7 +224,7 @@ export function Playground() {
         };
       try {
         localStorage.setItem(
-          "gopherforge.playground.breakpoints.v1",
+          storageKey("breakpoints"),
           JSON.stringify(next),
         );
       } catch {}
@@ -269,7 +272,7 @@ export function Playground() {
   function backup(value: Record<string, string>, roomID?: string) {
     try {
       localStorage.setItem(
-        "gopherforge.playground.draft.v1",
+        storageKey("draft"),
         JSON.stringify({
           files: value,
           roomID: roomID ?? null,
@@ -336,7 +339,7 @@ export function Playground() {
       } catch {
         /* sharing still works without persistent tab credentials */
       }
-      history.replaceState(null, "", "/playground#cap=" + cap);
+      history.replaceState(null, "", localPath + "#cap=" + cap);
       if (!keepDraft) backup(result.files, result.id);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not join.");
@@ -352,7 +355,7 @@ export function Playground() {
     } | null = null;
     try {
       saved = JSON.parse(
-        localStorage.getItem("gopherforge.playground.draft.v1") ?? "null",
+        localStorage.getItem(storageKey("draft")) ?? "null",
       );
       if (saved?.files && typeof saved.files["main.go"] === "string") {
         draft.current = validateSource(saved.files);
@@ -369,13 +372,13 @@ export function Playground() {
       setFolders(
         validFolders(
           JSON.parse(
-            localStorage.getItem("gopherforge.playground.folders.v1") ?? "[]",
+            localStorage.getItem(storageKey("folders")) ?? "[]",
           ),
           draft.current,
         ),
       );
     } catch {}
-    readDatabases()
+    readDatabases(storageScope)
       .then((stored) => {
         // A project started before storage answered replaced these.
         if (databasesTouched.current) return;
@@ -386,7 +389,7 @@ export function Playground() {
         /* IndexedDB unavailable: databases last for this tab only */
       });
     const template = new URLSearchParams(location.search).get("template");
-    if (template && templateByID.has(template) && !location.hash) {
+    if (!project && template && templateByID.has(template) && !location.hash) {
       history.replaceState(null, "", "/playground");
       const load = () => startProject(template);
       if (!saved?.files) load();
@@ -503,7 +506,7 @@ export function Playground() {
       seat.current = joined.participantCapability!;
       accept(joined, true);
       backup(joined.files, joined.id);
-      history.replaceState(null, "", "/playground#cap=" + caps.edit);
+      history.replaceState(null, "", localPath + "#cap=" + caps.edit);
       setMessage(
         "Room created for one hour. Share Edit/View deliberately; do not share Owner with an AI.",
       );
@@ -792,7 +795,7 @@ export function Playground() {
       setRoom(null);
       current.current = null;
       setConnected(false);
-      history.replaceState(null, "", "/playground");
+      history.replaceState(null, "", localPath);
       setMessage("Room closed. Your downloaded and local copies remain.");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not close.");
@@ -817,7 +820,7 @@ export function Playground() {
     setLinks({});
     setConnected(false);
     setConflict(false);
-    history.replaceState(null, "", "/playground");
+    history.replaceState(null, "", localPath);
     backup(draft.current);
     setMessage(
       "Room left. Your local draft is kept; create another room whenever you are ready.",
@@ -853,7 +856,7 @@ export function Playground() {
     setFolders(next);
     try {
       localStorage.setItem(
-        "gopherforge.playground.folders.v1",
+        storageKey("folders"),
         JSON.stringify(next),
       );
     } catch {}
@@ -1248,6 +1251,8 @@ export function Playground() {
   }
   return (
     <PlaygroundWorkbench
+      title={project?.title ?? "Go Playground"}
+      virtualDevice={project?.virtualDevice === true}
       files={files}
       active={active}
       onOpen={(path, line) => {
@@ -1255,7 +1260,7 @@ export function Playground() {
         setRevealLine(line ?? 0);
       }}
       readOnly={room?.role === "view" || secure.view?.role === "view"}
-      documentKey={secure.view?.id ?? room?.id ?? "local"}
+      documentKey={secure.view?.id ?? room?.id ?? storageScope}
       revealLine={revealLine}
       compiler={compiler}
       breakpoints={breakpoints}
@@ -1263,11 +1268,22 @@ export function Playground() {
       onClearBreakpoints={() => {
         setBreakpoints({});
         try {
-          localStorage.removeItem("gopherforge.playground.breakpoints.v1");
+          localStorage.removeItem(storageKey("breakpoints"));
         } catch {}
       }}
       onRun={(mode) => void run(mode)}
       result={localResult}
+      onDownloadCSV={(path, text) => saveBlob(text, path, "text/csv;charset=utf-8")}
+      onSaveCSV={(path, text) => {
+        try {
+          writable();
+          if (Object.hasOwn(draft.current, path)) throw new Error("A file with this name already exists. Download the CSV to keep a separate copy.");
+          replaceFiles({ ...draft.current, [path]: text }, path);
+          setMessage(`${path} saved to this project. It will be available to the next run.`);
+        } catch (e) {
+          setMessage(failure(e, "Could not save the file"));
+        }
+      }}
       sourceHash={sourceHash}
       stdin={stdin}
       onStdin={setStdin}

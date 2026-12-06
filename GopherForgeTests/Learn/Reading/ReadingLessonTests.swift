@@ -102,7 +102,8 @@ final class ReadingLessonTests: XCTestCase {
         XCTAssertEqual(GoCourseCatalog.lesson(after: "drones.telemetry-noise")?.id, "drones.pid-altitude")
         XCTAssertEqual(GoCourseCatalog.lesson(after: "drones.simulation-testing")?.id, "drones.rangefinders")
         XCTAssertEqual(GoCourseCatalog.lesson(after: "drones.gps-denied")?.id, "drones.radio-link")
-        XCTAssertNil(GoCourseCatalog.lesson(after: "drones.incident-analysis"), "A dedicated course ends inside itself")
+        XCTAssertEqual(GoCourseCatalog.lesson(after: "drones.incident-analysis")?.id, "drones.lab-sensor-trace")
+        XCTAssertNil(GoCourseCatalog.lesson(after: "drones.lab-replay-comparison"), "A dedicated course ends inside itself")
         for id in tags {
             let reading = try XCTUnwrap(ReadingLessonCatalog.reading(for: id), id)
             XCTAssertEqual(reading.conceptTag, id)
@@ -155,10 +156,10 @@ final class ReadingLessonTests: XCTestCase {
     func testBundledReadingsAreIntegratedExactlyOnceAndPreserveOriginalCourse() {
         // 182 earlier readings, 129 in the dedicated Go courses (38 of them drones), 30 in Kubernetes.
         XCTAssertEqual(ReadingLessonCatalog.all.count, 360)
-        XCTAssertEqual(GoCourseCatalog.units.count, 51)
-        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 407)
+        XCTAssertEqual(GoCourseCatalog.units.count, 52)
+        XCTAssertEqual(GoCourseCatalog.teachingLessons.count, 411)
         XCTAssertEqual(GoCourseCatalog.challenges.count, 22)
-        XCTAssertEqual(GoCourseCatalog.lessons.count, 429)
+        XCTAssertEqual(GoCourseCatalog.lessons.count, 433)
         for reading in ReadingLessonCatalog.all {
             XCTAssertEqual(GoCourseCatalog.lessons.filter { $0.id == reading.id }.count, 1, reading.id)
             XCTAssertEqual(GoCourseCatalog.unit(containing: reading.id)?.id, reading.unitID)

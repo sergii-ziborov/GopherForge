@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { appStore, lessonURL, minutes, units } from "@/lib/course";
+import { releases } from "@/lib/releases";
 import { Breadcrumbs, StructuredData } from "@/components/StructuredData";
 import {
   courseImageURL,
   courseURL,
-  specializedAvailability,
   specializedCourses,
   specializedReviewedOn,
 } from "@/lib/specialized-courses";
@@ -161,7 +161,10 @@ export default async function Course({
       <aside className="news-callout">
         <div>
           <h2>Study it on iPhone and iPad.</h2>
-          <p>{specializedAvailability}</p>
+          <p>
+            App Store {releases.public.version} offers this course as an offline
+            download. See <Link href="/downloads">packs for each app build</Link>.
+          </p>
         </div>
         <a href={appStore} className="button">
           GopherForge on the App Store →

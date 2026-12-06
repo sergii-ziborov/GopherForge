@@ -52,6 +52,11 @@ export default function Home() {
             Native encrypted rooms: App Store {releases.public.version}.{" "}
             <Link href="/guide/mcp">Connect your AI agent →</Link>
           </p>
+          <p className="small-note">
+            Try <a href="/playground/lesson/drones.architecture">a virtual flight</a>,{" "}
+            the <a href="/playground/device">Virtual Device Lab</a>, or{" "}
+            <a href="/playground/telemetry">Gin + SQLite telemetry</a>.
+          </p>
         </div>
         <div className="hero-workbench">
           <div className="window-bar">
@@ -254,12 +259,11 @@ export default function Home() {
               App Store version {releases.public.version} is available now, with
               project templates, SQLite projects, encrypted live rooms, complete
               course downloads and dedicated Gin, SQLite, blockchain, security
-              and game-development courses. Version {releases.next.version}, now
-              in App Review, makes SQLite work on iPhone and iPad devices and
-              lists a project&apos;s databases in Files. The{" "}
+              and game-development courses. Its SQLite tools include table
+              design and an editable relationships diagram. The{" "}
               <Link href="/courses/kubernetes">Kubernetes</Link> and{" "}
               <Link href="/courses/drones">Drones with Go</Link> courses are
-              free on the web now and planned for the app in 1.3.7. See{" "}
+              free on the web and available offline in the app. See{" "}
               <Link href="/updates">version history</Link>.
             </p>
           </div>

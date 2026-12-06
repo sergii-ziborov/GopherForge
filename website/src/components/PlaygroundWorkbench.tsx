@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { ProjectTree, type CreateKind } from "./ProjectTree";
 import { DatabaseView } from "./PlaygroundDatabase";
 import FlightReplay, { decodeFlight } from "./FlightReplay";
+import { VirtualDeviceBoard } from "./VirtualDeviceBoard";
 import {
   PopoverMenu,
   type MenuItem,
@@ -70,6 +71,8 @@ type Room = {
   }[];
 };
 type Props = {
+  title: string;
+  virtualDevice: boolean;
   nickname: string;
   identityRequest: { reason: string } | null;
   onIdentity: (name: string) => void;
@@ -96,6 +99,8 @@ type Props = {
   onClearBreakpoints: () => void;
   onRun: (mode: GoMode) => void;
   result: (GoResult & { source: string; mode: GoMode }) | null;
+  onDownloadCSV: (name: string, text: string) => void;
+  onSaveCSV: (name: string, text: string) => void;
   sourceHash: string;
   stdin: string;
   onStdin: (v: string) => void;
@@ -445,7 +450,7 @@ export function PlaygroundWorkbench(p: Props) {
             <SidebarIcon />
           </button>
           <div className="pg-title">
-            <h1>Go Playground</h1>
+            <h1>{p.title}</h1>
             <p>
               <span>{modulePath(p.files)}</span>
               <span>{toolchain.version}</span>
@@ -799,6 +804,16 @@ export function PlaygroundWorkbench(p: Props) {
                         recording={f.recording}
                       />
                     ))}
+                  {p.virtualDevice && !running && (
+                    <VirtualDeviceBoard key={p.result?.durationMs} csv={p.result?.csv?.["virtual-device.csv"]} />
+                  )}
+                  {!running && Object.entries(p.result?.csv ?? {}).map(([name, text]) => (
+                    <div className="pg-shared-result" key={name}>
+                      <strong>{name}</strong>{" "}
+                      <button className="pg-btn" onClick={() => p.onDownloadCSV(name, text)}>Download CSV</button>{" "}
+                      <button className="pg-btn" disabled={locked || Boolean(p.room) || Boolean(p.secure)} onClick={() => p.onSaveCSV(name, text)}>Save to project</button>
+                    </div>
+                  ))}
                   <pre
                     aria-label="Program output"
                     className={

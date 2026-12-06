@@ -3,6 +3,8 @@ import SwiftUI
 struct ReadingLessonSections: View {
     let reading: ReadingLesson
     let tint: Color
+    var runnableSource: String? = nil
+    var onOpenProject: (() -> Void)? = nil
 
     private func kind(for language: String?) -> SourceFileKind {
         switch language {
@@ -31,6 +33,9 @@ struct ReadingLessonSections: View {
                     if let code = section.code {
                         CodeBlock(title: "Worked example · \(section.language ?? "text")",
                                   code: code, fileKind: kind(for: section.language))
+                        if code == runnableSource, let onOpenProject {
+                            Button("Open lesson project", systemImage: "hammer", action: onOpenProject)
+                        }
                     }
                     if let walkthrough = section.walkthrough { LearningProse(text: walkthrough) }
                 }

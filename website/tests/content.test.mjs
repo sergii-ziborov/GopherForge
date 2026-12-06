@@ -174,6 +174,7 @@ test("dedicated courses cover their units, link real lessons and match the app c
     build63.find((c) => c.id === "drones")?.fileName,
     "drones-2026-12-01.1.gfcourse.json",
   );
+  const build65 = await read("../src/content/course-downloads-1.3.9-65.json");
   const { directions } = await import("../src/lib/course-map.ts");
   assert.deepEqual(
     data.courses.map((c) => c.id),
@@ -219,6 +220,7 @@ test("dedicated courses cover their units, link real lessons and match the app c
     ...build59,
     ...build61,
     ...build63,
+    ...build65,
     ...catalog,
   ]) {
     const file = (name) =>

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "samples": [
+    {
+      "ms": 0,
+      "tempC": 21.5,
+      "humidityPct": 48,
+      "lux": 400
+    },
+    {
+      "ms": 10,
+      "button": true,
+      "tempC": 21.7,
+      "humidityPct": 48,
+      "lux": 410
+    },
+    {
+      "ms": 16,
+      "tempC": 21.8,
+      "humidityPct": 48,
+      "lux": 419
+    },
+    {
+      "ms": 22,
+      "button": true,
+      "adc": 700,
+      "tempC": 21.9,
+      "humidityPct": 48,
+      "lux": 425
+    },
+    {
+      "ms": 56,
+      "button": true,
+      "adc": 710,
+      "tempC": 22,
+      "humidityPct": 49,
+      "lux": 430
+    },
+    {
+      "ms": 120,
+      "adc": 600,
+      "frameError": true
+    }
+  ]
+}

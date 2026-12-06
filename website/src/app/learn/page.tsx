@@ -51,12 +51,10 @@ export default function Learn() {
           Gin, SQLite, Kubernetes, drones, blockchain, security and game
           development are <Link href="/courses">dedicated courses</Link> of
           their own; the production system-design units remain part of the Go
-          course. App Store {releases.public.version} includes complete course
-          downloads, Continue and the Gin, SQLite, blockchain, security and
-          game-development courses; the Kubernetes and Drones with Go downloads
-          are planned for 1.3.7. See <Link href="/updates">version history</Link>{" "}
-          for release status. Continue saves your lesson and section in this browser. Web
-          and app progress are stored separately.
+          course. App Store {releases.public.version} offers{" "}
+          <Link href="/downloads">complete offline course downloads</Link>.
+          Continue saves your lesson and section in this browser. Web and app
+          progress are stored separately.
         </p>
       </header>
       <StructuredData

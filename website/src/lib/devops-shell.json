@@ -2,10 +2,10 @@
   "source": "packages/devops-shell (scripts/prepare_devops_shell.py)",
   "go": "1.27.3",
   "parser": "mvdan.cc/sh/v3@v3.14.1",
-  "sourceSHA256": "115ad8dc94b61863cc361ff458f681af5bd5141ed75c5946d5421f0f2def9abf",
-  "url": "/devops/shell-7113d7574f3723ad.gz",
-  "sha256": "7113d7574f3723ad2ab4d10047aec96178aed6571ab1ac5b8f0ba16601dd8b7f",
-  "bytes": 4301514,
-  "expandedSHA256": "7cc31e4d9a530c5eef5e6e4ba38da22d6e868c89581d69aa46d065035b03c9d4",
-  "expandedBytes": 17002697
+  "sourceSHA256": "e17db36882e52f7fc8d861330d1dfe8ed9f79b11dd8b19ff71a4298825af0cec",
+  "url": "/devops/shell-86a207ec4af6b3c8.gz",
+  "sha256": "86a207ec4af6b3c8fdfb1e60b4139664907b35443d152696aa1d0b142c4b7828",
+  "bytes": 4301521,
+  "expandedSHA256": "c5480eaaaee56de53a50993194f27bd1731131784f10394438a586888230d565",
+  "expandedBytes": 17002723
 }

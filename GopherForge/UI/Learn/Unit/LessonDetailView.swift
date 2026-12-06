@@ -13,8 +13,12 @@ struct LessonDetailView: View {
     @State private var showsFailureHelp = false
     @State private var confirmsDraftReset = false
     @State private var showsPredictionAnswer = false
+    @State private var openingProject = false
+    @State private var projectOpenFailed = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(LearnProgress.self) private var progress
+    @Environment(WorkspaceModel.self) private var workspace
+    @Environment(AppNavigation.self) private var navigation
 
     init(lesson: Lesson) {
         self.lesson = lesson
@@ -49,7 +53,9 @@ struct LessonDetailView: View {
                 }
 
                 if let reading = ReadingLessonCatalog.reading(for: lesson.id) {
-                    ReadingLessonSections(reading: reading, tint: tint)
+                    let source = droneSource(in: reading)
+                    ReadingLessonSections(reading: reading, tint: tint, runnableSource: source,
+                                          onOpenProject: source.map { code in { openProject(source: code, simulator: true) } })
                 }
 
                 if let guide {
@@ -75,7 +81,7 @@ struct LessonDetailView: View {
                 if lesson.requiresCompiler { draftControls }
                 taskSection
 
-                if case .compile = lesson.task {
+                if case .compile = lesson.task, lesson.testExercise == nil {
                     NavigationLink {
                         LessonCheckExperimentView(lesson: lesson, source: model.editorText)
                             .onAppear { model.noteHintRead() }
@@ -138,6 +144,9 @@ struct LessonDetailView: View {
                     onRealize: realizeAndCheck
                 )
             }
+        }
+        .alert("Could not open the workspace project", isPresented: $projectOpenFailed) {
+            Button("OK", role: .cancel) {}
         }
         .confirmationDialog("Start a new attempt with the current starter?", isPresented: $confirmsDraftReset, titleVisibility: .visible) {
             Button("Reset this draft", role: .destructive) { model.resetDraft(); Task { await model.saveDraft() } }
@@ -393,14 +402,53 @@ struct LessonDetailView: View {
                 }
             }
         case .compile:
-            LessonSection(title: "Edit until the hidden test passes", systemImage: "hammer", tint: tint) {
+            LessonSection(title: lesson.testExercise == nil ? "Edit until the hidden test passes" : "Write the test", systemImage: "hammer", tint: tint) {
                 LessonEditorCard(
                     text: $model.editorText,
+                    fileName: lesson.editorFile,
                     canCheck: model.canCheck,
                     isChecking: model.isChecking,
                     onCheck: check
                 )
+                if let exercise = lesson.testExercise {
+                    DisclosureGroup("Read main.go") {
+                        CodeBlock(title: "main.go", code: exercise.implementation)
+                    }
+                }
+                if let publicTest = lesson.publicTest {
+                    Button("Open lab in workspace", systemImage: "hammer") {
+                        openProject(source: model.editorText, simulator: false)
+                    }
+                    DisclosureGroup("Read practice_test.go") {
+                        CodeBlock(title: "practice_test.go", code: publicTest)
+                    }
+                }
             }
+        }
+    }
+
+    private func droneSource(in reading: ReadingLesson) -> String? {
+        guard lesson.id.hasPrefix("drones.") else { return nil }
+        return reading.sections.first { section in
+            section.language == "go" && section.code?.hasPrefix("package main\n") == true &&
+                section.code?.contains("func main()") == true && section.code?.contains("\"gopherforge.app/drone\"") == true
+        }?.code
+    }
+
+    private func openProject(source: String, simulator: Bool) {
+        guard !openingProject else { return }
+        openingProject = true
+        var files = ["main.go": source, "go.mod": GoLanguage.module("lesson")]
+        if simulator {
+            let drone = ProjectTemplate.droneFlight.project(named: lesson.title)
+            files.merge(drone.files.filter { $0.key == "go.mod" || $0.key.hasPrefix("vendor/") }) { _, bundled in bundled }
+        }
+        if let publicTest = lesson.publicTest { files["practice_test.go"] = publicTest }
+        let starter = GopherForgeProject(name: lesson.title, files: files, entryFile: "main.go", provenance: .lesson(id: lesson.id))
+        Task {
+            defer { openingProject = false }
+            if await workspace.openLessonProject(starter) { navigation.section = .build }
+            else { projectOpenFailed = true }
         }
     }
 }

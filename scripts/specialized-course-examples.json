@@ -379,19 +379,19 @@
     "tags store failing -> 503 {\"error\":\"related data unavailable\"}"
   ],
   "gin.response-cache": [
-    "first         200 MISS   age=0  handler calls=1",
+    "first         200 MISS   age=-  handler calls=1",
     "reordered     200 HIT    age=10 handler calls=1",
     "bearer        200 BYPASS age=-  handler calls=2",
     "cookie        200 BYPASS age=-  handler calls=3",
     "utm param     200 BYPASS age=-  handler calls=4",
     "If-None-Match 304 HIT    age=10 handler calls=4",
     "POST /articles 201",
-    "after write   200 MISS   age=0  handler calls=5",
+    "after write   200 MISS   age=-  handler calls=5",
     "  new body: {\"page\":\"1\",\"sort\":\"new\",\"version\":2}",
-    "after TTL     200 MISS   age=0  handler calls=6",
+    "after TTL     200 MISS   age=-  handler calls=6",
     "write during a fill: in-flight {\"page\":\"4\",\"sort\":\"new\",\"version\":2}",
     "  next GET MISS {\"page\":\"4\",\"sort\":\"new\",\"version\":3}",
-    "5 concurrent misses, singleflight: handler calls=1 identical bodies=true",
+    "5 concurrent misses, coalesced: handler calls=1 identical bodies=true",
     "5 concurrent misses, no coalescing: handler calls=5 identical bodies=true"
   ],
   "gin.streaming-import": [
@@ -2125,7 +2125,7 @@
     "    -> 200 {\"id\":\"m3\",\"target\":[130,20],\"alt\":20,\"hover\":5,\"state\":\"flying\",\"drone\":\"alpha\",\"phase\":\"outbound\",\"pos\":[61.8,9.4,20],\"battery\":86}",
     "  69.8 s  m3 flying   -> failed   link lost for 5 s: return to home",
     "GET /missions/m3",
-    "    -> 200 {\"id\":\"m3\",\"target\":[130,20],\"alt\":20,\"hover\":5,\"state\":\"failed\",\"drone\":\"alpha\",\"phase\":\"outbound\",\"pos\":[-0.2,0,0],\"battery\":75,\"reason\":\"link lost for 5 s: return to home\"}",
+    "    -> 200 {\"id\":\"m3\",\"target\":[130,20],\"alt\":20,\"hover\":5,\"state\":\"failed\",\"drone\":\"alpha\",\"phase\":\"outbound\",\"pos\":[130.5,20,20],\"battery\":84,\"reason\":\"link lost for 5 s: return to home\"}",
     "flight recorded: 120.2 s · alpha landed at (-0.2, 0.0, 0.0), battery 75% · bravo landed at (6.0, -0.1, 0.0), battery 88% (flight.gfflight)"
   ],
   "drones.property-testing": [

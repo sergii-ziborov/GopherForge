@@ -18,4 +18,6 @@ What is not guaranteed:
 
 The source debugger stops at instrumented checkpoints and is intentionally limited to supported own-source operations. That is not a universal engine interruption facility. Settings states these boundaries. Do not promote source instrumentation, async timeout races or detached Tasks as a complete runtime watchdog.
 
-A future Stop must be tested against CPU-only loops, output loops, file-writing loops, recursive code, repeated Stop/restart and recovery of subsequent jobs. A future quota must reject writes before they exceed its storage budget and report the reason. Public browser arbitrary execution additionally requires a disposable Worker with demonstrated termination/recovery, separate from native QA. Those gates have not passed and no public browser runner is enabled by this audit checkpoint.
+Browser Playground runs in a disposable worker. Stop terminates that worker, and ordinary execution has a 30-second deadline. The next Run creates a new worker and reads the saved browser draft. Browser execution also checks guest writes against a 4 MiB write budget. These limits apply to the browser runner.
+
+A native interruption and write quota still need device verification with CPU-only loops, output loops, file-writing loops, recursive code and subsequent runs after repeated Stop and restart.

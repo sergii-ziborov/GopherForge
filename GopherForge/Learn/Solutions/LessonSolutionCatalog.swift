@@ -18,6 +18,7 @@ enum LessonSolutionCatalog {
             ?? typesAndGenerics[lessonID]
             ?? rest[lessonID]
             ?? tour[lessonID]
+            ?? CourseUnitDronesLabs.solutions[lessonID]
     }
 
     /// Lesson identifiers this catalog answers.
@@ -27,6 +28,7 @@ enum LessonSolutionCatalog {
             .union(typesAndGenerics.keys)
             .union(rest.keys)
             .union(tour.keys)
+            .union(CourseUnitDronesLabs.solutions.keys)
     }
 
     // MARK: - Core

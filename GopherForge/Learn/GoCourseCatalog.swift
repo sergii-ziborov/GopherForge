@@ -154,6 +154,7 @@ enum GoCourseCatalog {
         ReadingLessonCatalog.unit("drones-operations", title: "Operations: links, logs, rules and fleets in service",
             summary: "Radio range and link loss, flight logs and anomaly rules, energy planning, preflight checks as code, Remote ID, strategic deconfliction, a fleet backend, property-based flight tests and incident analysis.",
             note: "Rules differ by country and change: check your aviation authority before you fly. Lessons cite the FAA and EASA pages they rely on and describe the rest as principles."),
+        CourseUnitDronesLabs.unit,
     ]
 
     #else

@@ -143,6 +143,35 @@ test("a drone flight runs in the browser and its recording comes back for the re
   assert.equal(tested.flights, undefined, "tests do not produce replays");
 });
 
+test("the Flight Logs program returns CSV and the saved bytes work on the next run", async () => {
+  const read = async (path) => JSON.parse(await readFile(new URL(path, import.meta.url), "utf8"));
+  const [{ templates }, curriculum] = await Promise.all([
+    read("../src/content/playground-templates.json"), read("../src/content/course.json"),
+  ]);
+  const template = templates.find(({ id }) => id === "drone-flight");
+  const lesson = curriculum.flatMap(({ lessons }) => lessons).find(({ id }) => id === "drones.flight-logs");
+  const section = lesson.reading.sections.find(({ code }) => code?.includes('os.WriteFile("flight-log.csv"'));
+  const files = Object.fromEntries(Object.entries(template.files).filter(([path]) =>
+    path === "go.mod" || path.startsWith("vendor/"),
+  ));
+  const engine = new GoBrowser(manifest, (asset) => readFile(new URL("../public" + asset.url, import.meta.url)), () => {});
+  const run = await engine.perform({ ...files, "main.go": section.code }, "run", "");
+  assert.equal(run.exitCode, 0, run.stderr);
+  assert.ok(run.flights?.["flight.gfflight"]);
+  const csv = run.csv?.["flight-log.csv"];
+  assert.match(csv, /^t,x,y,z,gps_x,gps_y,gps_z,baro,battery,mode\n/);
+  const rows = csv.trimEnd().split("\n");
+  assert.ok(rows.length > 100);
+  const replay = await engine.perform({
+    "go.mod": "module logs\n\ngo 1.27\n",
+    "flight-log.csv": csv,
+    "main.go": 'package main\nimport("encoding/csv";"os";"fmt")\nfunc main(){f,e:=os.Open("flight-log.csv");if e!=nil{panic(e)};defer f.Close(); rows,e:=csv.NewReader(f).ReadAll();if e!=nil{panic(e)};fmt.Println(len(rows))}',
+  }, "run", "");
+  assert.equal(replay.exitCode, 0, replay.stderr);
+  assert.equal(replay.stdout.trim(), String(rows.length));
+  assert.equal(replay.csv, undefined, "unchanged input is not collected as a new artifact");
+});
+
 test("project ZIP round trips and file operations reject collisions and unsafe or oversized paths", () => {
   assert.deepEqual(
     importSource(exportSource(examples.multi.files), "project.zip"),
@@ -196,4 +225,23 @@ test("relay accepts the actual loopback preview origin and rejects unrelated ori
       ),
     /origin/,
   );
+});
+
+test("the shared virtual device project reads an edited scenario and returns real board states", async () => {
+  const files = JSON.parse(await readFile(new URL("../src/content/virtual-device.json", import.meta.url), "utf8"));
+  const project = new URL("../../docs/examples/virtual-device/", import.meta.url);
+  for (const [name, text] of Object.entries(files))
+    assert.equal(text, await readFile(new URL(name, project), "utf8"));
+  const engine = new GoBrowser(manifest, (asset) => readFile(new URL("../public" + asset.url, import.meta.url)), () => {});
+  files["device-scenario.json"] = JSON.stringify({ version: 1, samples: [
+    { ms: 0, tempC: 17, humidityPct: 42, lux: 100 },
+    { ms: 15, button: true, tempC: 19, humidityPct: 51, lux: 101 },
+    { ms: 45, button: true, adc: 740, frameError: true },
+  ]});
+  const run = await engine.perform(files, "run", "");
+  assert.equal(run.exitCode, 0, run.stderr);
+  const rows = run.csv?.["virtual-device.csv"]?.trim().split("\n");
+  assert.equal(rows?.length, 4);
+  assert.equal(rows[2], "15,true,false,false,0,19.00,51.00,101,i2c-ok");
+  assert.equal(rows[3], "45,true,true,true,740,19.00,51.00,101,i2c-frame-error");
 });

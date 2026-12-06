@@ -92,21 +92,13 @@ enum CourseUnitModules {
         explanation: """
         A test is a function such as `func TestParse(t *testing.T)` in a file ending `_test.go`. It can use the production package name, or a package name ending `_test` to exercise the exported API from outside the package.
 
-        A table-driven test keeps cases in data and the assertion in code. `t.Run` gives each case a separate name in the result stream. No external test framework is required.
+        In `learner_test.go`, add cases for a value inside the range, one below it, and one above it. Run each case with `t.Run`, call the provided `Clamp`, and compare its result with `want`. Use `t.Errorf` to report a mismatch.
+
+        Check first runs your test against the reference implementation, then against two versions with broken bounds. A good test passes against the reference and catches both bugs. You can read the supplied `main.go` below.
         """,
         conceptTags: [GoConcept.stdlibTesting],
         task: .compile(
             starter: """
-            package main
-
-            // Clamp returns value limited to the range low..high.
-            func Clamp(value, low, high int) int {
-            \treturn value
-            }
-
-            func main() {}
-            """,
-            hiddenTest: """
             package main
 
             import "testing"
@@ -117,31 +109,52 @@ enum CourseUnitModules {
             \t\tvalue, low, high, want int
             \t}{
             \t\t{"inside", 5, 0, 10, 5},
-            \t\t{"below", -3, 0, 10, 0},
-            \t\t{"above", 42, 0, 10, 10},
+            \t\t// Add cases below and above the allowed range.
             \t}
             \tfor _, c := range cases {
             \t\tt.Run(c.name, func(t *testing.T) {
-            \t\t\tif got := Clamp(c.value, c.low, c.high); got != c.want {
-            \t\t\t\tt.Errorf("Clamp(%d) = %d, want %d", c.value, got, c.want)
-            \t\t\t}
+            \t\t\t// Call Clamp and compare its result with c.want.
             \t\t})
             \t}
             }
+            """,
+            hiddenTest: """
+            package main
+
+            import "testing"
+
+            var _ func(*testing.T) = TestClamp
             """
         ),
-        idiomaticSolution: """
+        idiomaticSolution: nil,
+        testExercise: .init(
+            implementation: clamp(lower: "low", upper: "high"),
+            testName: "TestClamp",
+            variants: [
+                .init(description: "values below the lower bound are returned unchanged.", source: clamp(lower: "value", upper: "high")),
+                .init(description: "values above the upper bound are returned unchanged.", source: clamp(lower: "low", upper: "value")),
+            ]
+        )
+    )
+
+    private static func clamp(lower: String, upper: String) -> String {
+        """
+        package main
+
+        // Clamp returns value limited to the range low..high.
         func Clamp(value, low, high int) int {
         \tif value < low {
-        \t\treturn low
+        \t\treturn \(lower)
         \t}
         \tif value > high {
-        \t\treturn high
+        \t\treturn \(upper)
         \t}
         \treturn value
         }
+
+        func main() {}
         """
-    )
+    }
 }
 
 #endif

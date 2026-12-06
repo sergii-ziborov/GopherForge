@@ -20,6 +20,9 @@ const course = JSON.parse(
     "utf8",
   ),
 );
+const { courses: dedicatedCourses } = JSON.parse(
+  await readFile(new URL("../src/content/specialized-courses.json", import.meta.url), "utf8"),
+);
 const posts = JSON.parse(
   await readFile(new URL("../src/content/posts.json", import.meta.url), "utf8"),
 );
@@ -38,6 +41,9 @@ const feed = JSON.parse(
     "utf8",
   ),
 );
+const { templates } = JSON.parse(
+  await readFile(new URL("../src/content/playground-templates.json", import.meta.url), "utf8"),
+);
 const paths = [
   "/news",
   "/news/feed",
@@ -48,6 +54,8 @@ const paths = [
   ...course.map((u) => `/learn/units/${u.id}`),
   "/",
   "/learn",
+  "/courses",
+  ...dedicatedCourses.map(({ id }) => `/courses/${id}`),
   "/interview",
   ...interview.questions.map((q) => `/interview/${q.id}`),
   "/architectures",
@@ -57,6 +65,11 @@ const paths = [
   "/downloads",
   "/guide/mcp",
   "/playground",
+  "/playground/device",
+  "/playground/telemetry",
+  "/terminal",
+  "/templates",
+  ...templates.map(({ id }) => `/templates/${id}`),
   ...Array.from({ length: newsPageCount(news.length) }, (_, i) =>
     newsPageURL(i + 1),
   ),
@@ -74,6 +87,10 @@ async function worker() {
     const r = await fetch(base + path);
     assert.equal(r.status, 200, path);
     assert.equal(r.headers.get("x-content-type-options"), "nosniff", path);
+    if (path === "/playground" || path.startsWith("/playground/")) {
+      assert.equal(r.headers.get("cross-origin-opener-policy"), "same-origin", path);
+      assert.equal(r.headers.get("cross-origin-embedder-policy"), "require-corp", path);
+    }
     const text = await r.text();
     assert.match(text, /<h1[ >]/, path);
     assert.match(text, /<title>/, path);
@@ -81,6 +98,29 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 4 }, worker));
+
+const lessonProjects = new Set([...html.values()].flatMap((text) =>
+  [...text.matchAll(/href="(\/playground\/lesson\/[a-z0-9.-]+)"/g)].map((match) => match[1]),
+));
+assert.ok(lessonProjects.has("/playground/lesson/drones.architecture"));
+assert.ok(lessonProjects.has("/playground/lesson/drones.lab-flight-recorder"));
+paths.push(...lessonProjects);
+await Promise.all(Array.from({ length: 4 }, worker));
+
+for (const dedicated of dedicatedCourses) {
+  const ids = dedicated.units.flatMap((id) =>
+    course.find((unit) => unit.id === id).lessons.map((lesson) => lesson.id),
+  );
+  const navigation = (id) => {
+    const match = html.get(`/learn/${id}`).match(/<nav[^>]+aria-label="Adjacent lessons"[^>]*>(.*?)<\/nav>/s);
+    assert.ok(match, id);
+    return match[1];
+  };
+  assert.doesNotMatch(navigation(ids[0]), /Previous/, dedicated.id);
+  assert.doesNotMatch(navigation(ids.at(-1)), /<small>Next/, dedicated.id);
+  assert.ok(navigation(ids[0]).includes(`/learn/${ids[1]}`), dedicated.id);
+  assert.ok(navigation(ids.at(-1)).includes(`/courses/${dedicated.id}"`), dedicated.id);
+}
 // The live community feed can advance beyond the bundled seed between releases.
 // Resolve those links as real pages before checking the complete internal graph.
 const liveFeedRoutes = new Set(
@@ -103,7 +143,7 @@ for (const path of liveFeedRoutes) {
 const broken = [];
 const downloads = new Set();
 for (const [path, text] of html)
-  for (const m of text.matchAll(/href="(\/[^"<>]*)"/g)) {
+  for (const m of text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").matchAll(/<a\b[^>]*\bhref="(\/[^"<>]*)"/g)) {
     const url = new URL(m[1].replaceAll("&amp;", "&"), base);
     if (
       url.pathname.startsWith("/_next/") ||
@@ -113,7 +153,7 @@ for (const [path, text] of html)
       url.pathname.includes("opengraph-image")
     )
       continue;
-    if (url.pathname.startsWith("/downloads/")) {
+    if (url.pathname.startsWith("/downloads/") || url.pathname.startsWith("/devops/")) {
       downloads.add(url.pathname);
       continue;
     }

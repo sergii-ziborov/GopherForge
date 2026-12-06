@@ -481,7 +481,7 @@ func (s *Shell) curlWith(w *World, from *Object, cmd string, args []string) (out
 		if !silent || showError {
 			lines := strings.SplitN(r.Err, "\n", 2)
 			errText = fmt.Sprintf("curl: (%d) %s\n", r.Exit, lines[0])
-			if len(lines) > 1 && from == nil {
+			if len(lines) > 1 && (from == nil || verbose) {
 				errText += lines[1] + "\n"
 			}
 		}

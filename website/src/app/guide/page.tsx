@@ -101,8 +101,8 @@ export default function AppGuide() {
             and game-development courses are available. Go 1.27.1 runs locally
             in the app and browser. <Link href="/updates">Release details →</Link>{" "}
             Web rooms include nicknames, visible cursors and change history.
-            Native {releases.next.version} ({releases.next.build}), in App
-            Review, makes SQLite work on devices and lists databases in Files.
+            The native Files panel lists project databases. Open a database to
+            design its tables and edit relationships in the diagram.
           </p>
         </div>
       </header>

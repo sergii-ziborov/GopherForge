@@ -3,6 +3,7 @@ import SwiftUI
 /// Embedded: the lesson owns vertical scrolling. Expanded: the editor owns it.
 struct LessonEditorCard: View {
     @Binding var text: String
+    var fileName = "main.go"
     let canCheck: Bool
     let isChecking: Bool
     let onCheck: () -> Void
@@ -11,7 +12,7 @@ struct LessonEditorCard: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Label("main.go", systemImage: "doc.text")
+                Label(fileName, systemImage: "doc.text")
                     .font(.caption.monospaced().weight(.semibold))
                 Spacer()
                 Button {
@@ -35,7 +36,7 @@ struct LessonEditorCard: View {
                 SyntaxCodeEditor(text: $text, fileKind: .go, fontSize: 14)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color(.systemBackground))
-                    .navigationTitle("main.go")
+                    .navigationTitle(fileName)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {

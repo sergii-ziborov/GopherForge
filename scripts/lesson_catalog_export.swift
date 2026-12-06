@@ -43,7 +43,14 @@ enum GoLanguage { static func module(_ name:String)->String { "module \(name)\n\
         d["reading"] = content
        }
       }
-     case let .compile(starter,test): d["kind"]="compile";d["source"]=starter;_ = test
+     case let .compile(starter, _):
+      d["kind"] = "compile"
+      d["source"] = starter
+      if let test = l.publicTest { d["practiceTest"] = test }
+      if let exercise = l.testExercise {
+       d["sourceFile"] = l.editorFile
+       d["referenceSource"] = exercise.implementation
+      }
      case let .predict(source,question,answer): d["kind"]="predict";d["source"]=source;d["question"]=question;_ = answer
      case let .guidedTyping(target):d["kind"]="read";d["source"]=target
      case let .fillGaps(template,blanks):d["kind"]="gaps";d["source"]=template;d["blanks"]=blanks

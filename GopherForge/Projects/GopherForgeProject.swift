@@ -58,6 +58,10 @@ struct GopherForgeProject: Codable, Equatable, Sendable {
                 reference: "example:\(id)", commit: nil, importedAt: date
             )
         }
+
+        static func lesson(id: String) -> Provenance {
+            Provenance(source: .template, owner: nil, repository: nil, reference: "lesson:\(id)", commit: nil, importedAt: Date())
+        }
     }
 
     let name: String

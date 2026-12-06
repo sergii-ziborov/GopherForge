@@ -1,17 +1,10 @@
 {
-  "checkedOn": "2026-12-03",
+  "checkedOn": "2026-12-06",
   "public": {
-    "version": "1.3.7",
-    "build": 63,
-    "status": "Available on the App Store",
-    "verificationPath": "docs/releases/1.3.7-store-public-20261203.json"
-  },
-  "next": {
     "version": "1.3.8",
     "build": 64,
-    "status": "In App Review",
-    "reviewSubmitted": true,
-    "released": false
+    "status": "Available on the App Store",
+    "verificationPath": "website/src/content/app-store-2026-12-06.json"
   },
   "toolchain": "Go 1.27.1",
   "priceUSD": "6.99",
@@ -22,13 +15,13 @@
     "status": "Internal QA TestFlight"
   },
   "curriculum": {
-    "version": "1.3.7",
-    "status": "Available on the web and in the App Store app"
+    "version": "Web",
+    "status": "Online curriculum"
   },
   "previousCandidate": {
     "version": "1.3.7",
     "build": 62,
     "status": "Superseded by 1.3.7 (63)"
   },
-  "websiteUpdatedOn": "2026-12-03"
+  "websiteUpdatedOn": "2026-12-06"
 }

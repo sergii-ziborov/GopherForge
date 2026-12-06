@@ -144,46 +144,22 @@ test("full external seed carries attribution, code and publication dates without
     );
   }
 });
-test("sync release record separates the public version from the next native update", async () => {
+test("web curriculum, App Store and internal TestFlight have distinct release records", async () => {
   const r = await read("../src/content/releases.json"),
     c = await read("../src/content/course-version.json");
   assert.equal(c.publicAppVersion, r.public.version);
-  assert.equal(
-    c.appVersion,
-    r.curriculum.version + " — " + r.curriculum.status,
-  );
-  if (r.next.reviewSubmitted === true) {
-    const review = await read(
-      `../../docs/releases/${r.next.version}-build${r.next.build}-submission.json`,
-    );
-    assert.equal(r.next.version, review.version);
-    assert.equal(r.next.build, Number(review.build));
-    // MANUAL keeps an approved build unreleased until the owner publishes it.
-    assert.ok(["AFTER_APPROVAL", "MANUAL"].includes(review.releaseType));
-  } else {
-    assert.equal(r.next.reviewSubmitted, false);
-  }
-  if (r.public.verificationPath) {
-    const verified = await read(`../../${r.public.verificationPath}`);
-    assert.equal(verified.version, r.public.version);
-    assert.equal(verified.storefront, "US");
-    assert.equal(String(verified.price), r.priceUSD);
-    const submitted = await read(`../../${verified.buildEvidence}`);
-    assert.equal(submitted.version, r.public.version);
-    assert.equal(Number(submitted.build), r.public.build);
-  } else {
-    const receipt = await read(
-      `../../docs/releases/${r.public.version}-build${r.public.build}-release.json`,
-    );
-    assert.equal(r.public.version, receipt.version);
-    assert.equal(r.public.build, Number(receipt.build));
-    assert.equal(receipt.state, "READY_FOR_SALE");
-  }
-  assert.ok(
-    r.next.released
-      ? r.next.build === r.public.build
-      : r.next.build > r.public.build,
-  );
+  assert.equal(c.appVersion, r.curriculum.version + " — " + r.curriculum.status);
+  const verified = await read(`../../${r.public.verificationPath}`);
+  assert.equal(verified.version, r.public.version);
+  assert.equal(verified.storefront, "US");
+  assert.equal(String(verified.price), r.priceUSD);
+  assert.equal(verified.archiveBuild, r.public.build);
+  assert.ok(r.beta.build > r.public.build);
+  assert.match(r.beta.status, /TestFlight/);
+  const store = await read(`../src/content/${verified.pinnedCatalog}`);
+  const beta = await read(`../src/content/course-downloads-${r.beta.version}-${r.beta.build}.json`);
+  assert.equal(store.find(({id}) => id === "drones").teachingCount, 19);
+  assert.equal(beta.find(({id}) => id === "drones").teachingCount, 38);
 });
 
 test("October additions fill unused editions without inventing publication dates", async () => {

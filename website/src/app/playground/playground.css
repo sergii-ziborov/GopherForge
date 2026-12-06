@@ -2273,3 +2273,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+.pg-device-board input[type="range"] {
+  display: block;
+  width: min(100%, 24rem);
+  margin-block: 0.4rem 1rem;
+}
+
+.pg-device-board dl {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) 1fr;
+  gap: 0.35rem 1rem;
+  margin-block: 0.6rem;
+}
+
+.pg-device-board dd {
+  margin: 0;
+}

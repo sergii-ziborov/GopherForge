@@ -7,7 +7,6 @@ export type SpecializedCourse = (typeof data.courses)[number] & {
 };
 
 export const specializedReviewedOn = data.reviewedOn;
-export const specializedAvailability = data.appAvailability;
 
 export const specializedCourses: SpecializedCourse[] = data.courses.map(
   (course) => {

@@ -12,10 +12,12 @@ import { Prose } from "@/components/Prose";
 import { Quiz } from "@/components/Quiz";
 import { LessonProgress } from "@/components/LessonProgress";
 import { LessonVisual } from "@/components/LessonVisual";
+import { droneLessonProject, droneLessonURL } from "@/lib/lesson-projects";
 import {
   courseForLesson,
   courseImageURL,
   courseURL,
+  specializedUnitIDs,
 } from "@/lib/specialized-courses";
 export function generateStaticParams() {
   return lessons.map((l) => ({ id: l.id }));
@@ -59,12 +61,15 @@ export default async function LessonPage({
   const { id } = await params;
   const l = lessonByID.get(id);
   if (!l) notFound();
-  const index = lessons.findIndex((x) => x.id === id);
-  const prev = lessons[index - 1],
-    next = lessons[index + 1];
-  const guide = l.reading?.designGuide;
-  const relatedArticles = newsForLesson(l.id);
   const course = courseForLesson(id);
+  const path = course
+    ? course.courseUnits.flatMap((unit) => unit.lessons)
+    : lessons.filter((lesson) => !specializedUnitIDs.has(lesson.unitID));
+  const index = path.findIndex((lesson) => lesson.id === id);
+  const prev = path[index - 1], next = path[index + 1];
+  const guide = l.reading?.designGuide;
+  const project = droneLessonProject(l);
+  const relatedArticles = newsForLesson(l.id);
   const unitPath = {
     "@type": "LearningResource",
     learningResourceType: "Learning path",
@@ -215,6 +220,9 @@ export default async function LessonPage({
               <h2>{s.title}</h2>
               <Prose>{s.body}</Prose>
               {s.code ? <Code code={s.code} language={s.language} /> : null}
+              {project?.index === i ? (
+                <p><a className="button" href={droneLessonURL(id)}>Open lesson project in Playground</a></p>
+              ) : null}
               {s.walkthrough ? (
                 <div className="walkthrough">
                   <strong>Read the code</strong>
@@ -230,15 +238,32 @@ export default async function LessonPage({
                 ? "Read and predict"
                 : "Work through the exercise"}
             </h2>
+            {l.sourceFile ? <h3>{l.sourceFile}</h3> : null}
             {l.source ? <Code code={l.source} /> : null}
+            {l.practiceTest && project ? (
+              <>
+                <p><a className="button" href={droneLessonURL(id)}>Open lab in Playground</a></p>
+                <details>
+                  <summary>Read practice_test.go</summary>
+                  <Code code={l.practiceTest} />
+                </details>
+              </>
+            ) : null}
+            {l.referenceSource ? (
+              <details>
+                <summary>Read main.go</summary>
+                <Code code={l.referenceSource} />
+              </details>
+            ) : null}
             {l.question ? <Prose>{l.question}</Prose> : null}
             <div className="walkthrough">
               <strong>Try it yourself</strong>
               <p>
-                Trace each value and write down your reasoning. Copy the source
-                into GopherForge or your local Go environment to compile and
-                check it. This web page does not execute your code or send it to
-                a compiler service.
+                {l.sourceFile
+                  ? "Open the exercise in GopherForge to check your test against both incorrect implementations. To try the reference locally, save both files in the same Go module and run go test."
+                  : l.practiceTest
+                    ? "Run Test in Playground for the public fixture. On iPhone and iPad, Check also runs independent fixtures."
+                    : "Trace each value and write down your reasoning. Copy the source into GopherForge or your local Go environment to compile and check it."}
               </p>
             </div>
           </section>
@@ -298,7 +323,7 @@ export default async function LessonPage({
               {next.title}
             </Link>
           ) : (
-            <Link href="/learn">Back to the course →</Link>
+            <Link href={course ? courseURL(course.id) : "/learn"}>Back to the course →</Link>
           )}
         </nav>
       </article>

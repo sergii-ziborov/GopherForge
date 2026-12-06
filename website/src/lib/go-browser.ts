@@ -21,6 +21,7 @@ export type GoResult = {
   databases?: Record<string, Uint8Array>;
   /** Flights the program recorded with gopherforge.app/drone (*.gfflight). */
   flights?: Record<string, Uint8Array>;
+  csv?: Record<string, string>;
   stdout: string;
   stderr: string;
   exitCode: number;
@@ -91,6 +92,21 @@ function collectFlights(
       collectFlights(node.contents as Tree, into, prefix + name + "/");
     else if (name.endsWith(".gfflight") && node.data.byteLength <= 2 << 20)
       into[prefix + name] = node.data.slice();
+  }
+}
+
+const csvName = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.csv$/;
+function collectCSV(dir: Tree, inputs: Record<string, string>, into: Record<string, string>) {
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  for (const [name, node] of dir) {
+    if (Object.keys(into).length >= 3) return;
+    if (!csvName.test(name) || !(node instanceof File) || node.data.byteLength > 65536) continue;
+    try {
+      const text = decoder.decode(node.data);
+      if (text !== inputs[name] && !text.includes("\0")) into[name] = text;
+    } catch {
+      // Skip binary data with a CSV extension.
+    }
   }
 }
 
@@ -497,10 +513,12 @@ export class GoBrowser {
     let wasm: Uint8Array | undefined;
     let sqlite: (GuestHost & { finish(): Record<string, Uint8Array> }) | undefined;
     const flights: Record<string, Uint8Array> = {};
+    const csv: Record<string, string> = {};
     const done = (result: Omit<GoResult, "durationMs">): GoResult => ({
       ...result,
       ...(sqlite ? { databases: sqlite.finish() } : {}),
       ...(Object.keys(flights).length ? { flights } : {}),
+      ...(Object.keys(csv).length ? { csv } : {}),
       durationMs: performance.now() - start,
     });
     if (
@@ -561,8 +579,10 @@ export class GoBrowser {
         );
         stdout += result.stdout;
         stderr += result.stderr;
-        if (mode === "run" || mode === "debug")
+        if (mode === "run" || mode === "debug") {
           collectFlights(work, flights);
+          collectCSV(work, files, csv);
+        }
         if (result.exitCode !== 0)
           return done({ stdout, stderr, exitCode: result.exitCode });
       }

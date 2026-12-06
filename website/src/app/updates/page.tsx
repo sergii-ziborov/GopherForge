@@ -5,7 +5,7 @@ import { releases } from "@/lib/releases";
 export const metadata: Metadata = pageMetadata(
   "/updates",
   "Version history",
-  "GopherForge release history: 1.3.8 in App Review designs SQLite tables and edits relationships in a diagram; App Store 1.3.7 adds Kubernetes and Drones with Go courses.",
+  "GopherForge release history: App Store 1.3.8 designs SQLite tables and edits relationships in a diagram. Internal TestFlight 1.3.9 expands Drones with Go.",
 );
 export default function Updates() {
   return (
@@ -53,8 +53,7 @@ export default function Updates() {
       </section>
       <section className="release" id="v138">
         <span className="release-badge">
-          NATIVE {releases.next.version} ({releases.next.build}) ·{" "}
-          {releases.next.status.toUpperCase()}
+          APP STORE 1.3.8 (64)
         </span>
         <h2>Design SQLite tables, and edit relationships in the diagram.</h2>
         <p>
@@ -76,9 +75,7 @@ export default function Updates() {
           changes rebuild the table the way SQLite documents it, in one
           transaction: the rows, indexes, triggers and AUTOINCREMENT counter
           are kept, and if a row does not fit, nothing changes and the message
-          says which rows. Until Apple approves 1.3.8 and it is released, the
-          App Store version is{" "}
-          {`${releases.public.version} (${releases.public.build})`}.
+          says which rows.
         </p>
       </section>
       <section className="release" id="v137">

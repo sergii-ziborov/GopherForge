@@ -78,4 +78,22 @@ final class GoProgramArtifactsTests: XCTestCase {
             ["shot.jpeg", "anim.gif"]
         )
     }
+
+    func testCSVCanBeSeededAndOnlyBoundedChangedFilesAreReturned() throws {
+        let sandbox = FileManager.default.temporaryDirectory.appending(path: "artifacts-csv-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: sandbox, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: sandbox) }
+
+        let seeded = try GoProgramArtifacts.seedCSV(["input.csv": "metres\n5\n", "nested/skip.csv": "ignored"], in: sandbox)
+        XCTAssertEqual(seeded, ["input.csv": "metres\n5\n"])
+        let input = sandbox.appending(path: "input.csv")
+        XCTAssertEqual(try String(contentsOf: input, encoding: .utf8), seeded["input.csv"])
+        try Data("metres\n7\n".utf8).write(to: sandbox.appending(path: "output.csv"))
+        try Data(repeating: 0x41, count: 65_537).write(to: sandbox.appending(path: "huge.csv"))
+        try Data([0xFF]).write(to: sandbox.appending(path: "invalid.csv"))
+        try FileManager.default.createSymbolicLink(at: sandbox.appending(path: "link.csv"), withDestinationURL: input)
+
+        XCTAssertEqual(GoProgramArtifacts.collect(from: sandbox, seededCSV: seeded).csv,
+                       [.init(name: "output.csv", text: "metres\n7\n")])
+    }
 }

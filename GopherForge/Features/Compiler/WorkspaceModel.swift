@@ -170,6 +170,19 @@ final class WorkspaceModel {
     /// The pending autosave, cancelled and replaced on each edit.
     private var autosave: Task<Void, Never>?
 
+    func openLessonProject(_ starter: GopherForgeProject) async -> Bool {
+        guard let reference = starter.provenance?.reference else { return false }
+        if project?.provenance?.reference == reference { return true }
+        do {
+            let saved = try await library.items().first { $0.project.provenance?.reference == reference }
+            if project?.provenance?.reference == reference { return true }
+            if let saved { return open(saved) }
+            return open(starter)
+        } catch {
+            return false
+        }
+    }
+
     @discardableResult
     func open(_ project: GopherForgeProject) -> Bool {
         guard !isChangingLibrary else { return false }

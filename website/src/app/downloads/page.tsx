@@ -5,7 +5,9 @@ import build58 from "@/content/course-downloads-1.3.4-58.json";
 import build59 from "@/content/course-downloads-1.3.5-59.json";
 import build61 from "@/content/course-downloads-1.3.6-61.json";
 import build63 from "@/content/course-downloads-1.3.7-63.json";
+import build65 from "@/content/course-downloads-1.3.9-65.json";
 import { pageMetadata } from "@/lib/page-metadata";
+import { releases } from "@/lib/releases";
 import { Breadcrumbs } from "@/components/StructuredData";
 
 export const metadata = pageMetadata(
@@ -64,8 +66,9 @@ export default function Downloads() {
   const previous = build59.filter((c) => !build61Files.has(c.fileName));
   const build63Files = new Set(build63.map((c) => c.fileName));
   const before = build61.filter((c) => !build63Files.has(c.fileName));
-  // 1.3.8 (64), in App Review, bundles the same catalog as 1.3.7 (63).
-  const next = courses.filter((c) => !build63Files.has(c.fileName));
+  const betaOnly = build65.filter((c) => !build63Files.has(c.fileName));
+  const build65Files = new Set(build65.map((c) => c.fileName));
+  const newerPacks = courses.filter((c) => !build65Files.has(c.fileName));
   return (
     <div className="page downloads-page">
       <Breadcrumbs
@@ -81,7 +84,7 @@ export default function Downloads() {
       </p>
       <p>
         Complete course downloads are part of the App Store app since 1.3.3. The
-        current version, 1.3.7 (63), installs the Go, DevOps and Interview
+        current version, {releases.public.version} ({releases.public.build}), installs the Go, DevOps and Interview
         courses and the dedicated Gin, SQLite,{" "}
         <Link href="/courses/kubernetes">Kubernetes</Link>,{" "}
         <Link href="/courses/drones">Drones with Go</Link>, blockchain, security
@@ -89,22 +92,26 @@ export default function Downloads() {
       </p>
       <h2>For 1.3.7 and 1.3.8</h2>
       <p>
-        Import these files into 1.3.7; the app accepts only the revisions in its
-        own pinned catalog. 1.3.8, now in App Review, pins the same files. The{" "}
-        <Link href="/courses">dedicated courses</Link> are separate downloads,
-        and the Go course revision does not carry their units.
+        Both App Store builds import these exact files. Their{" "}
+        <Link href="/courses">dedicated courses</Link> are separate downloads.
+        The Drones pack for these builds has 19 lessons.
       </p>
       <CourseCards items={build63} />
-      {next.length > 0 && (
+      {betaOnly.length > 0 && (
         <>
-          <h2>For 1.3.9</h2>
+          <h2>Internal TestFlight {releases.beta.version} ({releases.beta.build})</h2>
           <p>
-            1.3.9 (65), now in TestFlight, pins these revisions: Drones with Go
-            grows to 38 lessons with the Autonomy and Operations units. Its
-            other files are the same as for 1.3.7 and 1.3.8; earlier versions
-            decline these on import.
+            This build pins the 38-lesson Drones pack and uses the same files
+            as App Store {releases.public.version} for the other courses.
           </p>
-          <CourseCards items={next} />
+          <CourseCards items={betaOnly} />
+        </>
+      )}
+      {newerPacks.length > 0 && (
+        <>
+          <h2>Current curriculum files</h2>
+          <p>The following revisions require a build whose catalog explicitly lists them.</p>
+          <CourseCards items={newerPacks} />
         </>
       )}
       {before.length > 0 && (

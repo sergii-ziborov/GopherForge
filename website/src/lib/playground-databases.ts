@@ -6,8 +6,7 @@
 import { safeSourcePath } from "./playground-files.ts";
 
 const name = "gopherforge-playground",
-  store = "databases",
-  key = "local";
+  store = "databases";
 export const maximumStoredBytes = 64 * 1024 * 1024;
 
 function open(): Promise<IDBDatabase> {
@@ -32,7 +31,7 @@ export function validDatabases(value: unknown): Record<string, Uint8Array> {
   return out;
 }
 
-export async function readDatabases(): Promise<Record<string, Uint8Array>> {
+export async function readDatabases(key = "local"): Promise<Record<string, Uint8Array>> {
   const db = await open();
   try {
     return await new Promise((resolve, reject) => {
@@ -45,7 +44,7 @@ export async function readDatabases(): Promise<Record<string, Uint8Array>> {
   }
 }
 
-export async function writeDatabases(value: Record<string, Uint8Array>) {
+export async function writeDatabases(value: Record<string, Uint8Array>, key = "local") {
   const total = Object.values(value).reduce((n, b) => n + b.length, 0);
   if (total > maximumStoredBytes)
     throw new Error("Project databases are limited to 64 MiB in this browser.");

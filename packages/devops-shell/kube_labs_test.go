@@ -92,6 +92,7 @@ func TestKubernetesLabsAreSolvable(t *testing.T) {
 			if r := l.run(lab.Setup); r.Status != 0 {
 				t.Fatalf("setup failed: %s %s", r.Stdout, r.Stderr)
 			}
+			checkSetup := l.state
 			passes := func() []bool {
 				var out []bool
 				var commands []string
@@ -111,14 +112,20 @@ func TestKubernetesLabsAreSolvable(t *testing.T) {
 				}
 				return out
 			}
-			before := passes()
-			allBefore := len(before) > 0
-			for _, ok := range before {
-				allBefore = allBefore && ok
+			reject := func(label string) {
+				t.Helper()
+				results := passes()
+				if len(results) == 0 {
+					return
+				}
+				for _, ok := range results {
+					if !ok {
+						return
+					}
+				}
+				t.Fatalf("checks pass %s: %v", label, results)
 			}
-			if allBefore {
-				t.Fatalf("checks pass before the lab is solved: %v", before)
-			}
+			reject("before the lab is solved")
 			solution, ok := kubeLabSolutions[lab.ID]
 			if !ok {
 				t.Fatal("no solution recorded")
@@ -129,8 +136,34 @@ func TestKubernetesLabsAreSolvable(t *testing.T) {
 			for i, ok := range passes() {
 				if !ok {
 					out := probe([]string{lab.Checks[i].Command}, l.state, nil)
-					t.Fatalf("check %q fails after the solution: got %q", lab.Checks[i].Description, out[0])
+					run := run(lab.Checks[i].Command, l.state, nil)
+					t.Fatalf("check %q fails after the solution: got %q (exit %d: %s)", lab.Checks[i].Description, out[0], run.Status, run.Stderr)
 				}
+			}
+			switch lab.ID {
+			case "k8s-network-policy":
+				solved := l.state
+				l.state = checkSetup
+				l.ok("kubectl delete pod other")
+				reject("if the other client is deleted without a policy")
+				l.state = solved
+				l.ok("kubectl delete pod frontend")
+				reject("if the frontend is deleted even with a policy")
+				l.state = solved
+				l.ok("kubectl delete networkpolicy api-from-frontend")
+				reject("when the policy is removed and the clients are running")
+			case "k8s-imagepull":
+				l.state = checkSetup
+				l.ok("kubectl set image deployment/shop nginx=nginx:latest\nkubectl rollout status deployment/shop")
+				for i, ok := range passes() {
+					if !ok {
+						t.Errorf("a healthy nginx:latest failed check %q", lab.Checks[i].Description)
+					}
+				}
+				l.ok("kubectl set image deployment/shop nginx=nginx:1.99\ncluster tick 20s")
+				reject("with an unavailable nginx tag")
+				l.ok("kubectl set image deployment/shop nginx=gopherforge/web:v1\nkubectl rollout status deployment/shop")
+				reject("with a ready image from a different repository")
 			}
 		})
 	}

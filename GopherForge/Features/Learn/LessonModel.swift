@@ -178,9 +178,8 @@ final class LessonModel {
         isPrewarming = true
         let source = lesson.verifiedSolution ?? editorText
         prewarmedSource = source
-        let task = Task<CompilationResult?, Never> { [testRunner] in
-            guard let snapshot = lesson.checkSnapshot(source: source) else { return nil }
-            return await testRunner(snapshot)
+        let task = Task<CompilationResult?, Never> { [lesson, testRunner] in
+            await Self.verify(lesson: lesson, source: source, run: testRunner)
         }
         prewarmTask = task
         prewarmedResult = await task.value
@@ -254,8 +253,6 @@ final class LessonModel {
         let source = editorText
         let assistance = assistanceLevel
         await saveDraft()
-        guard let snapshot = lesson.checkSnapshot(source: source) else { return }
-
         let outcome: CompilationResult
         if let prewarmedSource, source.utf8.elementsEqual(prewarmedSource.utf8), let cached = prewarmedResult {
             outcome = cached
@@ -264,7 +261,8 @@ final class LessonModel {
             self.prewarmedSource = nil
             prewarmedResult = nil
         } else {
-            outcome = await testRunner(snapshot)
+            guard let checked = await Self.verify(lesson: lesson, source: source, run: testRunner) else { return }
+            outcome = checked
         }
 
         result = outcome
@@ -274,7 +272,7 @@ final class LessonModel {
             isCompilerVerified = true
         }
 
-        let findings = analyzer.analyze(source: source, fileName: "main.go")
+        let findings = analyzer.analyze(source: source, fileName: lesson.editorFile)
         try? await store.record(
             LessonAttempt.from(
                 lessonID: lesson.id,
@@ -284,6 +282,29 @@ final class LessonModel {
                 assistanceLevel: assistance
             )
         )
+    }
+
+    static func verify(
+        lesson: Lesson, source: String, run: @Sendable (GoSourceSnapshot) async -> CompilationResult
+    ) async -> CompilationResult? {
+        guard let reference = lesson.checkSnapshot(source: source) else { return nil }
+        let first = await run(reference)
+        guard first.succeeded, let exercise = lesson.testExercise else { return first }
+        guard first.tests.contains(where: { $0.name == exercise.testName && $0.outcome == .passed }) else {
+            return .failure(phase: .test, detail: "Run \(exercise.testName) against the reference implementation.")
+        }
+        for variant in exercise.variants {
+            guard let snapshot = lesson.checkSnapshot(source: source, variant: variant) else { return nil }
+            let result = await run(snapshot)
+            if result.succeeded {
+                return .failure(phase: .test, detail: "Your test missed this bug: \(variant.description)")
+            }
+            guard result.blockingDiagnostics.isEmpty,
+                  result.tests.contains(where: { $0.name == exercise.testName && $0.outcome == .failed }) else {
+                return result
+            }
+        }
+        return first
     }
 
     private static func starter(for lesson: Lesson) -> String {

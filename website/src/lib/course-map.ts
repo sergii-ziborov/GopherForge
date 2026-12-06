@@ -122,6 +122,7 @@ export const directions = [
       "drones-missions",
       "drones-autonomy",
       "drones-operations",
+      "drones-labs",
     ],
   },
 ] as const;

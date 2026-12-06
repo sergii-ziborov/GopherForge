@@ -89,17 +89,25 @@ extension LessonSolutionCatalog {
         "modules.tests": """
         package main
 
-        func Clamp(value, low, high int) int {
-        \tif value < low {
-        \t\treturn low
-        \t}
-        \tif value > high {
-        \t\treturn high
-        \t}
-        \treturn value
-        }
+        import "testing"
 
-        func main() {}
+        func TestClamp(t *testing.T) {
+        \tcases := []struct {
+        \t\tname                  string
+        \t\tvalue, low, high, want int
+        \t}{
+        \t\t{"inside", 5, 0, 10, 5},
+        \t\t{"below", -3, 0, 10, 0},
+        \t\t{"above", 42, 0, 10, 10},
+        \t}
+        \tfor _, c := range cases {
+        \t\tt.Run(c.name, func(t *testing.T) {
+        \t\t\tif got := Clamp(c.value, c.low, c.high); got != c.want {
+        \t\t\t\tt.Errorf("Clamp(%d, %d, %d) = %d, want %d", c.value, c.low, c.high, got, c.want)
+        \t\t\t}
+        \t\t})
+        \t}
+        }
         """,
 
         "concurrency.channel-close": """

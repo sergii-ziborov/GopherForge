@@ -28,6 +28,9 @@ export type Lesson = {
   explanation: string;
   kind: string;
   source?: string;
+  sourceFile?: string;
+  referenceSource?: string;
+  practiceTest?: string;
   question?: string;
   tags: string[];
   guide?: {

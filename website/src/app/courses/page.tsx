@@ -2,9 +2,9 @@ import Link from "next/link";
 import { pageMetadata } from "@/lib/page-metadata";
 import { Breadcrumbs, StructuredData } from "@/components/StructuredData";
 import { lessonURL } from "@/lib/course";
+import { releases } from "@/lib/releases";
 import {
   courseURL,
-  specializedAvailability,
   specializedCourses,
 } from "@/lib/specialized-courses";
 
@@ -39,14 +39,18 @@ export default function Courses() {
       <header className="page-intro">
         <p className="eyebrow">DEDICATED COURSES</p>
         <h1>
-          Go, applied. <em>Five focused courses.</em>
+          Go, applied. <em>{specializedCourses.length} focused courses.</em>
         </h1>
         <p>
           Each course is a path of worked lessons with runnable Go examples,
           self-checks and references. Start at the first lesson or jump to the
           unit you need; nothing is locked.
         </p>
-        <p className="availability">{specializedAvailability}</p>
+        <p className="availability">
+          These courses are free on the web. App Store {releases.public.version}
+          {" "}offers each as an offline download. See the{" "}
+          <Link href="/downloads">course packs for each app build</Link>.
+        </p>
       </header>
       <div className="download-grid">
         {specializedCourses.map((c) => (

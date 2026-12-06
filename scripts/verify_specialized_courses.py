@@ -11,7 +11,7 @@ a graphics stack or the app's bundled SQLite driver.
   GO=... scripts/verify_specialized_courses.py staging DIR [DIR ...]  # draft lesson files
   GO=... scripts/verify_specialized_courses.py                        # bundled ReadingLessons.json
 """
-import hashlib, json, os, pathlib, re, subprocess, sys, time
+import argparse, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from urllib.parse import urlsplit
 
 root = pathlib.Path(__file__).resolve().parents[1]
@@ -132,7 +132,7 @@ def prepare():
     print('Prepared', corpus / 'go.mod')
 
 
-def run(lesson, stdout):
+def run(lesson, stdout, race=False, wasi=False):
     """Execute the first complete program and compile every other one."""
     rid, errors, record = lesson['id'], [], {'id': lesson['id'], 'compiled': 0}
     programs = [(i, s['code']) for i, s in enumerate(lesson['sections']) if s.get('language') == 'go' and s.get('code') and complete(s['code'])]
@@ -153,8 +153,49 @@ def run(lesson, stdout):
             lines = r.stdout.rstrip('\n').split('\n') if r.stdout.strip() else []
             if lines != stdout: errors.append(f'section {index}: stdout {lines!r} != expected {stdout!r}')
             record.update(seconds=round(time.monotonic() - started, 3), stdout=r.stdout.strip(), sourceSHA256=hashlib.sha256(source.encode()).hexdigest())
+        suite = root / 'scripts/course-tests' / rid
+        tests = sorted((suite if n == 0 else suite / f'section-{index}').glob('*_test.go'))
+        if tests:
+            profiles = ['native-race' if race else 'native']
+            if wasi and rid == 'drones.fleet-backend':
+                profiles.append('wasi-node')
+            for profile in profiles:
+                result = behavior(path, tests, run_env, profile)
+                record.setdefault('behavior', []).append({'section': index, 'profile': profile, 'passed': result.returncode == 0})
+                if result.returncode:
+                    errors.append(f'section {index}: {profile} tests failed:\n{(result.stdout + result.stderr).strip()[:4000]}')
     return errors, record
 
+
+
+def behavior(path, tests, run_env, profile):
+    with tempfile.TemporaryDirectory(prefix='behavior-', dir=corpus) as scratch:
+        target = pathlib.Path(scratch)
+        shutil.copyfile(path, target / 'main.go')
+        for test in tests:
+            shutil.copyfile(test, target / test.name)
+        test_env = run_env.copy()
+        args = [go, 'test', '-count=1', '-timeout=60s']
+        if profile == 'native-race':
+            args.append('-race')
+            test_env['CGO_ENABLED'] = '1'
+        elif profile == 'wasi-node':
+            test_env.update(GOOS='wasip1', GOARCH='wasm', CGO_ENABLED='0')
+            args = [go, 'test', '-c', '-o', 'tests.wasm']
+        result = subprocess.run(args, cwd=target, env=test_env, capture_output=True, text=True, timeout=300)
+        if result.returncode or profile != 'wasi-node':
+            return result
+        # This profile executes a WASI binary with Node; it is separate from
+        # the app's bundled compiler and WasmKit integration tests.
+        command = """
+import { readFileSync } from 'node:fs';
+import { WASI } from 'node:wasi';
+const wasi = new WASI({version: 'preview1', args: ['tests', '-test.v'], preopens: {'.': process.cwd()}});
+const module = await WebAssembly.compile(readFileSync('tests.wasm'));
+const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
+process.exitCode = wasi.start(instance);
+"""
+        return subprocess.run(['node', '--input-type=module', '-e', command], cwd=target, capture_output=True, text=True, timeout=60)
 
 def existing_ids(exclude=()):
     ids = {r['id'] for r in json.loads((root / 'GopherForge/Resources/ReadingLessons.json').read_text())}
@@ -166,6 +207,7 @@ def main(argv):
     if argv[:1] == ['prepare']: return prepare()
     if not (corpus / 'go.sum').exists(): raise SystemExit('Run `prepare` first (GO=<go1.27+> scripts/verify_specialized_courses.py prepare)')
     items = []
+    race = wasi = False
     if argv[:1] == ['staging']:
         taken = existing_ids()
         files = sorted(p for d in argv[1:] for p in pathlib.Path(d).glob('*.json'))
@@ -177,17 +219,26 @@ def main(argv):
             try: others.setdefault(json.loads(d.read_text())['lesson']['id'], []).append(d)
             except (ValueError, KeyError): pass
     else:
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument('--race', action='store_true', help='run the behavioral tests with the native race detector')
+        parser.add_argument('--wasi', action='store_true', help='also run the Fleet tests in Node WASI')
+        parser.add_argument('lesson_ids', nargs='*', help='check only these lesson IDs')
+        args = parser.parse_args(argv)
+        race, wasi = args.race, args.wasi
         expected = json.loads(expectations_path.read_text())
+        unknown = set(args.lesson_ids) - expected.keys()
+        if unknown:
+            parser.error(f'unknown lesson IDs: {", ".join(sorted(unknown))}')
         readings = {r['id']: r for r in json.loads((root / 'GopherForge/Resources/ReadingLessons.json').read_text())}
         taken = existing_ids(exclude=expected)
-        items = [(rid, readings.get(rid, {}), stdout) for rid, stdout in expected.items()]
+        items = [(rid, readings.get(rid, {}), stdout) for rid, stdout in expected.items() if not args.lesson_ids or rid in args.lesson_ids]
         others = {}
     failed, records = 0, []
     for name, lesson, stdout in items:
         errors = check(lesson, stdout, taken)
         if len(others.get(lesson.get('id'), [])) > 1: errors.append('id duplicated in another staging file')
         if not errors:
-            more, record = run(lesson, stdout); errors += more; records.append(record)
+            more, record = run(lesson, stdout, race=race, wasi=wasi); errors += more; records.append(record)
         if errors:
             failed += 1
             print('FAIL', name); [print('  -', x) for x in errors]

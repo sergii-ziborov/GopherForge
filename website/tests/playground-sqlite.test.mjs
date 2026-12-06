@@ -341,3 +341,28 @@ test("every Playground template is a valid project, copied from the app's catalo
       cwd: new URL(".", site),
     });
 });
+
+test("the telemetry demo exercises Gin-compatible requests and keeps SQLite rows across runs", async () => {
+  const { GoBrowser } = await import("../src/lib/go-browser.ts");
+  const read = async (path) => JSON.parse(await readFile(new URL(path, site), "utf8"));
+  const [manifest, source] = await Promise.all([read("src/lib/go-toolchain.json"), read("src/content/telemetry-demo.json")]);
+  const gin = catalog.templates.find((t) => t.id === "gin-api");
+  const vendor = Object.fromEntries(Object.entries(gin.files).filter(([path]) => path.startsWith("vendor/")));
+  const files = {
+    ...vendor,
+    ...driver.files,
+    "vendor/modules.txt": gin.files["vendor/modules.txt"] + driver.modulesStanza,
+    "go.mod": `module telemetry-demo\n\ngo 1.27\n\nrequire (\n github.com/gin-gonic/gin v0.0.0-gopherforge-preview\n ${driver.module} ${driver.version}\n)\n`,
+    "main.go": source.main,
+  };
+  const engine = new GoBrowser(manifest, (asset) => readFile(new URL("public" + asset.url, site)), () => {});
+  const first = await engine.perform(files, "run", "", { sqlite: async () => new GoSQLiteBridge(sqlite3, {}) });
+  assert.equal(first.exitCode, 0, first.stderr);
+  assert.ok(first.databases?.["telemetry-demo.db"]);
+  const body = [{ device: "board-a", id: "s-1", ms: 100, tempC: 20.5 }, { device: "board-a", id: "s-2", ms: 400, tempC: 21.1 }];
+  assert.ok(first.stdout.includes(JSON.stringify(body)));
+  assert.match(first.stdout, /device=missing → 200 \[\]/);
+  const second = await engine.perform(files, "run", "", { sqlite: async () => new GoSQLiteBridge(sqlite3, first.databases) });
+  assert.equal(second.exitCode, 0, second.stderr);
+  assert.equal(second.stdout, first.stdout);
+});

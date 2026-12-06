@@ -1,0 +1,10 @@
+{
+  "checkedOn": "2026-12-06",
+  "storefront": "US",
+  "url": "https://apps.apple.com/us/app/gopherforge-go-compiler/id6809702319?platform=ipad",
+  "version": "1.3.8",
+  "price": 6.99,
+  "archiveBuild": 64,
+  "pinnedCatalog": "course-downloads-1.3.7-63.json",
+  "evidence": "Apple lists 1.3.8 as the latest US App Store version. The owner’s local 1.3.8 archive identifies build 64 and contains a byte-identical copy of the pinned 1.3.7 catalog. The local 1.3.9 internal QA archive identifies build 65 and pins Drones revision 2026-12-03.1."
+}

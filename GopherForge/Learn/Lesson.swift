@@ -31,6 +31,22 @@ struct Lesson: Codable, Identifiable, Equatable, Sendable {
     let task: Task
     /// The idiomatic answer, shown after the attempt rather than before it.
     let idiomaticSolution: String?
+    /// If present, the editable source is a Go test. It must pass with the
+    /// provided implementation and fail with each intentionally faulty one.
+    var testExercise: TestExercise? = nil
+    var publicTest: String? = nil
+
+    struct TestExercise: Codable, Equatable, Sendable {
+        struct Variant: Codable, Equatable, Sendable {
+            let description: String
+            let source: String
+        }
+        let implementation: String
+        let testName: String
+        let variants: [Variant]
+    }
+
+    var editorFile: String { testExercise == nil ? "main.go" : "learner_test.go" }
 
     /// A complete `main.go` that passes this lesson's hidden test.
     ///
@@ -70,18 +86,12 @@ struct Lesson: Codable, Identifiable, Equatable, Sendable {
 
     /// The snapshot Check and the prewarm share, so the hidden test and the
     /// standard library are compiled once per lesson rather than on every tap.
-    func checkSnapshot(source: String) -> GoSourceSnapshot? {
+    func checkSnapshot(source: String, variant: TestExercise.Variant? = nil) -> GoSourceSnapshot? {
         guard case let .compile(_, hiddenTest) = task else { return nil }
-        return GoSourceSnapshot(
-            files: [
-                "go.mod": GoLanguage.module("lesson"),
-                "main.go": source,
-                "lesson_test.go": hiddenTest,
-            ],
-            packagePattern: ".",
-            entryFile: "main.go",
-            workspaceReuseKey: "lesson.\(id)"
-        )
+        var files = ["go.mod": GoLanguage.module("lesson"), editorFile: source, "lesson_test.go": hiddenTest]
+        if let testExercise { files["main.go"] = variant?.source ?? testExercise.implementation }
+        if let publicTest { files["practice_test.go"] = publicTest }
+        return GoSourceSnapshot(files: files, packagePattern: ".", entryFile: editorFile, workspaceReuseKey: "lesson.\(id)")
     }
 }
 

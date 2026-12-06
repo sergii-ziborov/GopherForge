@@ -20,8 +20,10 @@ struct GoProgramRunner {
         successDetail: String,
         runtimeRequest: String? = nil,
         debugControl: GoDebugControl? = nil,
-        dataDirectory: URL? = nil
+        dataDirectory: URL? = nil,
+        projectFiles: [String: String] = [:]
     ) throws -> CompilationResult {
+        let seededCSV = try GoProgramArtifacts.seedCSV(projectFiles, in: job.sandbox)
         let runner = WasiProcessRunner()
         let seeded = dataDirectory.map { ProjectDatabaseStore.seed(sandbox: job.sandbox, from: $0) } ?? []
         let invocation = WasiProcessRunner.Invocation(
@@ -50,7 +52,7 @@ struct GoProgramRunner {
             }
             // Before the caller removes the job: a program that drew something
             // has already written it, and the directory is about to go.
-            let artifacts = GoProgramArtifacts.collect(from: job.sandbox)
+            let artifacts = GoProgramArtifacts.collect(from: job.sandbox, seededCSV: seededCSV)
             return CompilationResult(
                 succeeded: exitCode == 0,
                 phase: .run,

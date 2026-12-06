@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The program's own stdout and stderr, kept separate.
 ///
@@ -16,6 +17,8 @@ struct OutputStreamView: View {
     var frontendBusy = false
     var frontendFailure: String?
     var onBuildPreview: () -> Void = {}
+    var onKeepCSV: ((GoProgramArtifacts.CSV) -> Bool)?
+    @State private var csvMessage = ""
 
     var body: some View {
         if let progress {
@@ -101,6 +104,26 @@ struct OutputStreamView: View {
                     if !result.artifacts.images.isEmpty {
                         DrawnImagesSection(images: result.artifacts.images)
                     }
+                    ForEach(result.artifacts.csv) { artifact in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label(artifact.name, systemImage: "tablecells")
+                            HStack {
+                                ShareLink(item: artifact, preview: SharePreview(artifact.name)) {
+                                    Label("Export CSV", systemImage: "square.and.arrow.up")
+                                }
+                                if let onKeepCSV {
+                                    Button("Save to project") {
+                                        csvMessage = onKeepCSV(artifact)
+                                            ? "\(artifact.name) is in Files and available to the next run."
+                                            : "This file already exists in the project. Export the CSV to keep a separate copy."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if !result.artifacts.csv.isEmpty, !csvMessage.isEmpty {
+                        Text(csvMessage).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 if let siteURL {
                     SitePreviewSection(url: siteURL, generation: siteGeneration, offlineFiles: offlineFiles, project: previewProject)
@@ -122,6 +145,13 @@ struct OutputStreamView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
         }
+    }
+}
+
+extension GoProgramArtifacts.CSV: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .commaSeparatedText) { Data($0.text.utf8) }
+            .suggestedFileName { $0.name }
     }
 }
 

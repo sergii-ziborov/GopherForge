@@ -26,23 +26,13 @@ final class LessonSolutionGateTests: XCTestCase {
         var failures: [String] = []
 
         for lesson in GoCourseCatalog.lessons where lesson.requiresCompiler {
-            guard case let .compile(_, hiddenTest) = lesson.task else { continue }
             guard let solution = lesson.verifiedSolution else {
                 failures.append("\(lesson.id): no verified solution")
                 continue
             }
 
-            let result = await compiler.test(
-                project: GoSourceSnapshot(
-                    files: [
-                        "go.mod": GoLanguage.module("lesson"),
-                        "main.go": solution,
-                        "main_test.go": hiddenTest,
-                    ],
-                    packagePattern: ".",
-                    entryFile: "main.go"
-                )
-            )
+            let checked = await awaitVerified(lesson: lesson, source: solution)
+            let result = try XCTUnwrap(checked)
 
             if !result.succeeded {
                 failures.append(
@@ -64,18 +54,9 @@ final class LessonSolutionGateTests: XCTestCase {
         var passing: [String] = []
 
         for lesson in GoCourseCatalog.lessons where lesson.requiresCompiler {
-            guard case let .compile(starter, hiddenTest) = lesson.task else { continue }
-            let result = await compiler.test(
-                project: GoSourceSnapshot(
-                    files: [
-                        "go.mod": GoLanguage.module("lesson"),
-                        "main.go": starter,
-                        "main_test.go": hiddenTest,
-                    ],
-                    packagePattern: ".",
-                    entryFile: "main.go"
-                )
-            )
+            guard case let .compile(starter, _) = lesson.task else { continue }
+            let checked = await awaitVerified(lesson: lesson, source: starter)
+            let result = try XCTUnwrap(checked)
             if result.succeeded { passing.append(lesson.id) }
         }
 
@@ -83,6 +64,44 @@ final class LessonSolutionGateTests: XCTestCase {
             passing.isEmpty,
             "these lessons are already solved before the learner starts: \(passing)"
         )
+    }
+
+    private func awaitVerified(lesson: Lesson, source: String) async -> CompilationResult? {
+        await LessonModel.verify(lesson: lesson, source: source) { await WasmGoCompiler().test(project: $0) }
+    }
+
+    func testLearnerClampTestMustCatchBothBoundaryBugs() async throws {
+        let lesson = try XCTUnwrap(GoCourseCatalog.lesson(id: "modules.tests"))
+        let answer = try XCTUnwrap(lesson.verifiedSolution)
+        let exercise = try XCTUnwrap(lesson.testExercise)
+        XCTAssertEqual(lesson.editorFile, "learner_test.go")
+        let result = await awaitVerified(lesson: lesson, source: answer)
+        XCTAssertEqual(result?.succeeded, true, result?.detail ?? "no result")
+
+        for (omitting, description) in zip(["below", "above"], exercise.variants.map(\.description)) {
+            let incomplete = answer.split(separator: "\n", omittingEmptySubsequences: false)
+                .filter { !$0.contains("\"\(omitting)\"") }.joined(separator: "\n")
+            let check = await awaitVerified(lesson: lesson, source: incomplete)
+            XCTAssertEqual(check?.succeeded, false)
+            XCTAssertTrue(check?.detail.contains(description) == true, check?.detail ?? "no result")
+        }
+    }
+
+    func testDroneWorkbenchStartersFailAndSolutionsPass() async throws {
+        let unit = try XCTUnwrap(GoCourseCatalog.unit(id: "drones-labs"))
+        XCTAssertEqual(unit.lessons.count, 4)
+        for lesson in unit.lessons {
+            guard case let .compile(starter, _) = lesson.task else {
+                XCTFail("\(lesson.id) must be compiler graded")
+                continue
+            }
+            let initial = await awaitVerified(lesson: lesson, source: starter)
+            XCTAssertFalse(try XCTUnwrap(initial).succeeded, lesson.id)
+            XCTAssertTrue(try XCTUnwrap(initial).tests.contains { $0.outcome == .failed }, lesson.id)
+            let solution = try XCTUnwrap(lesson.verifiedSolution)
+            let solved = await awaitVerified(lesson: lesson, source: solution)
+            XCTAssertEqual(solved?.succeeded, true, "\(lesson.id): \(solved?.detail ?? "no result")")
+        }
     }
 
     /// The phone flow is not a fresh compile: opening the lesson prewarms its

@@ -105,7 +105,15 @@ struct WorkspacePaneContent: View {
                 previewProject: workspace.project,
                 frontendBusy: terminal.isBusy || workspace.isRunning || workspace.debugger.isActive,
                 frontendFailure: terminal.frontendFailure,
-                onBuildPreview: { Task { await terminal.buildPreview() } }
+                onBuildPreview: { Task { await terminal.buildPreview() } },
+                onKeepCSV: workspace.project == nil ? nil : { artifact in
+                    guard let project = workspace.project, project.files[artifact.name] == nil else { return false }
+                    workspace.applyFileChange(
+                        project.files.merging([artifact.name: artifact.text]) { old, _ in old },
+                        entryFile: project.entryFile, selectedFile: artifact.name
+                    )
+                    return true
+                }
             )
         case .tests:
             TestResultListView(tests: workspace.lastResult?.tests ?? [])
