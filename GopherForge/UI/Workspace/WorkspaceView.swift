@@ -79,6 +79,14 @@ struct WorkspaceView: View {
     var isCompactPhoneLandscape: Bool {
         !duoHingePresent && UIDevice.current.userInterfaceIdiom == .phone && verticalSizeClass == .compact
     }
+    /// On a phone the tab bar floats over the editor, so the code continues
+    /// beneath it the way a list does. Stopping the editor above the bar cut
+    /// the last visible line in half; the text view adds the bar's height to
+    /// its own scroll room, so the final line still scrolls clear of it.
+    var codeRunsUnderTabBar: Bool {
+        pane == .code && layout == .compact && !usesLaptopLayout && !duoHingePresent
+            && !isCompactPhoneLandscape && !keyboardVisible
+    }
     var isClosedDuoLandscape: Bool {
         guard duoHingePresent, let bounds = activeWorkspaceWindow?.bounds else { return false }
         return bounds.width > bounds.height && bounds.height < 500
@@ -154,6 +162,7 @@ struct WorkspaceView: View {
             if let terminal, workspace.project != nil {
                 workspaceArea(terminal: terminal)
                     .ignoresSafeArea(isCompactPhoneLandscape ? .container : [], edges: .trailing)
+                    .ignoresSafeArea(codeRunsUnderTabBar ? .container : [], edges: .bottom)
             } else if let error = workspace.saveError {
                 ContentUnavailableView("Project unavailable", systemImage: "folder.badge.questionmark", description: Text(error))
             } else {

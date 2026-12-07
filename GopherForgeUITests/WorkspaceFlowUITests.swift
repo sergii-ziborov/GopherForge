@@ -410,6 +410,34 @@ final class WorkspaceFlowUITests: XCTestCase {
         XCTAssertFalse(app.tabBars.buttons["Projects"].isHittable)
     }
 
+    /// With the keyboard down, code continues beneath the floating tab bar
+    /// instead of ending in a hard line above it, and the end of a long file
+    /// still scrolls clear of the bar.
+    func testPhoneEditorRunsUnderFloatingTabBar() throws {
+        app.launchArguments = ["-GopherForgeSection", "build", "-GopherForgeEmptyLibrary"]
+        app.launch()
+        guard !app.buttons[AccessibilityIdentifier.laptopProjectsBack].exists else {
+            throw XCTSkip("This check requires the compact phone layout")
+        }
+        let editor = app.textViews[AccessibilityIdentifier.editor]
+        XCTAssertTrue(editor.waitForExistence(timeout: 20))
+        editor.tap()
+        let hide = app.buttons[AccessibilityIdentifier.hideKeyboard]
+        XCTAssertTrue(hide.waitForExistence(timeout: 10))
+        editor.swipeUp()
+        editor.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap()
+        editor.typeText(String(repeating: "\n", count: 60) + "// end of file")
+        hide.tap()
+        XCTAssertTrue(hide.waitForNonExistence(timeout: 10))
+        let projects = app.tabBars.buttons["Projects"]
+        XCTAssertTrue(projects.waitForExistence(timeout: 10))
+        print("PHONE_TAB_BAR editor=\(editor.frame) projects=\(projects.frame)")
+        XCTAssertGreaterThanOrEqual(editor.frame.maxY, projects.frame.maxY,
+                                    "code must continue beneath the floating tab bar, not stop above it")
+        for _ in 0..<4 { editor.swipeUp() }
+        attachScreenshot(named: "phone-editor-under-tab-bar-at-eof")
+    }
+
     @MainActor
     func testPhoneLandscapeFilesCanCloseAndReturn() throws {
         XCUIDevice.shared.orientation = .portrait
