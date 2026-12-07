@@ -270,25 +270,23 @@ extension WorkspaceView {
     }
 
     func paneStack(terminal: ProjectTerminalSession) -> some View {
-        VStack(spacing: 0) {
-            // The switcher sits at the top: the keyboard owns the bottom of
-            // the screen. It scrolls because six readable tabs need more room
-            // than the narrowest window provides.
+        WorkspacePaneContent(
+            pane: pane,
+            terminal: terminal,
+            fontSize: fontSize,
+            compactChrome: isCompactPhoneLandscape,
+            onRevealCode: { withAnimation(.easeOut(duration: 0.2)) { pane = .code } }
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The switcher sits at the top: the keyboard owns the bottom of the
+        // screen. It scrolls because six readable tabs need more room than
+        // the narrowest window provides. It has no band of its own: the chips
+        // float over the pane, and lists and output scroll underneath them.
+        .modifier(FloatingTopBar {
             if !isCompactPhoneLandscape {
-                WorkspacePanePicker(selection: $pane, panes: WorkspacePane.workPanes)
-                    .background(Color(.secondarySystemBackground))
-                Divider()
+                WorkspacePanePicker(selection: $pane, panes: WorkspacePane.workPanes, floats: true)
             }
-
-            WorkspacePaneContent(
-                pane: pane,
-                terminal: terminal,
-                fontSize: fontSize,
-                compactChrome: isCompactPhoneLandscape,
-                onRevealCode: { withAnimation(.easeOut(duration: 0.2)) { pane = .code } }
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
+        })
     }
 
 }

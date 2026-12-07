@@ -55,7 +55,9 @@ struct GoDebuggerPanel: View {
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(Color(.secondarySystemBackground))
+        // Its own frame only: under the floating pane chips the colour would
+        // otherwise run up behind them and bring the band back.
+        .background(Color(.secondarySystemBackground), ignoresSafeAreaEdges: [])
     }
 
     private func control(_ label: String, _ icon: String, _ id: String, action: @escaping () -> Void) -> some View {

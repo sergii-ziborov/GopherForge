@@ -62,7 +62,6 @@ struct WorkspacePaneContent: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 34)
-                .background(Color(.secondarySystemBackground))
                 Divider()
                 }
                 SyntaxCodeEditor(
@@ -141,6 +140,13 @@ struct WorkspacePanePicker: View {
     @Binding var selection: WorkspacePane
     let panes: [WorkspacePane]
 
+    /// Over the pane rather than on a band of its own, as on the phone. Each
+    /// control then carries its own glass, and the row stops clipping: the
+    /// glass casts a soft shadow, and clipped at the row's bounds it drew a
+    /// faint grey box, the band all over again. The iPad dock keeps its band,
+    /// and there the clip keeps chips from sliding out over the editor.
+    var floats = false
+
     var body: some View {
         HStack(spacing: 0) {
             Menu {
@@ -156,12 +162,16 @@ struct WorkspacePanePicker: View {
                 Image(systemName: "square.grid.2x2")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .frame(width: 34, height: 34)
+                    .paneControlBackground(floats: floats, in: Circle())
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityIdentifier("pane.more")
             .accessibilityLabel("Choose panel")
-            Divider().frame(height: 24)
+            // Floating chips that scroll off to the left pass under it.
+            .zIndex(1)
+            if !floats { Divider().frame(height: 24) }
 
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -170,16 +180,19 @@ struct WorkspacePanePicker: View {
                             PaneChip(
                                 pane: pane,
                                 count: count(for: pane),
-                                isSelected: pane == selection
+                                isSelected: pane == selection,
+                                floats: floats
                             ) {
                                 withAnimation(.easeOut(duration: 0.18)) { selection = pane }
                             }
                             .id(pane)
                         }
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.leading, floats ? 4 : 12)
+                    .padding(.trailing, 12)
                     .padding(.vertical, 6)
                 }
+                .scrollClipDisabled(floats)
                 .accessibilityIdentifier(AccessibilityID.dockPicker)
                 .onChange(of: selection) { _, pane in
                     withAnimation { proxy.scrollTo(pane, anchor: .leading) }
@@ -189,6 +202,7 @@ struct WorkspacePanePicker: View {
                 }
             }
         }
+        .padding(.leading, floats ? 6 : 0)
     }
 
     private func count(for pane: WorkspacePane) -> Int {
@@ -235,7 +249,13 @@ private struct PaneChip: View {
     let pane: WorkspacePane
     let count: Int
     let isSelected: Bool
+    let floats: Bool
     let action: () -> Void
+
+    /// Glass needs a little more colour than a flat fill to read as the pane's.
+    private var fill: Color {
+        pane.tint.opacity(isSelected ? (floats ? 0.22 : 0.18) : (floats ? 0.1 : 0.07))
+    }
 
     var body: some View {
         Button(action: action) {
@@ -256,10 +276,7 @@ private struct PaneChip: View {
             .padding(.horizontal, 11)
             .padding(.vertical, 7)
             .foregroundStyle(isSelected ? pane.tint : Color.secondary)
-            .background(
-                pane.tint.opacity(isSelected ? 0.18 : 0.07),
-                in: Capsule()
-            )
+            .paneControlBackground(fill, floats: floats, in: Capsule())
             .overlay(
                 Capsule().strokeBorder(
                     pane.tint.opacity(isSelected ? 0.85 : 0),
@@ -271,5 +288,40 @@ private struct PaneChip: View {
         .accessibilityIdentifier("pane.\(pane.rawValue)")
         .accessibilityLabel(count > 0 ? "\(pane.title), \(count)" : pane.title)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Lays a bar over the top of a pane instead of stacking it above.
+///
+/// The pane keeps the full height and gets the bar's height as safe area, so
+/// headers start below the bar while lists, output and the terminal scroll
+/// underneath it. On iOS 26 the system softens what passes under the bar, as
+/// it does under the navigation bar.
+struct FloatingTopBar<Bar: View>: ViewModifier {
+    @ViewBuilder let bar: () -> Bar
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.safeAreaBar(edge: .top, spacing: 0, content: bar)
+        } else {
+            content.safeAreaInset(edge: .top, spacing: 0, content: bar)
+        }
+    }
+}
+
+private extension View {
+    /// On a band, a flat fill. A control that floats over code or output
+    /// needs its own backing to stay readable: Liquid Glass where the system
+    /// has it, a material before.
+    @ViewBuilder
+    func paneControlBackground(_ tint: Color? = nil, floats: Bool, in shape: some Shape) -> some View {
+        if !floats {
+            background(tint ?? .clear, in: shape)
+        } else if #available(iOS 26, *) {
+            glassEffect(.regular.tint(tint).interactive(), in: shape)
+        } else {
+            background(tint ?? .clear, in: shape)
+                .background(.regularMaterial, in: shape)
+        }
     }
 }
