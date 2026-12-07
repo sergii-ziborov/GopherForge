@@ -187,6 +187,14 @@ extension CourseUnitInterfaces {
         back is a type assertion or a type switch — the two-value form, or \
         you panic. `%T` in fmt is the cheap way to see what is inside, and \
         it is what this lesson asks you to return.
+
+        Two `any` values can be compared with `==`. They are equal when they hold identical dynamic types and equal dynamic values, or when both are nil; different dynamic types simply compare unequal. If the dynamic types are identical but not comparable, such as a slice, map or function, the comparison still compiles and then panics at run time with `comparing uncomparable type`.
+
+        ```go
+        var x any = []int{1}
+        fmt.Println(x == any("a")) // false: different dynamic types
+        fmt.Println(x == x)        // panic: comparing uncomparable type []int
+        ```
         """,
         conceptTags: [GoConcept.emptyInterface, GoConcept.typeAssertion],
         task: .compile(

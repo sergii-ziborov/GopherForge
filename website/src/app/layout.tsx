@@ -72,6 +72,7 @@ export default function RootLayout({
           <nav aria-label="Main">
             <Link href="/learn">Learn Go</Link>
             <Link href="/courses">Courses</Link>
+            <Link href="/practice">Practice</Link>
             <Link href="/interview">Interview</Link>
             <Link href="/news">News</Link>
             <Link href="/guide">App guide</Link>
@@ -99,6 +100,7 @@ export default function RootLayout({
             <h2>Explore</h2>
             <Link href="/learn">Course</Link>
             <Link href="/courses">Dedicated courses</Link>
+            <Link href="/practice">Practice & Review</Link>
             <Link href="/templates">Project templates</Link>
             <Link href="/terminal">DevOps terminal</Link>
             <Link href="/interview">Interview</Link>

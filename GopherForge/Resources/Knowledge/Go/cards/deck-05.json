@@ -1,0 +1,296 @@
+[
+ {
+  "id": "go.semantics.041",
+  "revision": 1,
+  "title": "Deferred arguments are evaluated early",
+  "conceptId": "control.defer-arguments",
+  "unitId": "core",
+  "primaryLessonId": "core.defer-stack",
+  "relatedLessonIds": ["errors.defer"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What is printed when the function returns?",
+   "code": "x := 1\ndefer fmt.Println(x)\nx = 2"
+  },
+  "back": {
+   "answer": "1",
+   "why": "A defer statement evaluates the function value and its arguments immediately and saves them; only the call waits until the surrounding function returns. fmt.Println received 1 at the defer, so the later x = 2 cannot reach it.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "What the defer statement saves",
+    "summary": "x starts at 1. The defer statement evaluates x and saves the call fmt.Println(1). x then becomes 2, but the saved argument stays 1. On return the saved call prints 1.",
+    "items": [{"text": "x := 1"}, {"text": "defer fmt.Println(x)", "note": "saves fmt.Println(1)"}, {"text": "x = 2", "note": "the saved argument stays 1"}, {"text": "return", "note": "runs fmt.Println(1)"}]
+   }
+  },
+  "compare": ["go.semantics.042"],
+  "references": ["https://go.dev/ref/spec#Defer_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "1\n",
+   "contrasts": [{"dir": "closure", "check": {"mode": "run", "stdout": "2\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.042",
+  "revision": 1,
+  "title": "Deferred closures read variables late",
+  "conceptId": "control.defer-arguments",
+  "unitId": "core",
+  "primaryLessonId": "core.defer-stack",
+  "relatedLessonIds": ["structs.closures"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Which value does the deferred function print?",
+   "code": "x := 1\ndefer func() { fmt.Println(x) }()\nx = 2"
+  },
+  "back": {
+   "answer": "2",
+   "why": "The deferred call has no arguments to evaluate early: the defer saves only the function literal. That closure captures the variable x, not its value, and reads it when it finally runs, after x = 2.",
+   "fix": "To snapshot the value at defer time, pass it as an argument: defer func(v int) { fmt.Println(v) }(x) prints 1."
+  },
+  "compare": ["go.semantics.041"],
+  "references": ["https://go.dev/ref/spec#Defer_statements", "https://go.dev/ref/spec#Function_literals"],
+  "check": {
+   "mode": "run",
+   "stdout": "2\n",
+   "contrasts": [{"dir": "parameter", "check": {"mode": "run", "stdout": "1\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.043",
+  "revision": 1,
+  "title": "Deferred calls run last-in, first-out",
+  "conceptId": "errors.defer",
+  "unitId": "core",
+  "primaryLessonId": "core.defer-stack",
+  "relatedLessonIds": ["errors.defer"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What does this function print?",
+   "code": "defer fmt.Print(\"A\")\ndefer fmt.Print(\"B\")\nfmt.Print(\"C\")"
+  },
+  "back": {
+   "answer": "CBA",
+   "why": "The body runs first and prints C. When the function returns, deferred calls run in the reverse order of registration: B, deferred last, runs first, then A.",
+   "diagram": {
+    "kind": "stack",
+    "caption": "Pending calls at return, top runs first",
+    "summary": "C prints while the body runs. At return two deferred calls are pending: fmt.Print(\"B\") on top, registered last, runs first; fmt.Print(\"A\") below it, registered first, runs last.",
+    "items": [{"text": "fmt.Print(\"B\")", "note": "registered last, runs first"}, {"text": "fmt.Print(\"A\")", "note": "registered first, runs last"}]
+   }
+  },
+  "references": ["https://go.dev/ref/spec#Defer_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "CBA\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.044",
+  "revision": 1,
+  "title": "Defer can change a named result",
+  "conceptId": "functions.named-results",
+  "unitId": "core",
+  "primaryLessonId": "core.named-results",
+  "relatedLessonIds": ["core.defer-stack", "errors.recover"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What does f() return?",
+   "code": "func f() (n int) {\n    defer func() { n++ }()\n    return 1\n}"
+  },
+  "back": {
+   "answer": "2",
+   "why": "return 1 first assigns 1 to the named result n. Deferred functions run after that assignment but before f returns to its caller, and this closure increments n, so the caller receives 2. With an unnamed result, the defer could not reach the returned value.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "Inside return 1",
+    "summary": "return 1 sets the named result n to 1. The deferred closure then runs and increments n to 2. Only then does f return, and the caller receives 2.",
+    "items": [{"text": "return 1", "note": "sets n = 1"}, {"text": "deferred n++", "note": "n becomes 2"}, {"text": "f returns", "note": "caller receives 2"}]
+   }
+  },
+  "references": ["https://go.dev/ref/spec#Defer_statements", "https://go.dev/ref/spec#Return_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "2\n",
+   "contrasts": [{"dir": "unnamed-result", "check": {"mode": "run", "stdout": "1\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.045",
+  "revision": 1,
+  "title": "recover must be called directly",
+  "conceptId": "errors.panic",
+  "unitId": "errors",
+  "primaryLessonId": "errors.recover",
+  "relatedLessonIds": ["errors.panic", "core.defer-stack"],
+  "kind": "debug",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "helper should turn a panic in run into a printed message. The program still crashes. Find the bug.",
+   "code": "func helper() {\n    if r := recover(); r != nil {\n        fmt.Println(\"recovered:\", r)\n    }\n}\n\nfunc run() {\n    defer func() { helper() }()\n    panic(\"boom\")\n}"
+  },
+  "back": {
+   "answer": "recover runs in helper, not directly in the deferred function, so it returns nil.",
+   "why": "recover stops a panic only when a deferred function calls it directly. Here the deferred function is the literal, and helper is an ordinary call made from it, so recover returns nil and the panic keeps unwinding: the program exits with panic: boom.",
+   "fix": "Defer the helper itself, defer helper(), so helper is the deferred function. Or call recover directly inside the deferred function literal."
+  },
+  "references": ["https://go.dev/ref/spec#Handling_panics", "https://go.dev/blog/defer-panic-and-recover"],
+  "check": {
+   "mode": "panic",
+   "match": "(?m)^panic: boom$",
+   "stdout": "",
+   "contrasts": [{"dir": "direct", "check": {"mode": "run", "stdout": "recovered: boom\nafter run\n"}}, {"dir": "deferred-helper", "check": {"mode": "run", "stdout": "recovered: boom\nafter run\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.046",
+  "revision": 1,
+  "title": "defer in a loop waits for the function",
+  "conceptId": "errors.defer",
+  "unitId": "errors",
+  "primaryLessonId": "errors.defer",
+  "relatedLessonIds": ["core.defer-stack", "clean.ownership"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "acquire takes a scarce handle and Close returns it. This loop runs out of handles. Find the bug.",
+   "code": "for i := 0; i < 1000; i++ {\n    r := acquire()\n    defer r.Close()\n    use(r)\n}"
+  },
+  "back": {
+   "answer": "Every Close waits for the function to return, so all 1000 handles stay open.",
+   "why": "A deferred call runs when the surrounding function returns, not at the end of a loop iteration. Each pass adds one more pending Close, so nothing acquired in the loop is released until the function exits. Counting open handles shows a peak of 1000.",
+   "fix": "Move the body into a function, so its defer runs once per iteration: for ... { processOne() }, with acquire, defer r.Close() and use inside processOne. Or close explicitly at the end of each iteration and on every early exit."
+  },
+  "references": ["https://go.dev/ref/spec#Defer_statements", "https://go.dev/doc/effective_go#defer"],
+  "check": {
+   "mode": "run",
+   "stdout": "peak open: 1000\nopen after return: 0\n",
+   "contrasts": [{"dir": "fixed", "check": {"mode": "run", "stdout": "peak open: 1\nopen after return: 0\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.047",
+  "revision": 1,
+  "title": "Per-iteration loop variables",
+  "conceptId": "functions.closure",
+  "unitId": "structs",
+  "primaryLessonId": "structs.closures",
+  "relatedLessonIds": ["modules.tools-toolchain"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The module's go.mod says go 1.27. What does the last line print?",
+   "code": "var out []func() int\nfor _, v := range []int{1, 2} {\n    out = append(out, func() int { return v })\n}\nfmt.Println(out[0](), out[1]())"
+  },
+  "back": {
+   "answer": "1 2",
+   "why": "Since Go 1.22, variables declared by a for loop with := are new in every iteration, so each closure captures its own v. The go line in go.mod selects these semantics, not the installed compiler: with go 1.21 or older, both closures share one v and the line prints 2 2.",
+   "diagram": {
+    "kind": "table",
+    "caption": "Same code, two language versions",
+    "summary": "With go 1.21 or older in go.mod the loop has one v, shared by both closures; it ends at 2, so both return 2. With go 1.22 or newer each iteration declares its own v, so the closures return 1 and 2.",
+    "columns": ["", "go 1.21 and older", "go 1.22 and newer"],
+    "rows": [{"label": "v", "values": ["one, shared", "one per iteration"]}, {"label": "out[0]()", "values": ["2", "1"], "highlight": true}, {"label": "out[1]()", "values": ["2", "2"]}]
+   }
+  },
+  "compare": ["go.semantics.048"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://go.dev/doc/go1.22#language", "https://go.dev/blog/loopvar-preview"],
+  "versionNote": "Go 1.22+ language semantics (go.mod go 1.22 or later). With go 1.21 or older in go.mod the program prints 2 2.",
+  "check": {
+   "mode": "run",
+   "stdout": "1 2\n",
+   "languageChecks": [{"go": "1.21", "check": {"mode": "run", "stdout": "2 2\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.048",
+  "revision": 1,
+  "title": "Assigned loop variables are shared",
+  "conceptId": "functions.closure",
+  "unitId": "structs",
+  "primaryLessonId": "structs.closures",
+  "relatedLessonIds": ["collections.function-values"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Here v is declared before the loop and the range clause assigns to it with =. With go 1.27 in go.mod, what is printed?",
+   "code": "var out []func() int\nvar v int\nfor _, v = range []int{1, 2} {\n    out = append(out, func() int { return v })\n}\nfmt.Println(out[0](), out[1]())"
+  },
+  "back": {
+   "answer": "2 2",
+   "why": "for _, v = range assigns to a variable that already exists, so there is only one v. Both closures capture it, and after the loop it holds 2. The Go 1.22 change creates per-iteration variables only for variables the loop declares with :=, so every go version prints 2 2.",
+   "fix": "Declare the variable in the loop header (for _, v := range ...), or copy it inside the body (x := v) and capture the copy."
+  },
+  "compare": ["go.semantics.047"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://go.dev/doc/go1.22#language"],
+  "versionNote": "Same output for every go version in go.mod: the Go 1.22 change applies only to variables declared by the loop.",
+  "check": {
+   "mode": "run",
+   "stdout": "2 2\n",
+   "languageChecks": [{"go": "1.21", "check": {"mode": "run", "stdout": "2 2\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.049",
+  "revision": 1,
+  "title": "range evaluates its slice once",
+  "conceptId": "control.range-evaluation",
+  "unitId": "collections",
+  "primaryLessonId": "collections.slice-walkthrough",
+  "relatedLessonIds": ["collections.length-capacity"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What does the last line print?",
+   "code": "s := []int{1, 2}\nn := 0\nfor range s {\n    s = append(s, 3)\n    n++\n}\nfmt.Println(n, len(s))"
+  },
+  "back": {
+   "answer": "2 4",
+   "why": "The range expression s is evaluated once, before the loop starts, and the loop iterates over that slice value of length 2. Each append assigns a new slice to the variable s, but the loop never reads s again: the body runs twice and s ends with 4 elements. The saved slice still shares its backing array, so element writes during the loop are visible."
+  },
+  "references": ["https://go.dev/ref/spec#For_range"],
+  "check": {
+   "mode": "run",
+   "stdout": "2 4\n",
+   "contrasts": [{"dir": "element-write", "check": {"mode": "run", "stdout": "1\n20\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.050",
+  "revision": 1,
+  "title": "switch cases do not fall through",
+  "conceptId": "control.switch",
+  "unitId": "core",
+  "primaryLessonId": "core.switch",
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Which letters does this switch print?",
+   "code": "switch 1 {\ncase 1:\n    fmt.Println(\"A\")\ncase 2:\n    fmt.Println(\"B\")\n}"
+  },
+  "back": {
+   "answer": "A",
+   "why": "In Go a case ends where the next case begins: after case 1 runs, control leaves the switch, and no break is needed. Only an explicit fallthrough as the last statement of case 1 would run the body of case 2, without testing its value."
+  },
+  "references": ["https://go.dev/ref/spec#Expression_switches", "https://go.dev/ref/spec#Fallthrough_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "A\n",
+   "contrasts": [{"dir": "fallthrough", "check": {"mode": "run", "stdout": "A\nB\n"}}]
+  },
+  "app": "run"
+ }
+]

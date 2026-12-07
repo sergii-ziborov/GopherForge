@@ -38,6 +38,11 @@ final class MatchingDrillSession {
     /// Concept tags the learner connected wrongly, which is what the review
     /// queue is interested in.
     private(set) var mistakenConcepts: Set<String> = []
+    /// Pairs involved in at least one wrong connection. A pair connected
+    /// later, perhaps by elimination, is complete but was not known first try.
+    private(set) var missedPairs: Set<String> = []
+    /// Pair IDs in the order they were connected, for numbering connectors.
+    private(set) var matchOrder: [String] = []
 
     private(set) var selectedPromptID: String?
     private(set) var selectedAnswerID: String?
@@ -95,6 +100,9 @@ final class MatchingDrillSession {
         resolveIfBothChosen()
     }
 
+    /// Connected without any wrong connection touching either tile.
+    var firstTryPairs: [String] { matchOrder.filter { !missedPairs.contains($0) } }
+
     func clearRejection() {
         rejectedPairIDs.removeAll()
     }
@@ -113,11 +121,13 @@ final class MatchingDrillSession {
 
         if prompt.pairID == answer.pairID {
             matchedPairs.insert(prompt.pairID)
+            matchOrder.append(prompt.pairID)
             return
         }
 
         mistakes += 1
         rejectedPairIDs = [prompt.pairID, answer.pairID]
+        missedPairs.formUnion([prompt.pairID, answer.pairID])
         for pairID in [prompt.pairID, answer.pairID] {
             if let tag = drill.pairs.first(where: { $0.id == pairID })?.conceptTag {
                 mistakenConcepts.insert(tag)

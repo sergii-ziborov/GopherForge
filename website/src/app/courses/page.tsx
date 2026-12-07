@@ -77,7 +77,9 @@ export default function Courses() {
       <p>
         Looking for the Go language itself? The{" "}
         <Link href="/learn">Go learning map</Link> covers fundamentals,
-        concurrency, architecture, patterns, data stores and DevOps.
+        concurrency, architecture, patterns, data stores and DevOps.{" "}
+        <Link href="/practice">Practice & Review</Link> rehearses the Go rules
+        these courses rely on, from slice aliasing to context cancellation.
       </p>
     </section>
   );

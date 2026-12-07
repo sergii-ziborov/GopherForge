@@ -39,6 +39,10 @@ enum CourseUnitStructs {
         A struct groups fields under a type name. `Point{X: 1, Y: 2}` names its fields; `Point{1, 2}` relies on declaration order. Reordering same-typed fields can silently change an unkeyed literal's meaning. Adding a field usually makes an existing unkeyed literal fail to compile. Keyed literals make intent clearer, and vet checks unkeyed literals for structs from other packages.
 
         A struct's zero value is a struct, not nil. Each field begins at its own zero value. Fields beginning with an uppercase letter are exported; visibility is decided per field.
+
+        Since Go 1.27, a keyed literal may name a promoted field directly: with `type B struct{ A }`, `B{X: 7}` sets `b.A.X`. The embedded fields on the way must not be pointers, and one literal cannot set both `A` and a field inside it. A module whose go.mod says `go 1.26` or earlier must still write `B{A: A{X: 7}}`.
+
+        Struct values can be compared with `==` only when every field type is comparable. A slice, map or function field makes the whole struct incomparable, so `a == b` does not compile and the struct cannot be a map key. Compare such values by meaning instead, for example with `slices.Equal` on the slice field.
         """,
         conceptTags: [GoConcept.structLiteral],
         task: .compile(
@@ -113,6 +117,8 @@ enum CourseUnitStructs {
         type with some value methods and some pointer methods has a method set \
         that changes depending on whether you hold a value or a pointer, and \
         that is where "it does not satisfy the interface" comes from.
+
+        A method value such as `f := r.Area` evaluates its receiver at that moment and saves it in `f`. With a value receiver, `f` keeps its own copy of `r`, so changes made to `r` afterwards are invisible when `f()` runs. With a pointer receiver, `r.Grow` means `(&r).Grow`, so the saved receiver is the pointer and later changes are visible.
         """,
         conceptTags: [GoConcept.pointerReceiver, GoConcept.methodSet],
         task: .compile(

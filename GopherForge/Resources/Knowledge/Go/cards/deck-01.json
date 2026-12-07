@@ -1,0 +1,275 @@
+[
+ {
+  "id": "go.semantics.001",
+  "revision": 1,
+  "title": "Every variable starts at its zero value",
+  "conceptId": "types.zero-value",
+  "unitId": "core",
+  "primaryLessonId": "core.zero-values",
+  "relatedLessonIds": ["collections.nil-slice"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Nothing is assigned. What does Printf print?",
+   "code": "var n int\nvar s string\nvar p *int\nfmt.Printf(\"%d %q %v\\n\", n, s, p)"
+  },
+  "back": {
+   "answer": "0 \"\" <nil>",
+   "why": "A declaration without a value gives each variable its type's zero value: 0 for numbers, \"\" for strings, nil for pointers (and for slices, maps, channels, functions and interfaces). There is no uninitialized memory to read. %v prints a nil pointer as <nil>."
+  },
+  "references": ["https://go.dev/ref/spec#The_zero_value"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 \"\" <nil>\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.002",
+  "revision": 1,
+  "title": "Unsigned arithmetic wraps around",
+  "conceptId": "types.integer-overflow",
+  "unitId": "core",
+  "primaryLessonId": "core.constants",
+  "relatedLessonIds": ["core.conversions"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What is n after the increment?",
+   "code": "var n uint8 = 255\nn++\nfmt.Println(n)"
+  },
+  "back": {
+   "answer": "0",
+   "why": "Arithmetic on integer variables is not overflow-checked. Unsigned results are computed modulo 2ⁿ for an n-bit type, so for uint8 255 + 1 wraps to 0; signed integers wrap in two's complement. Only constant expressions are checked for range, at compile time.",
+   "fix": "When overflow would be a bug, test before the operation (n == math.MaxUint8) or use a wider type."
+  },
+  "compare": ["go.semantics.003"],
+  "references": ["https://go.dev/ref/spec#Integer_overflow"],
+  "check": {
+   "mode": "run",
+   "stdout": "0\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.003",
+  "revision": 1,
+  "title": "A constant must fit its type",
+  "conceptId": "types.constants",
+  "unitId": "core",
+  "primaryLessonId": "core.constants",
+  "relatedLessonIds": ["core.conversions"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Does this compile?",
+   "code": "const n = 256\nvar b uint8 = n\nfmt.Println(b)"
+  },
+  "back": {
+   "answer": "No. The constant 256 overflows uint8.",
+   "why": "n is an untyped integer constant with the exact value 256. Assigning it to a uint8 converts it at compile time, and a constant must be representable by its target type; uint8 holds only 0–255. The compiler reports the overflow instead of wrapping.",
+   "fix": "Use a type that can hold the value, such as uint16. Converting a non-constant int with uint8(v) is legal and keeps only the low 8 bits."
+  },
+  "compare": ["go.semantics.002"],
+  "references": ["https://go.dev/ref/spec#Representability", "https://go.dev/ref/spec#Constants"],
+  "check": {
+   "mode": "compile-error",
+   "category": "constant-overflow",
+   "match": "cannot use n \\(untyped int constant 256\\) as uint8 value .*\\(overflows\\)"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.004",
+  "revision": 1,
+  "title": "Integer division truncates toward zero",
+  "conceptId": "types.integer-division",
+  "unitId": "core",
+  "primaryLessonId": "core.conversions",
+  "relatedLessonIds": ["core.constants"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What are the quotient and the remainder?",
+   "code": "x, y := -7, 3\nfmt.Println(x/y, x%y)"
+  },
+  "back": {
+   "answer": "-2 -1",
+   "why": "Integer division truncates toward zero, so -7/3 is -2, not -3. The remainder satisfies x == (x/y)*y + x%y, so it takes the sign of the dividend: -7 - (-6) = -1. Go's % is a remainder, not a mathematical modulo.",
+   "fix": "For a result in 0…y-1, use ((x%y)+y)%y. Convert to float64 before dividing when you need a fraction."
+  },
+  "references": ["https://go.dev/ref/spec#Integer_operators"],
+  "check": {
+   "mode": "run",
+   "stdout": "-2 -1\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.005",
+  "revision": 1,
+  "title": "Untyped 1 / 2 is integer division",
+  "conceptId": "types.constants",
+  "unitId": "core",
+  "primaryLessonId": "core.constants",
+  "relatedLessonIds": ["core.conversions"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What are x and y?",
+   "code": "const x = 1 / 2\nvar y float64 = 1 / 2\nfmt.Println(x, y)"
+  },
+  "back": {
+   "answer": "0 0",
+   "why": "1 and 2 are untyped integer constants, so 1 / 2 is integer constant division and truncates to 0 before any type is involved. The float64 declaration converts the finished result; it does not turn the operands into floats. x is the untyped constant 0 and y is the float64 0.",
+   "fix": "Make one operand a floating-point constant: 1.0 / 2 evaluates to 0.5."
+  },
+  "references": ["https://go.dev/ref/spec#Constant_expressions"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 0\n",
+   "contrasts": [{"dir": "float-operand", "check": {"mode": "run", "stdout": "0.5 0.5\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.006",
+  "revision": 1,
+  "title": "A defined type is a new type",
+  "conceptId": "types.assignment",
+  "unitId": "core",
+  "primaryLessonId": "core.conversions",
+  "relatedLessonIds": ["core.constants"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Does this compile?",
+   "code": "type ID int\n\nvar x int = 7\nvar id ID = x"
+  },
+  "back": {
+   "answer": "No. An int variable is not assignable to ID.",
+   "why": "type ID int creates a new defined type whose underlying type is int. Values of two different named types are not assignable to each other, even when their underlying types match. The untyped constant 7 could be assigned to ID; the typed variable x cannot.",
+   "fix": "Convert explicitly: var id ID = ID(x). If you only wanted another name for int, declare an alias: type ID = int."
+  },
+  "references": ["https://go.dev/ref/spec#Assignability", "https://go.dev/ref/spec#Type_definitions", "https://go.dev/ref/spec#Alias_declarations"],
+  "check": {
+   "mode": "compile-error",
+   "category": "not-assignable",
+   "match": "cannot use x \\(variable of type int\\) as ID value",
+   "contrasts": [{"dir": "conversion", "check": {"mode": "run", "stdout": "7\n"}}, {"dir": "alias", "check": {"mode": "run", "stdout": "7\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.007",
+  "revision": 1,
+  "title": "Short redeclaration reuses a variable",
+  "conceptId": "vars.short-declaration",
+  "unitId": "core",
+  "primaryLessonId": "core.short-declaration",
+  "relatedLessonIds": ["core.declarations-walkthrough"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What does the last line print?",
+   "code": "x := 1\np := &x\nx, y := 2, 3\nfmt.Println(p == &x, *p, y)"
+  },
+  "back": {
+   "answer": "true 2 3",
+   "why": "In one block, := may repeat an existing name as long as at least one non-blank name on the left is new; here y is new. x is not a new variable: it is assigned 2 and keeps its type and address, so p still points to it. With no new name at all, := does not compile."
+  },
+  "compare": ["go.semantics.008"],
+  "references": ["https://go.dev/ref/spec#Short_variable_declarations"],
+  "check": {
+   "mode": "run",
+   "stdout": "true 2 3\n",
+   "contrasts": [{"dir": "no-new-name", "check": {"mode": "compile-error", "category": "no-new-variables", "match": "no new variables on left side of :="}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.008",
+  "revision": 1,
+  "title": "Inner := shadows, it does not update",
+  "conceptId": "vars.short-declaration",
+  "unitId": "core",
+  "primaryLessonId": "core.declarations-walkthrough",
+  "relatedLessonIds": ["core.short-declaration"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Which value of x does the last line print?",
+   "code": "x := 1\nif true {\n    x := 2\n    _ = x\n}\nfmt.Println(x)"
+  },
+  "back": {
+   "answer": "1",
+   "why": "The if body is a new block, so x := 2 declares a second variable that shares the name and ends at the closing brace. The outer x is never assigned and still holds 1.",
+   "fix": "Write x = 2 inside the block to update the outer variable."
+  },
+  "compare": ["go.semantics.007"],
+  "references": ["https://go.dev/ref/spec#Declarations_and_scope", "https://go.dev/ref/spec#Short_variable_declarations"],
+  "check": {
+   "mode": "run",
+   "stdout": "1\n",
+   "contrasts": [{"dir": "assign", "check": {"mode": "run", "stdout": "2\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.009",
+  "revision": 1,
+  "title": "Promoted fields as literal keys",
+  "conceptId": "types.struct-literal",
+  "unitId": "structs",
+  "primaryLessonId": "structs.literals",
+  "relatedLessonIds": ["interfaces.embedding"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "go.mod says go 1.27. Does this compile?",
+   "code": "type A struct{ X int }\ntype B struct{ A }\n\nb := B{X: 7}\nfmt.Println(b.A.X)"
+  },
+  "back": {
+   "answer": "Yes, it prints 7. With go 1.26 or earlier the key X is rejected.",
+   "why": "Since Go 1.27 a key in a struct literal may be any field selector of the struct, including a promoted field. X is reached through the embedded value A, so B{X: 7} sets b.A.X. Embedded fields on that path must not be pointers, and one literal cannot set both A and X.",
+   "fix": "In a module whose go.mod says go 1.26 or earlier, nest the literal: B{A: A{X: 7}}."
+  },
+  "references": ["https://go.dev/ref/spec#Composite_literals", "https://go.dev/doc/go1.27#language"],
+  "versionNote": "Go 1.27+ language semantics (go.mod go 1.27 or later).",
+  "check": {
+   "mode": "run",
+   "stdout": "7\n",
+   "languageChecks": [{"go": "1.26", "check": {"mode": "compile-error", "category": "language-version", "match": "use of promoted field A\\.X in struct literal of type B requires go1\\.27 or later"}}],
+   "contrasts": [{"dir": "pointer-embed", "check": {"mode": "compile-error", "category": "invalid-indirection", "match": "invalid implicit pointer indirection to reach X"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.010",
+  "revision": 1,
+  "title": "Slice fields make a struct incomparable",
+  "conceptId": "types.comparable",
+  "unitId": "structs",
+  "primaryLessonId": "structs.literals",
+  "relatedLessonIds": ["generics.constraints"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Does this compile?",
+   "code": "type S struct {\n    Data []int\n}\n\na, b := S{}, S{}\nfmt.Println(a == b)"
+  },
+  "back": {
+   "answer": "No. S is not comparable, because []int is not.",
+   "why": "Struct values are comparable only if all their field types are comparable. A slice can only be compared with nil, so one slice field makes a == b a compile error, even when both slices are nil. The same rule keeps S out of map keys and comparable type parameters.",
+   "fix": "Compare the meaning explicitly, for example with slices.Equal(a.Data, b.Data) inside an Equal method."
+  },
+  "references": ["https://go.dev/ref/spec#Comparison_operators"],
+  "check": {
+   "mode": "compile-error",
+   "category": "not-comparable",
+   "match": "invalid operation: a == b \\(struct containing \\[\\]int cannot be compared\\)",
+   "contrasts": [{"dir": "semantic-equal", "check": {"mode": "run", "stdout": "true\n"}}]
+  },
+  "app": "run"
+ }
+]

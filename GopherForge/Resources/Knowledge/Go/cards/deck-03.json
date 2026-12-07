@@ -1,0 +1,284 @@
+[
+ {
+  "id": "go.semantics.021",
+  "revision": 1,
+  "title": "len counts bytes, not characters",
+  "conceptId": "strings.runes",
+  "unitId": "collections",
+  "primaryLessonId": "collections.runes-not-bytes",
+  "relatedLessonIds": [],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What are the two counts?",
+   "code": "s := \"é🙂\"\nfmt.Println(len(s), utf8.RuneCountInString(s))"
+  },
+  "back": {
+   "answer": "6 2",
+   "why": "len reports bytes. In UTF-8, é (U+00E9) takes 2 bytes and 🙂 (U+1F642) takes 4, so len is 6. RuneCountInString counts code points: 2. Neither counts user-visible characters: an e followed by a combining accent is 2 runes, and many emoji are several."
+  },
+  "compare": ["go.semantics.022"],
+  "references": ["https://go.dev/ref/spec#String_types", "https://pkg.go.dev/unicode/utf8#RuneCountInString"],
+  "check": {
+   "mode": "run",
+   "stdout": "6 2\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.022",
+  "revision": 1,
+  "title": "range over a string yields byte offsets",
+  "conceptId": "strings.runes",
+  "unitId": "collections",
+  "primaryLessonId": "collections.runes-not-bytes",
+  "relatedLessonIds": [],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Which offset and rune pairs does the loop print?",
+   "code": "for i, r := range \"éa\" {\n    fmt.Println(i, string(r))\n}"
+  },
+  "back": {
+   "answer": "0 é, then 2 a",
+   "why": "range over a string decodes one UTF-8 sequence per iteration and yields the byte offset where it starts. é occupies bytes 0 and 1, so the next rune starts at offset 2; there is no iteration at offset 1. The index is not a rune counter.",
+   "diagram": {
+    "kind": "cells",
+    "caption": "Three bytes, two iterations",
+    "summary": "The string is three bytes: C3 and A9 at offsets 0 and 1 encode é, and 61 at offset 2 encodes a. range yields i = 0 with é and i = 2 with a.",
+    "cells": [{"value": "C3", "label": "0"}, {"value": "A9", "label": "1"}, {"value": "61", "label": "2", "highlight": true}],
+    "spans": [{"label": "é at 0", "from": 0, "to": 2}, {"label": "a at 2", "from": 2, "to": 3}]
+   }
+  },
+  "compare": ["go.semantics.021"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://go.dev/ref/spec#String_types"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 é\n2 a\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.023",
+  "revision": 1,
+  "title": "Invalid UTF-8 ranges as U+FFFD",
+  "conceptId": "strings.runes",
+  "unitId": "collections",
+  "primaryLessonId": "collections.runes-not-bytes",
+  "relatedLessonIds": [],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Which offsets and runes does the loop print?",
+   "code": "s := string([]byte{0xff, 'a'})\nfor i, r := range s {\n    fmt.Printf(\"%d %U\\n\", i, r)\n}"
+  },
+  "back": {
+   "answer": "0 U+FFFD, then 1 U+0061",
+   "why": "A string may hold any bytes, not only valid UTF-8. When range meets a byte that does not start a valid encoding, it yields utf8.RuneError (U+FFFD) and advances exactly one byte, so 'a' is still found at offset 1. The string itself keeps the 0xff byte; only the decoded rune is replaced.",
+   "fix": "Validate input with utf8.ValidString, or use strings.ToValidUTF8 when replacing bad bytes is acceptable."
+  },
+  "compare": ["go.semantics.022"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://pkg.go.dev/unicode/utf8#RuneError"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 U+FFFD\n1 U+0061\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.024",
+  "revision": 1,
+  "title": "[]byte(s) copies; strings are immutable",
+  "conceptId": "strings.immutable",
+  "unitId": "collections",
+  "primaryLessonId": "collections.runes-not-bytes",
+  "relatedLessonIds": ["collections.strings-builder"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What are s and string(b)?",
+   "code": "s := \"abc\"\nb := []byte(s)\nb[0] = 'x'\nfmt.Println(s, string(b))"
+  },
+  "back": {
+   "answer": "abc xbc",
+   "why": "Strings are immutable: no operation can change the bytes of a string value. Converting a string to []byte yields a new, mutable slice holding a copy of those bytes, so writing b[0] changes only b. Assigning s[0] = 'x' directly does not even compile."
+  },
+  "references": ["https://go.dev/ref/spec#String_types", "https://go.dev/ref/spec#Conversions_to_and_from_a_string_type"],
+  "check": {
+   "mode": "run",
+   "stdout": "abc xbc\n",
+   "contrasts": [{"dir": "assign-to-string", "check": {"mode": "compile-error", "category": "unaddressable", "match": "cannot assign to s\\[0\\] \\(neither addressable nor a map index expression\\)"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.025",
+  "revision": 1,
+  "title": "Nil maps read as empty, panic on write",
+  "conceptId": "maps.zero-value",
+  "unitId": "collections",
+  "primaryLessonId": "collections.map-zero-value",
+  "relatedLessonIds": ["collections.map-ok", "collections.make-and-new"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What are v, ok and len(m)?",
+   "code": "var m map[string]int\nv, ok := m[\"x\"]\nfmt.Println(v, ok, len(m))"
+  },
+  "back": {
+   "answer": "0 false 0",
+   "why": "A nil map behaves like an empty map for reads: a lookup yields the value type's zero value and ok == false, len is 0, range runs zero times and delete does nothing. Only storing an entry needs a made map: m[\"x\"] = 1 on a nil map panics.",
+   "fix": "Make the map before writing: m := make(map[string]int) or map[string]int{}."
+  },
+  "compare": ["go.semantics.026"],
+  "references": ["https://go.dev/ref/spec#Index_expressions", "https://go.dev/ref/spec#Map_types"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 false 0\n",
+   "contrasts": [{"dir": "write", "check": {"mode": "panic", "match": "assignment to entry in nil map", "stdout": "0\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.026",
+  "revision": 1,
+  "title": "Comma-ok tells zero from missing",
+  "conceptId": "maps.comma-ok",
+  "unitId": "collections",
+  "primaryLessonId": "collections.map-ok",
+  "relatedLessonIds": ["collections.map-zero-value"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What are the four printed values?",
+   "code": "m := map[string]int{\"a\": 0}\nva, okA := m[\"a\"]\nvb, okB := m[\"b\"]\nfmt.Println(va, okA, vb, okB)"
+  },
+  "back": {
+   "answer": "0 true 0 false",
+   "why": "Both lookups return the zero value 0: one because the entry stores 0, the other because the key is absent. Only the second result tells them apart: ok is true exactly when the key is present in the map.",
+   "diagram": {
+    "kind": "table",
+    "caption": "Same value, different presence",
+    "summary": "Looking up a returns value 0 with ok true, because the entry exists and stores 0. Looking up b returns value 0 with ok false, because b is absent.",
+    "columns": ["", "value", "ok"],
+    "rows": [{"label": "m[\"a\"]", "values": ["0", "true"]}, {"label": "m[\"b\"]", "values": ["0", "false"], "highlight": true}]
+   }
+  },
+  "compare": ["go.semantics.025"],
+  "references": ["https://go.dev/ref/spec#Index_expressions"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 true 0 false\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.027",
+  "revision": 1,
+  "title": "Map iteration order is unspecified",
+  "conceptId": "maps.order",
+  "unitId": "collections",
+  "primaryLessonId": "collections.map-order",
+  "relatedLessonIds": ["stdlib.sort"],
+  "kind": "explain",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Must both loops print the keys in the same order?",
+   "code": "m := map[string]int{\"a\": 1, \"b\": 2, \"c\": 3}\nfor k := range m {\n    fmt.Print(k)\n}\nfor k := range m {\n    fmt.Print(k)\n}"
+  },
+  "back": {
+   "answer": "No. The order is unspecified, even for two loops over one map.",
+   "why": "The spec leaves map iteration order unspecified and does not require it to repeat from one loop to the next. Each loop visits every entry exactly once, in some order. A run that shows the same order twice proves nothing; the runtime varies it on purpose, but that is an implementation choice, not a promise of randomness either.",
+   "fix": "Sort the keys when order matters: for _, k := range slices.Sorted(maps.Keys(m)) (Go 1.23+)."
+  },
+  "references": ["https://go.dev/ref/spec#For_range", "https://pkg.go.dev/maps#Keys"],
+  "check": {
+   "mode": "run",
+   "stdout": "a=1 b=2 c=3\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.028",
+  "revision": 1,
+  "title": "Map elements are not addressable",
+  "conceptId": "maps.addressability",
+  "unitId": "collections",
+  "primaryLessonId": "collections.map-ok",
+  "relatedLessonIds": ["interfaces.method-sets", "structs.pointers"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Does this compile?",
+   "code": "type V struct{ N int }\n\nm := map[string]V{\"a\": {}}\nm[\"a\"].N++\nfmt.Println(m[\"a\"].N)"
+  },
+  "back": {
+   "answer": "No. The field m[\"a\"].N cannot be assigned in place.",
+   "why": "Assigning to a field needs an addressable struct, and a map index expression is not addressable: m[\"a\"] yields a copy of the stored value. Rather than silently update a temporary, the compiler rejects the statement. Implementations are also free to move entries as a map grows.",
+   "fix": "Copy, change, store back: v := m[\"a\"]; v.N++; m[\"a\"] = v. Use map[string]*V only when shared mutation through pointers is intended."
+  },
+  "references": ["https://go.dev/ref/spec#Address_operators", "https://go.dev/ref/spec#Assignment_statements"],
+  "check": {
+   "mode": "compile-error",
+   "category": "unaddressable",
+   "match": "cannot assign to struct field m\\[\"a\"\\]\\.N in map",
+   "contrasts": [{"dir": "store-back", "check": {"mode": "run", "stdout": "1\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.029",
+  "revision": 1,
+  "title": "Assigning a map shares the map",
+  "conceptId": "maps.aliasing",
+  "unitId": "collections",
+  "primaryLessonId": "collections.make-and-new",
+  "relatedLessonIds": ["patterns.prototype", "clean.ownership"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What does m[\"a\"] return now?",
+   "code": "m := map[string]int{\"a\": 1}\nn := m\nn[\"a\"] = 2\nfmt.Println(m[\"a\"])"
+  },
+  "back": {
+   "answer": "2",
+   "why": "A map value refers to the map's storage. n := m copies that reference, not the entries, so m and n are two names for one map. Passing a map to a function shares it the same way.",
+   "fix": "When n must be independent, copy it: n := maps.Clone(m) (Go 1.21+). The clone is shallow: pointers or slices stored as values are still shared."
+  },
+  "compare": ["go.semantics.012"],
+  "references": ["https://go.dev/blog/maps", "https://pkg.go.dev/maps#Clone"],
+  "check": {
+   "mode": "run",
+   "stdout": "2\n",
+   "contrasts": [{"dir": "clone", "check": {"mode": "run", "stdout": "1\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.030",
+  "revision": 1,
+  "title": "delete and clear leave a usable map",
+  "conceptId": "maps.delete-clear",
+  "unitId": "collections",
+  "primaryLessonId": "collections.map-ok",
+  "relatedLessonIds": ["collections.map-zero-value"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What do the two Println calls print?",
+   "code": "m := map[string]int{\"a\": 1}\ndelete(m, \"missing\")\nfmt.Println(len(m))\nclear(m)\nm[\"b\"] = 2\nfmt.Println(len(m), m == nil)"
+  },
+  "back": {
+   "answer": "1, then 1 false. Neither call panics.",
+   "why": "delete of an absent key does nothing and is not an error. clear(m) removes every entry but keeps the map allocated, so it is not nil and accepts new writes. Both are also no-ops on a nil map."
+  },
+  "references": ["https://go.dev/ref/spec#Deletion_of_map_elements", "https://go.dev/ref/spec#Clear"],
+  "versionNote": "clear is a built-in since Go 1.21 (go.mod go 1.21 or later).",
+  "check": {
+   "mode": "run",
+   "stdout": "1\n1 false\n",
+   "languageChecks": [{"go": "1.20", "check": {"mode": "compile-error", "category": "language-version", "match": "clear requires go1\\.21 or later"}}]
+  },
+  "app": "run"
+ }
+]

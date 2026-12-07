@@ -120,6 +120,13 @@
         "code": null,
         "language": null,
         "walkthrough": null
+      },
+      {
+        "title": "range reads the slice once",
+        "body": "A `for range s` loop evaluates `s` once, before the first iteration, and iterates over that slice value. Appending to `s` inside the loop assigns a new slice to the variable but does not change how many times the loop runs. Because the loop's copy shares the backing array, element writes made during the loop are still seen by later iterations.",
+        "code": null,
+        "language": null,
+        "walkthrough": null
       }
     ],
     "takeaway": "Track array identity as well as len and cap. A different slice value can still expose the same mutable storage.",
@@ -8262,6 +8269,13 @@
       {
         "title": "Fuzz a meaningful contract",
         "body": "For arbitrary bounded bytes, assert that failed decoding returns no usable partial value. For accepted requests, check required invariants and a typed encode/decode round trip. Seed the ambiguity cases explicitly; a ten-second campaign explores inputs without proving every future input safe."
+      },
+      {
+        "title": "The same policy with encoding/json v1",
+        "body": "With `encoding/json` (v1), the same policies use the `Decoder` API. Unknown object keys are ignored by default; call `DisallowUnknownFields` before `Decode` to reject them. `Decode` reads one value from a stream and leaves the rest unread. To accept exactly one document, require a second `Decode` to return `io.EOF`, or use `json.Unmarshal`, which rejects data after the top-level value.",
+        "code": "dec := json.NewDecoder(body)\ndec.DisallowUnknownFields()\nif err := dec.Decode(&req); err != nil {\n    return err\n}\nif err := dec.Decode(new(json.RawMessage)); err != io.EOF {\n    return errors.New(\"unexpected data after the JSON value\")\n}",
+        "language": "go",
+        "walkthrough": "DisallowUnknownFields makes the first Decode reject keys the struct does not declare. The second Decode must return io.EOF: any other result means more JSON, or junk, followed the first value, so the request is rejected before anything acts on it."
       }
     ],
     "takeaway": "Bound input, decode under an explicit policy, validate the domain and authorize the target before performing a side effect. Test each boundary independently.",
@@ -10819,6 +10833,13 @@
       {
         "title": "Explain it in an interview",
         "body": "After storing *Config atomically, may a writer mutate its map while readers use it? No. Atomic publication protects the pointer protocol, not later mutations of reachable state; publish independent immutable data or use a lock. Describe the state before the operation, its owner, the failure between steps and the evidence you would test. Distinguish what this example demonstrates from the infrastructure a production service still needs."
+      },
+      {
+        "title": "Atomic calls do not compose",
+        "body": "Atomic operations do not compose. `v.Store(v.Load() + 1)` makes two atomic calls, and another goroutine can store between them, so two concurrent increments can both load 5 and both store 6. Use a single read-modify-write operation such as `Add`, or a `CompareAndSwap` loop that retries when the value changed after it was loaded.",
+        "code": "for {\n    old := v.Load()\n    if v.CompareAndSwap(old, old*2) { // false if another goroutine stored first\n        break\n    }\n}",
+        "language": "go",
+        "walkthrough": "Load reads the current value and CompareAndSwap stores the doubled value only if nothing changed in between. If another goroutine stored first, CompareAndSwap returns false and the loop reads the new value and tries again, so no update is lost."
       }
     ],
     "takeaway": "Publish one consistent snapshot and preserve ownership of its reachable maps and slices. No. Atomic publication protects the pointer protocol, not later mutations of reachable state; publish independent immutable data or use a lock.",
@@ -11008,6 +11029,13 @@
       {
         "title": "Explain it in an interview",
         "body": "Does a nil error from http.Client.Do guarantee HTTP success and a small complete body? No. Check status, bound time and response bytes, validate parsing and always close the body; retry semantics depend on the operation. Describe the state before the operation, its owner, the failure between steps and the evidence you would test. Distinguish what this example demonstrates from the infrastructure a production service still needs."
+      },
+      {
+        "title": "Check the error before the body",
+        "body": "Check the error before touching the response. When `Do` returns an error, the response is nil (it is non-nil only when `CheckRedirect` fails, and then its body is already closed), and `defer resp.Body.Close()` evaluates `resp.Body` immediately, so placing it before the check panics on every failed request. After a nil error, `Body` is always non-nil and must be closed, whatever the status code.",
+        "code": null,
+        "language": null,
+        "walkthrough": null
       }
     ],
     "takeaway": "Own the client lifetime, close bodies and classify HTTP status separately from transport failure. No. Check status, bound time and response bytes, validate parsing and always close the body; retry semantics depend on the operation.",

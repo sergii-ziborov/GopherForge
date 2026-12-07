@@ -24,6 +24,8 @@ extension CourseUnitCollections {
         is a pointer to an initialized map, but prefer the map value itself \
         unless pointer-to-map semantics are specifically needed. Older \
         language versions reject the expression form of `new`.
+
+        A map value refers to its runtime storage, so `n := m` or passing `m` to a function shares one map: a write through either name is visible through both. That is why a function can fill a map it receives without returning it, and why a pointer to a map is rarely needed. Use `maps.Clone` (Go 1.21+) when a caller needs an independent, shallow copy.
         """,
         conceptTags: [GoConcept.makeVsNew, GoConcept.mapZeroValue],
         task: .compile(
@@ -137,6 +139,14 @@ extension CourseUnitCollections {
         `delete(m, key)` is the other half of that page. Deleting a missing \
         key is a no-op, not an error. After delete, ok is false even if the \
         old value was zero.
+
+        `clear(m)` (Go 1.21+) deletes every entry and leaves the map allocated and writable; like `delete`, it is a no-op on a nil map. A map element is not a variable: `m[k].N++` and `&m[k]` do not compile, because map index expressions are not addressable. For a struct value, copy it out, change the copy and store it back, or store pointers when shared mutation is intended.
+
+        ```go
+        v := m["a"]
+        v.N++
+        m["a"] = v
+        ```
         """,
         conceptTags: [GoConcept.mapCommaOK, GoConcept.mapZeroValue],
         task: .compile(

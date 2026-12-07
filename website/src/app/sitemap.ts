@@ -15,6 +15,7 @@ import {
   templatesReviewedOn,
 } from "@/lib/project-templates";
 import { news, newsURL, newsImage, newsImageSuffixes } from "@/lib/news";
+import { knowledge, practicePaths, revisionDay } from "@/lib/knowledge";
 import { newsPageCount, newsPageURL } from "@/lib/news-pagination";
 import {
   curriculumUpdatedOn,
@@ -133,6 +134,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
               path.startsWith("/templates")
             ? 0.8
             : 0.6,
+    })),
+    ...practicePaths(knowledge).map((path) => ({
+      url: origin + path,
+      lastModified: revisionDay(knowledge),
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
     })),
     ...posts.map((p) => ({
       url: origin + `/blog/${p.slug}`,

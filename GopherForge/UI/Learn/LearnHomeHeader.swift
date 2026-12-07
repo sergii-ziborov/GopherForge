@@ -144,8 +144,8 @@ struct LearnToolRow: View {
             } label: {
                 LearningToolCard(
                     symbol: "arrow.trianglehead.counterclockwise",
-                    title: "Review",
-                    detail: "Match what you know",
+                    title: "Match terms",
+                    detail: "Terms from what you know",
                     tint: GopherForgeTheme.berry
                 )
             }

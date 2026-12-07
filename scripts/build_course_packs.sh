@@ -17,6 +17,8 @@ xcrun --sdk macosx swiftc -sdk "$(xcrun --sdk macosx --show-sdk-path)" -target "
  GopherForge/Learn/Matching/MatchingDrill.swift GopherForge/Learn/Matching/MatchingDrillCatalog.swift \
  GopherForge/Learn/Matching/ReviewMatchCatalog*.swift GopherForge/Learn/SpotTheBug/SpotTheBugRound.swift \
  GopherForge/Learn/Interview/InterviewQuestion.swift \
+ GopherForge/Learn/Knowledge/KnowledgeContent.swift GopherForge/Learn/Knowledge/RuleBoard.swift \
+ GopherForge/Learn/Knowledge/TraceScenario.swift \
  GopherForge/Learn/Downloads/CoursePackage.swift -o "$STAGING/export"
 "$STAGING/export" "$PWD/GopherForge/Resources/ReadingLessons.json" "$STAGING/packs"
 python3 scripts/course_pack_manifest.py "$STAGING/packs"

@@ -1,0 +1,307 @@
+[
+ {
+  "id": "go.semantics.031",
+  "revision": 1,
+  "title": "Typed nil in an interface",
+  "conceptId": "interfaces.nil",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.nil",
+  "relatedLessonIds": ["interfaces.empty"],
+  "kind": "explain",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Is the interface nil?",
+   "code": "var p *int\nvar x any = p\nfmt.Println(x == nil)"
+  },
+  "back": {
+   "answer": "false",
+   "why": "An interface value is nil only when it holds neither a dynamic type nor a dynamic value. Assigning p stores the dynamic type *int together with a nil pointer, so x == nil compares a non-nil interface with nil.",
+   "diagram": {
+    "kind": "table",
+    "caption": "A conceptual model, not the runtime memory layout",
+    "summary": "A nil interface has no dynamic type and no dynamic value. x has the dynamic type *int and a nil pointer as its dynamic value, so x is not nil. This is a conceptual model, not a promise about how the runtime lays out memory.",
+    "columns": ["", "dynamic type", "dynamic value"],
+    "rows": [{"label": "nil interface", "values": ["none", "none"]}, {"label": "x", "values": ["*int", "nil pointer"], "highlight": true}]
+   }
+  },
+  "compare": ["go.semantics.032", "go.semantics.039"],
+  "references": ["https://go.dev/doc/faq#nil_error", "https://go.dev/ref/spec#Comparison_operators"],
+  "check": {
+   "mode": "run",
+   "stdout": "false\n",
+   "contrasts": [{"dir": "nil-interface", "check": {"mode": "run", "stdout": "true\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.032",
+  "revision": 1,
+  "title": "Returning a typed nil error",
+  "conceptId": "interfaces.nil",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.nil",
+  "relatedLessonIds": ["errors.custom-type"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "*MyError implements error. check(false) found nothing wrong, yet its caller sees err != nil. Find the bug.",
+   "code": "func check(fail bool) error {\n    var e *MyError\n    if fail {\n        e = &MyError{Msg: \"check failed\"}\n    }\n    return e\n}"
+  },
+  "back": {
+   "answer": "return e turns a nil *MyError into a non-nil error interface.",
+   "why": "Converting e to error stores the dynamic type *MyError along with the nil pointer. An interface is nil only when it holds no dynamic type at all, so the result compares unequal to nil even on the success path.",
+   "fix": "Return a literal nil when nothing failed: if fail { return &MyError{Msg: \"check failed\"} } then return nil. Fix the function, so callers can keep the ordinary err != nil check.",
+   "diagram": {
+    "kind": "table",
+    "caption": "What the caller's error holds",
+    "summary": "return e gives the caller an error whose dynamic type is *MyError and whose dynamic value is a nil pointer, which is not nil. return nil gives an error with no dynamic type and no dynamic value, which is nil.",
+    "columns": ["", "dynamic type", "dynamic value"],
+    "rows": [{"label": "return e", "values": ["*MyError", "nil pointer"], "highlight": true}, {"label": "return nil", "values": ["none", "none"]}]
+   }
+  },
+  "compare": ["go.semantics.031"],
+  "references": ["https://go.dev/doc/faq#nil_error", "https://go.dev/ref/spec#Interface_types"],
+  "check": {
+   "mode": "run",
+   "stdout": "true *main.MyError\n",
+   "contrasts": [{"dir": "fixed", "check": {"mode": "run", "stdout": "false <nil>\ncheck failed\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.033",
+  "revision": 1,
+  "title": "Comparing uncomparable dynamic types",
+  "conceptId": "types.comparable",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.empty",
+  "relatedLessonIds": ["interfaces.nil"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "It compiles. What happens when the last line runs?",
+   "code": "var x any = []int{1}\ny := x\nfmt.Println(x == y)"
+  },
+  "back": {
+   "answer": "It panics: runtime error: comparing uncomparable type []int",
+   "why": "Interface types are comparable, so x == y compiles. At run time both operands have the identical dynamic type []int, which is not comparable, and the spec defines that comparison as a run-time panic. If the dynamic types differ, or one side is a nil interface, the result is simply false.",
+   "fix": "Assert the concrete type before comparing, then use slices.Equal or your own equality. Arrays and structs that contain such interface values panic the same way."
+  },
+  "references": ["https://go.dev/ref/spec#Comparison_operators", "https://go.dev/ref/spec#Run_time_panics"],
+  "check": {
+   "mode": "panic",
+   "match": "panic: runtime error: comparing uncomparable type \\[\\]int",
+   "stdout": "",
+   "contrasts": [{"dir": "different-types", "check": {"mode": "run", "stdout": "false false\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.034",
+  "revision": 1,
+  "title": "Comma-ok type assertion",
+  "conceptId": "types.assertion",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.type-switch",
+  "relatedLessonIds": ["interfaces.empty"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What does the Printf call print?",
+   "code": "var x any = 7\ns, ok := x.(string)\nfmt.Printf(\"%q %v\\n\", s, ok)"
+  },
+  "back": {
+   "answer": "\"\" false",
+   "why": "With the two-value form, a failed assertion does not panic: ok is false and s is the zero value of the asserted type, here the empty string. The single-value form s := x.(string) would panic with interface conversion: interface {} is int, not string."
+  },
+  "references": ["https://go.dev/ref/spec#Type_assertions"],
+  "check": {
+   "mode": "run",
+   "stdout": "\"\" false\n",
+   "contrasts": [{"dir": "single-value", "check": {"mode": "panic", "match": "interface conversion: interface \\{\\} is int, not string", "stdout": ""}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.035",
+  "revision": 1,
+  "title": "Pointer methods and the method set of T",
+  "conceptId": "interfaces.method-set",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.method-sets",
+  "relatedLessonIds": ["structs.methods"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Which of T{} and &T{} implement I?",
+   "code": "type T struct{}\n\nfunc (*T) M() {}\n\ntype I interface{ M() }"
+  },
+  "back": {
+   "answer": "Only &T{}. M has a pointer receiver, so it is not in the method set of T.",
+   "why": "A method declared with receiver *T belongs only to the method set of *T; the method set of T holds just the value-receiver methods. Interface satisfaction is decided by method sets, so var i I = T{} fails: T does not implement I (method M has pointer receiver).",
+   "fix": "Store a pointer: var i I = &T{}. Switch M to a value receiver only if it never needs to modify or share the receiver.",
+   "diagram": {
+    "kind": "table",
+    "caption": "Method sets decide interface satisfaction",
+    "summary": "The method set of T is empty because M has a pointer receiver, so T does not implement I. The method set of *T contains M, so *T implements I.",
+    "columns": ["", "method set", "implements I"],
+    "rows": [{"label": "T", "values": ["empty", "no"], "highlight": true}, {"label": "*T", "values": ["M", "yes"]}]
+   }
+  },
+  "compare": ["go.semantics.036"],
+  "references": ["https://go.dev/ref/spec#Method_sets", "https://go.dev/doc/faq#different_method_sets"],
+  "check": {
+   "mode": "compile-error",
+   "category": "missing-method",
+   "match": "T does not implement I \\(method M has pointer receiver\\)",
+   "contrasts": [{"dir": "pointer", "check": {"mode": "run", "stdout": "ok\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.036",
+  "revision": 1,
+  "title": "Calling is not implementing",
+  "conceptId": "interfaces.method-set",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.method-sets",
+  "relatedLessonIds": ["structs.methods", "structs.pointers"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "t.M() compiles. Does the assignment to i compile too?",
+   "code": "type T struct{ n int }\n\nfunc (t *T) M() { t.n++ }\n\nvar t T\nt.M()\nvar i interface{ M() } = t"
+  },
+  "back": {
+   "answer": "No. t.M() is shorthand for (&t).M(), but M is not in T's method set.",
+   "why": "Because t is addressable, the call t.M() is rewritten to (&t).M(). That shorthand exists only for calls. Assigning t to an interface checks the method set of T itself, and a pointer-receiver method belongs only to *T, so the compiler reports that T does not implement interface{M()}.",
+   "fix": "Assign the address: var i interface{ M() } = &t. The interface then holds a pointer to t, and calls through i update t."
+  },
+  "compare": ["go.semantics.035"],
+  "references": ["https://go.dev/ref/spec#Calls", "https://go.dev/ref/spec#Method_sets"],
+  "check": {
+   "mode": "compile-error",
+   "category": "missing-method",
+   "match": "T does not implement interface\\{M\\(\\)\\} \\(method M has pointer receiver\\)",
+   "contrasts": [{"dir": "address", "check": {"mode": "run", "stdout": "2\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.037",
+  "revision": 1,
+  "title": "Value receivers get a copy",
+  "conceptId": "types.pointer",
+  "unitId": "structs",
+  "primaryLessonId": "structs.methods",
+  "relatedLessonIds": ["structs.pointers"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What does the last line print?",
+   "code": "type T struct{ N int }\n\nfunc (t T) Inc() { t.N++ }\n\nvar t T\nt.Inc()\nfmt.Println(t.N)"
+  },
+  "back": {
+   "answer": "0",
+   "why": "Inc has a value receiver, so the call copies t and increments the copy's N. The caller's t is unchanged. N is a plain int; a pointer, slice or map field would still let the method change what that field refers to.",
+   "fix": "Use a pointer receiver when a method must change the caller's value: func (t *T) Inc() { t.N++ }. Then t.Inc() means (&t).Inc() and the program prints 1."
+  },
+  "compare": ["go.semantics.040"],
+  "references": ["https://go.dev/ref/spec#Method_declarations", "https://go.dev/doc/faq#methods_on_values_or_pointers"],
+  "check": {
+   "mode": "run",
+   "stdout": "0\n",
+   "contrasts": [{"dir": "pointer-receiver", "check": {"mode": "run", "stdout": "1\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.038",
+  "revision": 1,
+  "title": "Methods on a nil pointer receiver",
+  "conceptId": "methods.nil-receiver",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.nil",
+  "relatedLessonIds": ["structs.methods", "structs.pointers"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "n is a nil *Node. What happens on the last line?",
+   "code": "type Node struct{ next *Node }\n\nfunc (n *Node) Len() int {\n    if n == nil {\n        return 0\n    }\n    return 1 + n.next.Len()\n}\nvar n *Node\nfmt.Println(n.Len())"
+  },
+  "back": {
+   "answer": "It prints 0. Calling a pointer method on nil is fine; dereferencing nil is not.",
+   "why": "A method call passes the nil pointer as the receiver like any other argument; nothing is dereferenced until the method reads through it. Len checks for nil first and returns 0. A method that reads a field such as n.next without that check panics with a nil pointer dereference inside the method.",
+   "fix": "Support a nil receiver only on purpose, as here or in a no-op logger, and document it. Elsewhere a nil receiver is a caller bug, and the panic should stay visible."
+  },
+  "references": ["https://go.dev/ref/spec#Calls", "https://go.dev/ref/spec#Address_operators"],
+  "check": {
+   "mode": "run",
+   "stdout": "0\n2\n",
+   "contrasts": [{"dir": "dereference", "check": {"mode": "panic", "match": "invalid memory address or nil pointer dereference", "stdout": ""}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.039",
+  "revision": 1,
+  "title": "Type switch: case nil vs typed nil",
+  "conceptId": "types.assertion",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.type-switch",
+  "relatedLessonIds": ["interfaces.nil"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Which case runs for each element?",
+   "code": "var p *int\nfor _, x := range []any{nil, p} {\n    switch x.(type) {\n    case nil:\n        fmt.Println(\"nil\")\n    case *int:\n        fmt.Println(\"*int\")\n    }\n}"
+  },
+  "back": {
+   "answer": "case nil, then case *int",
+   "why": "case nil is selected only when the interface value itself is nil, that is, when it has no dynamic type. The second element holds p: its dynamic type is *int and its dynamic value is a nil pointer, so the switch takes case *int.",
+   "diagram": {
+    "kind": "table",
+    "caption": "The switch looks at the dynamic type",
+    "summary": "The first element is a nil interface: no dynamic type, no dynamic value, so case nil matches. The second holds p: dynamic type *int with a nil pointer value, so case *int matches.",
+    "columns": ["", "dynamic type", "dynamic value", "matches"],
+    "rows": [{"label": "nil", "values": ["none", "none", "case nil"]}, {"label": "p", "values": ["*int", "nil pointer", "case *int"], "highlight": true}]
+   }
+  },
+  "compare": ["go.semantics.031"],
+  "references": ["https://go.dev/ref/spec#Type_switches"],
+  "check": {
+   "mode": "run",
+   "stdout": "nil\n*int\n",
+   "contrasts": [{"dir": "nil-interface", "check": {"mode": "run", "stdout": "nil\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.040",
+  "revision": 1,
+  "title": "Method values save the receiver",
+  "conceptId": "functions.value",
+  "unitId": "structs",
+  "primaryLessonId": "structs.methods",
+  "relatedLessonIds": ["collections.function-values"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "What does f() print?",
+   "code": "type T struct{ N int }\n\nfunc (t T) Show() { fmt.Println(t.N) }\n\nvar t T\nf := t.Show\nt.N = 9\nf()"
+  },
+  "back": {
+   "answer": "0",
+   "why": "f := t.Show is a method value. Evaluating it evaluates the receiver and saves it; with a value receiver, f keeps its own copy of t from that moment. The later t.N = 9 changes only the variable, so f() prints the saved N, 0.",
+   "fix": "If f must see later changes, give Show a pointer receiver: t.Show then means (&t).Show, f saves the pointer, and f() prints 9."
+  },
+  "compare": ["go.semantics.037", "go.semantics.041"],
+  "references": ["https://go.dev/ref/spec#Method_values"],
+  "check": {
+   "mode": "run",
+   "stdout": "0\n",
+   "contrasts": [{"dir": "pointer-receiver", "check": {"mode": "run", "stdout": "9\n"}}]
+  },
+  "app": "run"
+ }
+]

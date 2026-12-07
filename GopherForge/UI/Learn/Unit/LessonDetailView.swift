@@ -108,6 +108,8 @@ struct LessonDetailView: View {
 
                 completion
 
+                LessonReviewLinks(lessonID: lesson.id)
+
                 if let guide {
                     Link(destination: guide.reference) {
                         Label("Go reference", systemImage: "book.closed")

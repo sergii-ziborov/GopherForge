@@ -1,0 +1,326 @@
+[
+ {
+  "id": "go.semantics.091",
+  "revision": 1,
+  "title": "nil versus empty slice in JSON",
+  "conceptId": "stdlib.json-v2-contracts",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json-v2-contracts",
+  "relatedLessonIds": ["stdlib.json", "collections.nil-slice"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "With encoding/json (v1) default settings, what does this print?",
+   "code": "a, _ := json.Marshal([]int(nil))\nb, _ := json.Marshal([]int{})\nfmt.Println(string(a), string(b))"
+  },
+  "back": {
+   "answer": "null []",
+   "why": "encoding/json (v1) encodes a nil slice as JSON null and a non-nil empty slice as []. Both have length 0 in Go, but they differ on the wire, and a client may read null as \"absent\" and [] as \"no items\". A nil map encodes as null too.",
+   "fix": "If the contract says the array is always present, make the field non-nil before encoding (items = []int{} or make([]int, 0)) and test the encoded bytes."
+  },
+  "compare": ["go.semantics.092"],
+  "references": ["https://pkg.go.dev/encoding/json#Marshal"],
+  "versionNote": "encoding/json (v1) with default settings. encoding/json/v2 encodes a nil slice as [] by default.",
+  "check": {
+   "mode": "run",
+   "stdout": "null []\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.092",
+  "revision": 1,
+  "title": "omitempty drops a deliberate zero",
+  "conceptId": "stdlib.json-presence",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json-presence",
+  "relatedLessonIds": ["stdlib.json", "stdlib.json-v2-contracts"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Using encoding/json (v1) defaults, what is printed for S{N: 0}?",
+   "code": "type S struct {\n    N int `json:\"n,omitempty\"`\n}\n\nb, _ := json.Marshal(S{N: 0})\nfmt.Println(string(b))"
+  },
+  "back": {
+   "answer": "{}: n is omitted, although N was set to 0 on purpose.",
+   "why": "Under v1 rules, omitempty omits a field whose value is empty: false, 0, a nil pointer or interface, or an empty array, slice, map or string. N is 0, so the field disappears, and an explicit 0 cannot be told apart from a field that was never set.",
+   "fix": "Drop omitempty when 0 is meaningful, or use *int: omitempty then omits only a nil pointer, and a pointer to 0 encodes as \"n\":0."
+  },
+  "compare": ["go.semantics.091"],
+  "references": ["https://pkg.go.dev/encoding/json#Marshal"],
+  "versionNote": "encoding/json (v1) with default settings; encoding/json/v2 defines omitempty differently.",
+  "check": {
+   "mode": "run",
+   "stdout": "{}\n",
+   "contrasts": [
+    {
+     "dir": "pointer",
+     "check": {
+      "mode": "run",
+      "stdout": "{\"n\":0} {}\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.093",
+  "revision": 1,
+  "title": "JSON numbers in any are float64",
+  "conceptId": "stdlib.json",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json",
+  "relatedLessonIds": ["interfaces.empty", "interfaces.type-switch"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Using encoding/json (v1) defaults, what does this print?",
+   "code": "var v any\nerr := json.Unmarshal([]byte(\"123\"), &v)\nfmt.Printf(\"%T %v %v\\n\", v, v, err)"
+  },
+  "back": {
+   "answer": "float64 123 <nil>",
+   "why": "Decoding into an interface value picks default Go types: JSON numbers become float64, objects map[string]any and arrays []any. So 123 arrives as a float64, a v.(int) assertion fails, and integers beyond 2^53 lose precision: 9007199254740993 decodes as 9007199254740992.",
+   "fix": "Decode into a typed field such as int64 when you know the shape. For dynamic data, call Decoder.UseNumber so numbers arrive as json.Number, then convert with its Int64 method."
+  },
+  "references": ["https://pkg.go.dev/encoding/json#Unmarshal", "https://pkg.go.dev/encoding/json#Decoder.UseNumber"],
+  "check": {
+   "mode": "run",
+   "stdout": "float64 123 <nil>\n",
+   "contrasts": [
+    {
+     "dir": "use-number",
+     "check": {
+      "mode": "run",
+      "stdout": "float64 9007199254740992\njson.Number 9007199254740993\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.094",
+  "revision": 1,
+  "title": "Unknown JSON keys are ignored",
+  "conceptId": "stdlib.json-input-policy",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json-input-policy",
+  "relatedLessonIds": ["stdlib.json", "stdlib.json-presence"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Using encoding/json (v1) defaults, does Decode reject the unknown \"admin\" key?",
+   "code": "type User struct {\n    Name string `json:\"name\"`\n}\n\nin := `{\"name\":\"Ann\",\"admin\":true}`\nvar u User\nerr := json.NewDecoder(strings.NewReader(in)).Decode(&u)\nfmt.Println(u.Name, err)"
+  },
+  "back": {
+   "answer": "No. It prints Ann <nil>: keys without a matching field are skipped.",
+   "why": "When decoding an object into a struct, encoding/json (v1) matches keys to fields and silently ignores keys that have no field. A typo or an unexpected \"admin\" passes without an error, which helps forward compatibility but is too lenient for commands.",
+   "fix": "Call dec.DisallowUnknownFields() before Decode when the contract requires strict input; Decode then fails with json: unknown field \"admin\". Strict decoding still does not replace validation or authorization."
+  },
+  "compare": ["go.semantics.095"],
+  "references": ["https://pkg.go.dev/encoding/json#Decoder.DisallowUnknownFields", "https://pkg.go.dev/encoding/json#Unmarshal"],
+  "check": {
+   "mode": "run",
+   "stdout": "Ann <nil>\n",
+   "contrasts": [
+    {
+     "dir": "strict",
+     "check": {
+      "mode": "run",
+      "stdout": "json: unknown field \"admin\"\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.095",
+  "revision": 1,
+  "title": "One Decode is not one document",
+  "conceptId": "stdlib.json-input-policy",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json-input-policy",
+  "relatedLessonIds": ["stdlib.json", "stdlib.io"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Decode returns a nil error for this body. Does that prove the body held exactly one JSON value?",
+   "code": "body := `{\"id\":1} {\"id\":2}`\ndec := json.NewDecoder(strings.NewReader(body))\nvar v struct{ ID int }\nerr := dec.Decode(&v)\nfmt.Println(v.ID, err)"
+  },
+  "back": {
+   "answer": "No. Decode read only {\"id\":1}; the second value is still unread.",
+   "why": "A Decoder reads a stream: each Decode consumes the next JSON value and leaves the rest unread, and nothing checks what follows. A second Decode returns io.EOF only when nothing but whitespace remains. Here it would decode {\"id\":2} without error, and after trailing junk it returns a syntax error.",
+   "fix": "After the first Decode, require dec.Decode(new(json.RawMessage)) == io.EOF and reject anything else. Or read the bounded body and call json.Unmarshal, which rejects data after the top-level value."
+  },
+  "compare": ["go.semantics.094"],
+  "references": ["https://pkg.go.dev/encoding/json#Decoder.Decode", "https://pkg.go.dev/io#EOF"],
+  "check": {
+   "mode": "run",
+   "stdout": "\"{\\\"id\\\":1}\\n\" -> accepted: id 1\n\"{\\\"id\\\":1} {\\\"id\\\":2}\" -> rejected: data after the first value (second Decode: <nil>)\n\"{\\\"id\\\":1} x\" -> rejected: data after the first value (second Decode: invalid character 'x' looking for beginning of value)\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.096",
+  "revision": 1,
+  "title": "A 404 is not a Client.Do error",
+  "conceptId": "stdlib.http-client-budgets",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http-client-budgets",
+  "relatedLessonIds": ["services.http-lifecycle", "stdlib.http"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The server replies 404 Not Found. Does this code return the fetch error?",
+   "code": "resp, err := client.Do(req)\nif err != nil {\n    return fmt.Errorf(\"fetch: %w\", err)\n}\ndefer resp.Body.Close()\nreturn json.NewDecoder(resp.Body).Decode(&item)"
+  },
+  "back": {
+   "answer": "No. err is nil for a 404, so the code tries to decode the error page as data.",
+   "why": "Client.Do returns an error only for client policy (such as CheckRedirect) or a failure to speak HTTP (such as a refused connection). Any status the server sends, 404 and 500 included, is a completed exchange: err is nil, the status is in resp.StatusCode, and the body still has to be closed.",
+   "fix": "After the err check and defer resp.Body.Close(), check the status before decoding: if resp.StatusCode != http.StatusOK, return an error that includes resp.Status."
+  },
+  "compare": ["go.semantics.100"],
+  "references": ["https://pkg.go.dev/net/http#Client.Do", "https://pkg.go.dev/net/http#Response"],
+  "check": {
+   "mode": "run",
+   "stdout": "404 reply: err = <nil>\n404 reply: StatusCode = 404\ntransport failure: err != nil is true\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.097",
+  "revision": 1,
+  "title": "LimitReader hides oversized input",
+  "conceptId": "stdlib.io",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http-client-budgets",
+  "relatedLessonIds": ["stdlib.io", "stdlib.json-input-policy"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "readBody must reject input longer than 5 bytes. Can its caller tell \"hello\" from \"hello, world\"?",
+   "code": "func readBody(r io.Reader) ([]byte, error) {\n    return io.ReadAll(io.LimitReader(r, 5))\n}"
+  },
+  "back": {
+   "answer": "No. Both return \"hello\" and a nil error; the extra bytes vanish silently.",
+   "why": "LimitReader reports EOF after n bytes whether or not the source has more, and ReadAll treats EOF as success. An input of exactly n bytes and a longer one therefore give identical results, so the limit truncates instead of rejecting.",
+   "fix": "Read through io.LimitReader(r, n+1) and reject the input when len(data) > n. For request bodies in a server, http.MaxBytesReader returns an error once the limit is exceeded."
+  },
+  "references": ["https://pkg.go.dev/io#LimitReader", "https://pkg.go.dev/net/http#MaxBytesReader"],
+  "check": {
+   "mode": "run",
+   "stdout": "LimitReader(r, n) on \"hello\": \"hello\", <nil>\nLimitReader(r, n) on \"hello, world\": \"hello\", <nil>\nread n+1 on \"hello\": \"hello\", <nil>\nread n+1 on \"hello, world\": \"\", input exceeds 5 bytes\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.098",
+  "revision": 1,
+  "title": "time.Time: == versus Equal",
+  "conceptId": "stdlib.time",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": ["clean-production.time-money"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "utc and local name the same moment in two zones. What does this print?",
+   "code": "utc := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)\nzone := time.FixedZone(\"UTC+2\", 2*60*60)\nlocal := utc.In(zone)\nfmt.Println(utc == local, utc.Equal(local))"
+  },
+  "back": {
+   "answer": "false true",
+   "why": "== compares the Time struct itself: the instant, the *Location and any monotonic clock reading. utc and local differ in location, so == is false; Equal compares only the instants they represent. A value from time.Now() and the same value after Round(0) differ the same way, through the monotonic reading.",
+   "fix": "Compare instants with Equal, Before and After. Before using times as map keys, normalize them, for example with t.UTC().Round(0), which fixes the location and strips the monotonic reading."
+  },
+  "references": ["https://pkg.go.dev/time#Time", "https://pkg.go.dev/time#Time.Equal"],
+  "check": {
+   "mode": "run",
+   "stdout": "false true\n",
+   "contrasts": [
+    {
+     "dir": "monotonic",
+     "check": {
+      "mode": "run",
+      "stdout": "false true\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.099",
+  "revision": 1,
+  "title": "Copying a used strings.Builder",
+  "conceptId": "strings.builder",
+  "unitId": "collections",
+  "primaryLessonId": "collections.strings-builder",
+  "relatedLessonIds": ["stdlib.borrowed-buffers", "structs.pointers"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What happens when the copy b is written to?",
+   "code": "var a strings.Builder\na.WriteString(\"go\")\nb := a\nb.WriteString(\"pher\")\nfmt.Println(b.String())"
+  },
+  "back": {
+   "answer": "It panics: illegal use of non-zero Builder copied by value.",
+   "why": "A Builder records its own address on its first write and checks it on every later write. b is a copy that still holds a's address and shares a's byte buffer, so its write panics instead of letting two Builders write into one buffer. The docs say it plainly: do not copy a non-zero Builder.",
+   "fix": "Keep one owner and pass *strings.Builder to helpers. To branch the text, start a new Builder and write a.String() into it."
+  },
+  "compare": ["go.semantics.084"],
+  "references": ["https://pkg.go.dev/strings#Builder"],
+  "check": {
+   "mode": "panic",
+   "match": "strings: illegal use of non-zero Builder copied by value",
+   "contrasts": [
+    {
+     "dir": "pointer",
+     "check": {
+      "mode": "run",
+      "stdout": "gopher\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.100",
+  "revision": 1,
+  "title": "Closing resp.Body before checking err",
+  "conceptId": "stdlib.http",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http-client-budgets",
+  "relatedLessonIds": ["services.http-lifecycle", "core.defer-stack"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Why is this order unsafe when the request fails?",
+   "code": "resp, err := client.Do(req)\ndefer resp.Body.Close()\nif err != nil {\n    return err\n}\nreturn decode(resp.Body)"
+  },
+  "back": {
+   "answer": "On failure resp is nil, and defer reads resp.Body at once: a nil-pointer panic.",
+   "why": "When Do fails (refused connection, timeout, cancelled context) it returns a nil *Response; a non-nil one comes with an error only when CheckRedirect fails, and its Body is then already closed. A defer statement evaluates its function value immediately, so resp.Body is read through a nil pointer before err is ever checked.",
+   "fix": "Check err first and return; only then defer resp.Body.Close(). After a nil error, Body is always non-nil and must be closed, whatever the status. go vet reports the original order as \"using resp before checking for errors\"."
+  },
+  "compare": ["go.semantics.096"],
+  "references": ["https://pkg.go.dev/net/http#Client.Do", "https://go.dev/ref/spec#Defer_statements"],
+  "check": {
+   "mode": "panic",
+   "match": "invalid memory address or nil pointer dereference",
+   "stdout": "err != nil: true resp == nil: true\n",
+   "contrasts": [
+    {
+     "dir": "fixed",
+     "check": {
+      "mode": "run",
+      "stdout": "resp == nil: true\nGet \"http://example.test/items/7\": connection refused (simulated)\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ }
+]

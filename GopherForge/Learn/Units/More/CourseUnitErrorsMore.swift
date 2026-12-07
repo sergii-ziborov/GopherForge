@@ -145,6 +145,8 @@ extension CourseUnitErrors {
         A library that recovers in the middle of a calculation is hiding a \
         bug. A process that recovers at main is pretending the program is \
         still sound. The honest width is one unit of work you can abandon.
+
+        `recover` stops a panic only when a deferred function calls it directly. If the deferred function calls an ordinary helper that calls `recover`, that `recover` returns nil and the panic keeps unwinding. `defer helper()` does work, because then the helper is itself the deferred function.
         """,
         conceptTags: [GoConcept.panicIsNotAnError, GoConcept.namedResults],
         task: .compile(

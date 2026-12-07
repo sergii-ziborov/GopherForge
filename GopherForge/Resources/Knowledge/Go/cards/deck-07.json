@@ -1,0 +1,290 @@
+[
+ {
+  "id": "go.semantics.061",
+  "revision": 1,
+  "title": "%w keeps the cause for errors.Is",
+  "conceptId": "errors.wrapping",
+  "unitId": "errors",
+  "primaryLessonId": "errors.wrapping",
+  "relatedLessonIds": ["errors.is-and-as"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What does the last line print?",
+   "code": "base := errors.New(\"missing\")\nerr := fmt.Errorf(\"read: %w\", base)\nfmt.Println(err)\nfmt.Println(errors.Is(err, base))"
+  },
+  "back": {
+   "answer": "true",
+   "why": "With %w, fmt.Errorf returns an error whose Unwrap method returns base. errors.Is first compares err itself, then follows Unwrap through the error tree and finds base one level down. The message, read: missing, is only for people.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "The wrapper keeps a link to its cause",
+    "summary": "err, with the message read: missing, is the root of the tree. Its Unwrap method returns base, with the message missing. errors.Is checks err first, then base, and matches base.",
+    "items": [{"text": "err  \"read: missing\"", "note": "fmt.Errorf with %w; checked first", "level": 0}, {"text": "base  \"missing\"", "note": "returned by Unwrap; errors.Is matches here", "level": 1}]
+   }
+  },
+  "compare": ["go.semantics.062", "go.semantics.064"],
+  "references": ["https://pkg.go.dev/fmt#Errorf", "https://pkg.go.dev/errors#Is"],
+  "check": {
+   "mode": "run",
+   "stdout": "read: missing\ntrue\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.062",
+  "revision": 1,
+  "title": "%v drops the wrapped error",
+  "conceptId": "errors.wrapping",
+  "unitId": "clean-code",
+  "primaryLessonId": "clean.errors",
+  "relatedLessonIds": ["errors.wrapping", "errors.is-and-as"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "This wrapper formats the cause with %v rather than %w. Can errors.Is still find base?",
+   "code": "base := errors.New(\"missing\")\nerr := fmt.Errorf(\"read: %v\", base)\nfmt.Println(err, errors.Is(err, base))"
+  },
+  "back": {
+   "answer": "No: it prints read: missing false. Same text, but base is not in err.",
+   "why": "%v only formats base's text into the new message. The result has no Unwrap method, so errors.Is sees a single error that is not base. Is compares error values found through Unwrap, never message strings, so identical text does not help.",
+   "fix": "Use %w when callers may need to match the cause. Choose %v deliberately when the cause is an implementation detail you do not want to expose in your API."
+  },
+  "compare": ["go.semantics.061"],
+  "references": ["https://pkg.go.dev/fmt#Errorf", "https://go.dev/blog/go1.13-errors"],
+  "check": {
+   "mode": "run",
+   "stdout": "read: missing false\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.063",
+  "revision": 1,
+  "title": "errors.As needs a pointer target",
+  "conceptId": "errors.as",
+  "unitId": "errors",
+  "primaryLessonId": "errors.is-and-as",
+  "relatedLessonIds": ["errors.custom-type"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "err wraps an *os.PathError. What goes in the blank so that pe receives it?",
+   "code": "err := fmt.Errorf(\"load config: %w\", cause)\nvar pe *os.PathError\nif errors.As(err, ___) {\n    fmt.Println(pe.Op, pe.Path)\n}"
+  },
+  "back": {
+   "answer": "&pe, a pointer to the variable that As should fill.",
+   "why": "As searches err's tree for the first error assignable to the type that target points to, then stores it through that pointer. Passing pe itself hands As a nil *os.PathError it cannot assign through, so As panics with “errors: target must be a non-nil pointer”. go vet reports this mistake too.",
+   "fix": "Since Go 1.26 you can avoid the pointer: if pe, ok := errors.AsType[*os.PathError](err); ok { … }."
+  },
+  "references": ["https://pkg.go.dev/errors#As", "https://pkg.go.dev/errors#AsType"],
+  "check": {
+   "mode": "run",
+   "stdout": "open app.toml\nfile does not exist\n",
+   "contrasts": [{"dir": "value-target", "check": {"mode": "panic", "match": "errors: target must be a non-nil pointer"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.064",
+  "revision": 1,
+  "title": "errors.Is through errors.Join",
+  "conceptId": "errors.join",
+  "unitId": "errors",
+  "primaryLessonId": "errors.is-and-as",
+  "relatedLessonIds": ["errors.wrapping"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What does the last line print?",
+   "code": "errA := errors.New(\"disk full\")\nerrB := errors.New(\"quota exceeded\")\nerr := errors.Join(errA, errB)\nfmt.Println(errors.Is(err, errA), errors.Is(err, errB))"
+  },
+  "back": {
+   "answer": "true true",
+   "why": "A non-nil error from errors.Join implements Unwrap() []error. errors.Is checks err, then searches its children depth-first, so a match on any branch counts; errors.As walks the same tree. errors.Unwrap does not: it follows only Unwrap() error and returns nil for a joined error.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "One joined error, two branches",
+    "summary": "The joined error is the root. Its Unwrap method returns two children: errA, disk full, and errB, quota exceeded. errors.Is visits the root, then each child in order, so it matches either one.",
+    "items": [{"text": "errors.Join(errA, errB)", "note": "Unwrap() []error", "level": 0}, {"text": "errA  \"disk full\"", "note": "errors.Is(err, errA) matches", "level": 1}, {"text": "errB  \"quota exceeded\"", "note": "errors.Is(err, errB) matches", "level": 1}]
+   }
+  },
+  "compare": ["go.semantics.061"],
+  "references": ["https://pkg.go.dev/errors#Join", "https://pkg.go.dev/errors#Is"],
+  "versionNote": "errors.Join and Unwrap() []error trees: Go 1.20+.",
+  "check": {
+   "mode": "run",
+   "stdout": "true true\n",
+   "contrasts": [{"dir": "single-unwrap", "check": {"mode": "run", "stdout": "true\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.065",
+  "revision": 1,
+  "title": "Use the bytes before the error",
+  "conceptId": "stdlib.io",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.io",
+  "relatedLessonIds": ["clean.errors"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The final Read returns 3 bytes and io.EOF in the same call. What should the caller do first?",
+   "code": "n, err := r.Read(buf)\n// last call: n == 3, err == io.EOF"
+  },
+  "back": {
+   "answer": "Process buf[:3]. Then treat io.EOF as the normal end of the stream.",
+   "why": "The io.Reader contract lets Read return n > 0 bytes together with a non-nil error, io.EOF included, and tells callers to process those bytes before considering the error. A loop that checks for io.EOF first silently drops the final chunk.",
+   "fix": "Append buf[:n] at the top of the loop, then branch on err. io.ReadAll, io.Copy and bufio already follow this order.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "Bytes first, then the error",
+    "summary": "Each iteration calls Read, then always uses buf[:n] first, because n can be greater than zero even when err is not nil. Only then does it check err: io.EOF ends the loop normally, and any other error is reported.",
+    "items": [{"text": "n, err := r.Read(buf)", "note": "n > 0 is possible with any err", "level": 0}, {"text": "use buf[:n]", "note": "always first", "level": 0}, {"text": "err == io.EOF", "note": "stop: the stream is complete", "level": 1}, {"text": "other err != nil", "note": "report the failure", "level": 1}]
+   }
+  },
+  "references": ["https://pkg.go.dev/io#Reader"],
+  "check": {
+   "mode": "run",
+   "stdout": "\"abcdefg\" <nil>\n",
+   "contrasts": [{"dir": "eof-first", "check": {"mode": "run", "stdout": "\"abcd\" <nil>\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.066",
+  "revision": 1,
+  "title": "Scanner.Bytes is a borrowed view",
+  "conceptId": "stdlib.borrowed-buffers",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.borrowed-buffers",
+  "relatedLessonIds": ["clean.ownership", "collections.append-aliasing"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Is the last line guaranteed to print red?",
+   "code": "sc := bufio.NewScanner(strings.NewReader(\"red\\nblue\\n\"))\nsc.Buffer(make([]byte, 8), 8)\nsc.Scan()\nfirst := sc.Bytes()\nsc.Scan()\nfmt.Println(string(first))"
+  },
+  "back": {
+   "answer": "No. A later Scan may overwrite the bytes that first points to.",
+   "why": "Bytes returns a slice of the scanner's buffer, and its documentation says a later Scan may overwrite that data. It promises neither outcome. With Go 1.27.1 and this 8-byte buffer, the second Scan moves “blue” to the front and first reads “blu”; that is implementation behavior, not a contract.",
+   "fix": "Copy what you keep before the next Scan: bytes.Clone(sc.Bytes()), or sc.Text(), which returns a new string."
+  },
+  "references": ["https://pkg.go.dev/bufio#Scanner.Bytes", "https://pkg.go.dev/bufio#Scanner.Text"],
+  "check": {
+   "mode": "run",
+   "stdoutOneOf": ["owned: red\nview still red: false\n", "owned: red\nview still red: true\n"]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.067",
+  "revision": 1,
+  "title": "cancel() does not stop a goroutine",
+  "conceptId": "context.cancel",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.cancel-and-join",
+  "relatedLessonIds": ["patterns.cancellation", "clean-production.context-contracts"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "cancel() runs before the loop starts. What does the loop print?",
+   "code": "func work(ctx context.Context, out chan<- int) {\n    for i := 1; i <= 3; i++ { out <- i }\n    close(out)\n}\n\nctx, cancel := context.WithCancel(context.Background())\nout := make(chan int)\ngo work(ctx, out)\ncancel()\nfor v := range out { fmt.Print(v) }"
+  },
+  "back": {
+   "answer": "123. cancel only signals; work never checks ctx, so it runs to the end.",
+   "why": "cancel closes ctx.Done() and makes ctx.Err() return context.Canceled. It cannot interrupt a goroutine, and it does not wait for the work to stop. A goroutine stops early only if it cooperates by checking ctx.Err() or selecting on ctx.Done() at each step that can block.",
+   "fix": "Check ctx at each step, for example select { case out <- i: case <-ctx.Done(): return }, and close out with defer. The owner still waits for the worker to finish."
+  },
+  "references": ["https://pkg.go.dev/context#CancelFunc", "https://pkg.go.dev/context#WithCancel"],
+  "check": {
+   "mode": "run",
+   "stdout": "123\n",
+   "contrasts": [{"dir": "cooperative", "check": {"mode": "run", "stdout": "values after cancel: 0 context canceled\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.068",
+  "revision": 1,
+  "title": "A child cannot extend the deadline",
+  "conceptId": "context.deadline",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.context",
+  "relatedLessonIds": ["concurrency.select-context", "clean-production.context-contracts"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The parent allows 20 ms and the child asks for 10 s. When does <-child.Done() return?",
+   "code": "parent, cancel := context.WithTimeout(\n    context.Background(), 20*time.Millisecond)\ndefer cancel()\nchild, stop := context.WithTimeout(parent, 10*time.Second)\ndefer stop()\n<-child.Done()\nfmt.Println(child.Err())"
+  },
+  "back": {
+   "answer": "After about 20 ms, with context deadline exceeded: the parent's deadline wins.",
+   "why": "A derived context's deadline is never later than its parent's. WithTimeout(parent, 10s) means WithDeadline(parent, now+10s), and when the parent's deadline is earlier the result is semantically the parent: child.Deadline() reports the parent's time, and the child is canceled with it.",
+   "fix": "To give work more time, raise the budget where the parent's deadline is set. WithoutCancel removes the limit entirely and then needs a new bound of its own."
+  },
+  "compare": ["go.semantics.070"],
+  "references": ["https://pkg.go.dev/context#WithDeadline", "https://pkg.go.dev/context#WithTimeout"],
+  "check": {
+   "mode": "run",
+   "stdout": "same deadline: true\ncontext deadline exceeded\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.069",
+  "revision": 1,
+  "title": "Call cancel even after success",
+  "conceptId": "context.cancel-func",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.select-context",
+  "relatedLessonIds": ["stdlib.context", "patterns.cancellation"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "fetch has already returned successfully. Why should cancel still be called?",
+   "code": "ctx, cancel := context.WithTimeout(parent, time.Hour)\ndefer cancel()\nresult, err := fetch(ctx) // returns in 5 ms"
+  },
+  "back": {
+   "answer": "It releases the context now: its timer and the parent's reference to it.",
+   "why": "A derived context lives until it is canceled, its deadline passes or its parent ends. Calling the CancelFunc removes the parent's reference to the child and stops its timer; skipping it keeps both until the parent is canceled or the hour runs out. Calls after the first do nothing, so defer cancel() is always safe.",
+   "fix": "Write defer cancel() right after creating the context, in the function that owns it. go vet's lostcancel check reports paths that skip it."
+  },
+  "references": ["https://pkg.go.dev/context#pkg-overview", "https://pkg.go.dev/context#WithCancel"],
+  "check": {
+   "mode": "run",
+   "stdout": "ok <nil>\nstill live: true\nafter cancel: context canceled\n",
+   "contrasts": [{"dir": "missed-path", "check": {"mode": "compile-error", "vet": true, "category": "lost-cancel", "match": "possible context leak|reached without using the cancel var"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.070",
+  "revision": 1,
+  "title": "WithoutCancel detaches cancellation",
+  "conceptId": "clean-production.context-contracts",
+  "unitId": "clean-code-production",
+  "primaryLessonId": "clean-production.context-contracts",
+  "relatedLessonIds": ["stdlib.context", "concurrency.cancel-and-join"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "After cancel(), what do the last two lines print?",
+   "code": "parent, cancel := context.WithTimeout(ctx, time.Minute)\nchild := context.WithoutCancel(parent)\ncancel()\nfmt.Println(parent.Err())\nfmt.Println(child.Err(), child.Done() == nil)"
+  },
+  "back": {
+   "answer": "context canceled, then <nil> true. The parent's cancellation never reaches child.",
+   "why": "WithoutCancel returns a context that still looks up values through its parent but reports no deadline, a nil Err and a nil Done channel. A nil channel never becomes ready, so <-child.Done() would block forever: neither the parent's cancel nor its one-minute deadline applies to child.",
+   "fix": "Detach deliberately and bound it again: ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 5*time.Second); defer cancel(). Someone must still own and wait for that work."
+  },
+  "compare": ["go.semantics.068"],
+  "references": ["https://pkg.go.dev/context#WithoutCancel"],
+  "versionNote": "context.WithoutCancel: Go 1.21+.",
+  "check": {
+   "mode": "run",
+   "stdout": "context canceled\n<nil> true\ndeadline: false value: req-7\n"
+  },
+  "app": "run"
+ }
+]

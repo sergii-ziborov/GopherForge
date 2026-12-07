@@ -21,6 +21,15 @@ extension CourseUnitCore {
         step per line, which is how Go writes enumerations without an enum \
         keyword. The idiom is worth recognising on sight: a type, a const block \
         with iota, and often a String method.
+
+        Constant arithmetic is exact, but an untyped constant still has a kind: in `1 / 2` both operands are integer constants, so the quotient is the integer constant 0 before any `float64` context applies; write `1.0 / 2` for 0.5. The representability check is a compile-time rule for constants only. Arithmetic on typed variables is never overflow-checked: unsigned integers wrap modulo 2ⁿ, so a `uint8` holding 255 becomes 0 after `n++`, and signed integers wrap in two's complement.
+
+        ```go
+        const half = 1 / 2      // 0: integer constant division
+        var f float64 = 1.0 / 2 // 0.5
+        var n uint8 = 255
+        n++                     // 0: run-time arithmetic wraps
+        ```
         """,
         conceptTags: [GoConcept.constants],
         task: .predict(
@@ -127,6 +136,8 @@ extension CourseUnitCore {
         A named type behaves the same way. `type Celsius float64` cannot be \
         added to a float64 without saying so, which is exactly what makes named \
         types worth declaring: the compiler stops you mixing units.
+
+        Integer division truncates toward zero: `-7 / 3` is `-2`, not `-3`. The remainder follows from `x == (x/y)*y + x%y`, so it has the sign of the dividend: `-7 % 3` is `-1`. Convert an operand to a floating-point type before dividing when a fractional result is wanted.
         """,
         conceptTags: [GoConcept.typeAssignment, GoConcept.conversion],
         task: .compile(

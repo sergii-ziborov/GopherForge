@@ -1,0 +1,308 @@
+[
+ {
+  "id": "go.semantics.011",
+  "revision": 1,
+  "title": "Assigning an array copies it",
+  "conceptId": "types.array",
+  "unitId": "collections",
+  "primaryLessonId": "collections.arrays",
+  "relatedLessonIds": ["collections.slice-walkthrough"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What do a and b hold?",
+   "code": "a := [2]int{1, 2}\nb := a\nb[0] = 9\nfmt.Println(a, b)"
+  },
+  "back": {
+   "answer": "[1 2] [9 2]",
+   "why": "An array is a value that holds its elements directly. b := a copies both elements into b's own storage, so writing b[0] leaves a unchanged. Passing an array to a function copies it the same way."
+  },
+  "compare": ["go.semantics.012"],
+  "references": ["https://go.dev/ref/spec#Array_types", "https://go.dev/blog/slices-intro"],
+  "check": {
+   "mode": "run",
+   "stdout": "[1 2] [9 2]\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.012",
+  "revision": 1,
+  "title": "Assigning a slice shares its array",
+  "conceptId": "slices.aliasing",
+  "unitId": "collections",
+  "primaryLessonId": "collections.slice-walkthrough",
+  "relatedLessonIds": ["collections.append-aliasing", "collections.arrays"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Only b is written. What does a hold now?",
+   "code": "a := []int{1, 2}\nb := a\nb[0] = 9\nfmt.Println(a)"
+  },
+  "back": {
+   "answer": "[9 2]",
+   "why": "A slice value is a small descriptor: a pointer to an array, a length and a capacity. b := a copies the descriptor, not the elements, so a and b point at the same array and the write through b is visible through a.",
+   "fix": "Copy the elements when b must be independent: b := slices.Clone(a).",
+   "diagram": {
+    "kind": "cells",
+    "caption": "Two descriptors, one array",
+    "summary": "One backing array holds 9 (was 1) and 2. Both a and b cover the same two cells with length 2 and capacity 2, so the write through b is what a prints.",
+    "cells": [{"value": "9", "was": "1", "highlight": true}, {"value": "2"}],
+    "spans": [{"label": "a", "from": 0, "to": 2, "cap": 2}, {"label": "b", "from": 0, "to": 2, "cap": 2}]
+   }
+  },
+  "compare": ["go.semantics.011", "go.semantics.029"],
+  "references": ["https://go.dev/ref/spec#Slice_types", "https://go.dev/blog/slices-intro"],
+  "check": {
+   "mode": "run",
+   "stdout": "[9 2]\n",
+   "contrasts": [{"dir": "clone", "check": {"mode": "run", "stdout": "[1 2]\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.013",
+  "revision": 1,
+  "title": "Append within capacity",
+  "conceptId": "slices.aliasing",
+  "unitId": "collections",
+  "primaryLessonId": "collections.append-aliasing",
+  "relatedLessonIds": ["collections.length-capacity"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What does the last line print?",
+   "code": "a := []int{1, 2, 3}\nb := a[:2]\nb = append(b, 9)\nfmt.Println(a[2])"
+  },
+  "back": {
+   "answer": "9",
+   "why": "b has length 2 but capacity 3, so append writes the new element into the array b already shares with a. The third element that a sees is now 9.",
+   "fix": "To keep a unchanged, cap b first: b := a[:2:2]. The append then copies into a new array.",
+   "diagram": {
+    "kind": "cells",
+    "caption": "One backing array, two views",
+    "summary": "A backing array holds 1, 2 and then 9 in place of 3. a covers all three cells. b covered the first two with capacity three; after append it covers all three.",
+    "cells": [{"value": "1"}, {"value": "2"}, {"value": "9", "was": "3", "highlight": true}],
+    "spans": [{"label": "a", "from": 0, "to": 3, "cap": 3}, {"label": "b after append", "from": 0, "to": 3, "cap": 3}]
+   }
+  },
+  "compare": ["go.semantics.014"],
+  "references": ["https://go.dev/ref/spec#Appending_and_copying_slices", "https://go.dev/blog/slices-intro"],
+  "check": {
+   "mode": "run",
+   "stdout": "9\n",
+   "contrasts": [{"dir": "full-slice", "check": {"mode": "run", "stdout": "3\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.014",
+  "revision": 1,
+  "title": "A full slice expression caps capacity",
+  "conceptId": "slices.capacity",
+  "unitId": "collections",
+  "primaryLessonId": "collections.append-aliasing",
+  "relatedLessonIds": ["collections.bounds", "collections.length-capacity"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What do a and b hold at the end?",
+   "code": "a := []int{1, 2, 3}\nb := a[:2:2]\nb[0] = 7\nb = append(b, 9)\nfmt.Println(a, b)"
+  },
+  "back": {
+   "answer": "[7 2 3] [7 2 9]",
+   "why": "a[:2:2] has length 2 and capacity 2. b[0] = 7 still writes the array b shares with a, so a sees it. The append needs a third slot beyond b's capacity, so it copies b into a new array and 9 never reaches a[2].",
+   "fix": "The third index only protects against append. If b must share nothing with a, use slices.Clone(a[:2]).",
+   "diagram": {
+    "kind": "cells",
+    "caption": "Capped view: writes shared, append moves",
+    "summary": "a's backing array holds 7 (was 1), 2 and 3. a covers all three cells. Before the append, b covers the first two cells with capacity 2, so b[0] = 7 lands in a. The append copies b into a new array holding 7, 2, 9, and a[2] stays 3.",
+    "cells": [{"value": "7", "was": "1", "highlight": true}, {"value": "2"}, {"value": "3"}],
+    "spans": [{"label": "a", "from": 0, "to": 3, "cap": 3}, {"label": "b before append", "from": 0, "to": 2, "cap": 2}]
+   }
+  },
+  "compare": ["go.semantics.013"],
+  "references": ["https://go.dev/ref/spec#Slice_expressions", "https://go.dev/ref/spec#Appending_and_copying_slices"],
+  "check": {
+   "mode": "run",
+   "stdout": "[7 2 3] [7 2 9]\n",
+   "contrasts": [{"dir": "two-index", "check": {"mode": "run", "stdout": "[7 2 9] [7 2 9]\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.015",
+  "revision": 1,
+  "title": "Indexing is limited by length",
+  "conceptId": "slices.bounds",
+  "unitId": "collections",
+  "primaryLessonId": "collections.bounds",
+  "relatedLessonIds": ["collections.length-capacity", "collections.make-and-new"],
+  "kind": "debug",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "This should put 1 in the first slot. What happens instead?",
+   "code": "s := make([]int, 0, 4)\ns[0] = 1\nfmt.Println(s)"
+  },
+  "back": {
+   "answer": "It panics: index out of range [0] with length 0.",
+   "why": "make([]int, 0, 4) reserves room for four elements but holds none. An index must satisfy 0 <= i < len(s); capacity only lets append or reslicing grow into that room. The bounds check fails at run time.",
+   "fix": "Append instead: s = append(s, 1). Or create the length up front with make([]int, 4), or reslice with s = s[:1] before indexing."
+  },
+  "compare": ["go.semantics.018"],
+  "references": ["https://go.dev/ref/spec#Index_expressions", "https://go.dev/ref/spec#Making_slices_maps_and_channels"],
+  "check": {
+   "mode": "panic",
+   "match": "index out of range \\[0\\] with length 0",
+   "contrasts": [{"dir": "append", "check": {"mode": "run", "stdout": "[1] 1 4\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.016",
+  "revision": 1,
+  "title": "Empty is not the same as nil",
+  "conceptId": "slices.nil",
+  "unitId": "collections",
+  "primaryLessonId": "collections.nil-slice",
+  "relatedLessonIds": ["stdlib.json"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What are the four printed values?",
+   "code": "var a []int\nb := []int{}\nfmt.Println(a == nil, b == nil, len(a), len(b))"
+  },
+  "back": {
+   "answer": "true false 0 0",
+   "why": "var a []int is the zero value: a nil slice with no backing array. []int{} is an empty slice that is not nil. Both have length 0, range zero times and accept append, so code should usually test len(s) == 0 rather than s == nil.",
+   "fix": "Choose nil or empty deliberately only where the difference is visible: encoding/json, for example, encodes a nil slice as null and an empty one as []."
+  },
+  "references": ["https://go.dev/ref/spec#Slice_types", "https://go.dev/ref/spec#The_zero_value"],
+  "check": {
+   "mode": "run",
+   "stdout": "true false 0 0\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.017",
+  "revision": 1,
+  "title": "copy handles overlapping slices",
+  "conceptId": "slices.copy",
+  "unitId": "collections",
+  "primaryLessonId": "collections.append-aliasing",
+  "relatedLessonIds": ["collections.slice-walkthrough"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What are n and a after the copy?",
+   "code": "a := []int{1, 2, 3, 4}\nn := copy(a[1:], a[:3])\nfmt.Println(n, a)"
+  },
+  "back": {
+   "answer": "3 [1 1 2 3]",
+   "why": "copy copies min(len(dst), len(src)) elements, here 3, and its source and destination may overlap. The result is as if src were read before anything was written, so the values shift one place right instead of repeating 1.",
+   "diagram": {
+    "kind": "cells",
+    "caption": "One array, overlapping source and destination",
+    "summary": "The array starts as 1, 2, 3, 4. The source a[:3] covers cells 0 to 2 and the destination a[1:] covers cells 1 to 3. After copy the cells hold 1, 1, 2, 3: the old values 1, 2, 3 moved one place right.",
+    "cells": [{"value": "1"}, {"value": "1", "was": "2", "highlight": true}, {"value": "2", "was": "3", "highlight": true}, {"value": "3", "was": "4", "highlight": true}],
+    "spans": [{"label": "src a[:3]", "from": 0, "to": 3}, {"label": "dst a[1:]", "from": 1, "to": 4}]
+   }
+  },
+  "compare": ["go.semantics.018"],
+  "references": ["https://pkg.go.dev/builtin#copy", "https://go.dev/ref/spec#Appending_and_copying_slices"],
+  "check": {
+   "mode": "run",
+   "stdout": "3 [1 1 2 3]\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.018",
+  "revision": 1,
+  "title": "copy fills len(dst), not cap(dst)",
+  "conceptId": "slices.capacity",
+  "unitId": "collections",
+  "primaryLessonId": "collections.append-aliasing",
+  "relatedLessonIds": ["collections.length-capacity", "collections.bounds"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What are n and dst after the copy?",
+   "code": "dst := make([]int, 0, 3)\nn := copy(dst, []int{1, 2, 3})\nfmt.Println(n, dst)"
+  },
+  "back": {
+   "answer": "0 []",
+   "why": "copy moves min(len(dst), len(src)) elements. dst has capacity 3 but length 0, so nothing is copied, n is 0 and dst stays empty. Capacity is room to grow, not elements that exist.",
+   "fix": "Allocate the length: dst := make([]int, 3). Or start empty and grow: dst = append(dst, src...)."
+  },
+  "compare": ["go.semantics.015"],
+  "references": ["https://pkg.go.dev/builtin#copy", "https://go.dev/ref/spec#Appending_and_copying_slices"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 []\n",
+   "contrasts": [{"dir": "with-length", "check": {"mode": "run", "stdout": "3 [1 2 3]\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.019",
+  "revision": 1,
+  "title": "A small subslice keeps its array alive",
+  "conceptId": "runtime.allocation",
+  "unitId": "collections",
+  "primaryLessonId": "collections.retained-buffers",
+  "relatedLessonIds": ["stdlib.borrowed-buffers", "runtime.gc-reachability"],
+  "kind": "explain",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Only small is kept, for hours. How much memory can it keep reachable?",
+   "code": "large := make([]byte, 1<<20) // 1 MiB\nsmall := large[:8]\nfmt.Println(len(small), cap(small))"
+  },
+  "back": {
+   "answer": "The whole 1 MiB array: small still points into it (cap 1048576).",
+   "why": "Slicing never copies. By the spec, small shares large's backing array and has capacity 1048576 from its start. Go's garbage collector frees an allocation only as a whole, so while small is reachable the entire megabyte stays live, even if nothing else uses it. Clipping with large[:8:8] does not detach it.",
+   "fix": "Copy what must outlive the input: small := bytes.Clone(large[:8]), or make([]byte, 8) and copy into it. The large array can then be collected once no other reference remains."
+  },
+  "references": ["https://go.dev/blog/slices-intro", "https://pkg.go.dev/bytes#Clone", "https://go.dev/ref/spec#Slice_expressions"],
+  "check": {
+   "mode": "run",
+   "stdout": "8 1048576 true\n8 8 false\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.020",
+  "revision": 1,
+  "title": "slices.Clone is a shallow copy",
+  "conceptId": "clean.ownership",
+  "unitId": "collections",
+  "primaryLessonId": "collections.slice-walkthrough",
+  "relatedLessonIds": ["patterns.prototype", "clean.ownership"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What are the three printed values?",
+   "code": "type Item struct{ N int }\n\na := []*Item{{N: 1}}\nb := slices.Clone(a)\nb[0].N = 2\nfmt.Println(a[0].N, &a[0] == &b[0], a[0] == b[0])"
+  },
+  "back": {
+   "answer": "2 false true",
+   "why": "slices.Clone allocates a new array and copies each element into it, so the slots differ: &a[0] != &b[0]. The elements are pointers, and copying a pointer copies the address, so a[0] and b[0] point to the same Item and the write through b shows through a.",
+   "fix": "When the clone must own its items, copy them too: for i, p := range a { c := *p; b[i] = &c }.",
+   "diagram": {
+    "kind": "table",
+    "caption": "New slots, shared items",
+    "summary": "a[0] lives in a's array and b[0] lives in the clone's new array, but both slots hold the same pointer, so they refer to one Item whose N is now 2.",
+    "columns": ["", "slot lives in", "points to"],
+    "rows": [{"label": "a[0]", "values": ["a's array", "Item{N: 2}"]}, {"label": "b[0]", "values": ["the clone's array", "the same Item"], "highlight": true}]
+   }
+  },
+  "references": ["https://pkg.go.dev/slices#Clone"],
+  "check": {
+   "mode": "run",
+   "stdout": "2 false true\n",
+   "contrasts": [{"dir": "deep-copy", "check": {"mode": "run", "stdout": "1 false false\n"}}]
+  },
+  "app": "run"
+ }
+]

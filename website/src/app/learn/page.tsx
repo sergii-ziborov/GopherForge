@@ -10,6 +10,7 @@ import { pageMetadata } from "@/lib/page-metadata";
 import { CourseBrowser } from "@/components/CourseBrowser";
 import { EditorialIllustration } from "@/components/EditorialIllustration";
 import { specializedCourses } from "@/lib/specialized-courses";
+import { knowledge } from "@/lib/knowledge";
 export const metadata: Metadata = pageMetadata(
   "/learn",
   `Learn Go — ${teachingCount} practical lessons`,
@@ -90,6 +91,16 @@ export default function Learn() {
           .{" "}
           <Link href="/courses/gin">Start the Gin tutorial →</Link>{" "}
           <Link href="/courses">All dedicated courses →</Link>
+        </p>
+      </aside>
+      <aside className="agent-study-callout">
+        <p className="eyebrow">PRACTICE & REVIEW</p>
+        <p>
+          {knowledge.cards.length} Go Semantics cards in {knowledge.decks.length} topics, each
+          with its answer, the reason and the lesson behind it, plus Connect the Rules boards and
+          Trace the Code step-by-step models.{" "}
+          <Link href="/practice/cards/go">Practice the cards →</Link>{" "}
+          <Link href="/practice">Practice & Review →</Link>
         </p>
       </aside>
       <aside className="agent-study-callout">

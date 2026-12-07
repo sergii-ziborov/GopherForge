@@ -130,6 +130,8 @@ extension CourseUnitStandardLibrary {
         cancel, `context.DeadlineExceeded` when the timeout ran out. Returning \
         it directly is usually right — the caller already knows what it asked \
         for.
+
+        A derived context can only shorten the time it has left. Under a parent that expires in one second, `context.WithTimeout(parent, 10*time.Second)` keeps the parent's deadline: its `Deadline()` reports the earlier time, and it is canceled when the parent is. To give work more time, the owner that creates the parent context has to grant a larger budget.
         """,
         conceptTags: [GoConcept.contextCancel, GoConcept.contextFirstParameter],
         task: .compile(

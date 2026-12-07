@@ -125,7 +125,12 @@ struct LearnHomeView: View {
                 }
                 .accessibilityIdentifier("learn.practiceLibrary")
 
+                // Practice & Review follows the course shortcuts rather than
+                // preceding them: the shortcuts are one row, and the newest
+                // courses have to stay on the first screen.
                 DedicatedCourseChips()
+
+                PracticeReviewSection()
 
                 unitPath
 

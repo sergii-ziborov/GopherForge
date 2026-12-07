@@ -36,6 +36,19 @@ enum CourseUnitStandardLibrary {
 
         Accepting them instead of a concrete type is what makes Go code testable \
         without mocks: the test passes a bytes.Buffer and reads the result back.
+
+        A single `Read` can return data and an error together, so the last chunk of a stream may arrive as `n == 3, err == io.EOF`. The `io.Reader` contract tells callers to process the `n > 0` bytes before looking at `err`, so a loop that checks for `io.EOF` first loses those final bytes. Inside the read loop, use `buf[:n]` first, then treat `io.EOF` as the normal end of input.
+
+        ```go
+        n, err := r.Read(buf)
+        out = append(out, buf[:n]...) // use the bytes first
+        if err == io.EOF {
+            return out, nil // normal end of input
+        }
+        if err != nil {
+            return out, err
+        }
+        ```
         """,
         conceptTags: [GoConcept.stdlibIO, GoConcept.smallInterface],
         task: .compile(
@@ -102,6 +115,15 @@ enum CourseUnitStandardLibrary {
         Unmarshal leaves fields absent from the input untouched rather than \
         zeroing them, so decoding into a reused struct can silently keep old \
         values.
+
+        Decoding into `any` uses default Go types: JSON objects become `map[string]any`, arrays become `[]any`, and every JSON number becomes `float64`. So `123` arrives as `float64(123)`, a `v.(int)` assertion fails, and integers above 2^53 can lose precision. Decode into a typed field such as `int64`, or call `Decoder.UseNumber` to receive numbers as `json.Number`.
+
+        ```go
+        var v any
+        _ = json.Unmarshal([]byte(`{"id": 123}`), &v)
+        id := v.(map[string]any)["id"]
+        fmt.Printf("%T\\n", id) // float64
+        ```
         """,
         conceptTags: [GoConcept.stdlibJSON],
         task: .predict(

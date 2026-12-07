@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib,json,sys
 root=Path(__file__).resolve().parents[1]
-inputs=sorted(set([*[p for p in root.glob('GopherForge/Learn/**/*.swift') if p.parent.name not in ['Downloads'] and p.name not in ['LearningProgressStore.swift','LessonDraftStore.swift','LessonAttempt.swift','ReviewScheduler.swift']],*root.glob('scripts/*course_pack*'),root/'scripts/build_course_packs.sh',root/'GopherForge/Learn/Downloads/CoursePackage.swift',*(root/'GopherForge/Resources').glob('*Lessons.json'),root/'GopherForge/Resources/LessonGuides.json',root/'GopherForge/Resources/InterviewPrep.json',root/'GopherForge/Resources/DevOpsLabs.json',root/'GopherForge/Resources/KubernetesLabs.json']))
+inputs=sorted(set([*[p for p in root.glob('GopherForge/Learn/**/*.swift') if p.parent.name not in ['Downloads'] and p.name not in ['LearningProgressStore.swift','LessonDraftStore.swift','LessonAttempt.swift','ReviewScheduler.swift']],*root.glob('scripts/*course_pack*'),root/'scripts/build_course_packs.sh',root/'GopherForge/Learn/Downloads/CoursePackage.swift',*(root/'GopherForge/Resources').glob('*Lessons.json'),root/'GopherForge/Resources/LessonGuides.json',root/'GopherForge/Resources/InterviewPrep.json',root/'GopherForge/Resources/DevOpsLabs.json',root/'GopherForge/Resources/KubernetesLabs.json',root/'GopherForge/Resources/KnowledgeGo.json']))
 h=hashlib.sha256()
 for p in inputs:
  if p.is_file():h.update(str(p.relative_to(root)).encode()+b'\0'+p.read_bytes())

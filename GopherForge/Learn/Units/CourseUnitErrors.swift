@@ -95,6 +95,8 @@ enum CourseUnitErrors {
         Sentinel when the caller only needs to know which kind of failure it \
         was; typed error when the caller needs a detail, such as which field \
         was invalid.
+
+        An error can wrap more than one error. `errors.Join(errA, errB)` returns an error whose `Unwrap() []error` method lists both, and `fmt.Errorf` with several `%w` verbs does the same. `errors.Is` and `errors.As` search that whole tree depth-first, so `errors.Is(err, errA)` and `errors.Is(err, errB)` are both true. `errors.Unwrap` follows only a single `Unwrap() error`, so it returns nil for a joined error.
         """,
         conceptTags: [GoConcept.errorSentinel, GoConcept.errorWrapping],
         task: .guidedTyping(

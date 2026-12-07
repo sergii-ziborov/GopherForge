@@ -13,6 +13,8 @@ import { Quiz } from "@/components/Quiz";
 import { LessonProgress } from "@/components/LessonProgress";
 import { LessonVisual } from "@/components/LessonVisual";
 import { droneLessonProject, droneLessonURL } from "@/lib/lesson-projects";
+import { LessonReview } from "@/components/PracticeStatic";
+import { knowledge, reviewForLesson } from "@/lib/knowledge";
 import {
   courseForLesson,
   courseImageURL,
@@ -70,6 +72,8 @@ export default async function LessonPage({
   const guide = l.reading?.designGuide;
   const project = droneLessonProject(l);
   const relatedArticles = newsForLesson(l.id);
+  const review = reviewForLesson(knowledge, l.id);
+  const hasReview = review.cards.length + review.boards.length + review.traces.length > 0;
   const unitPath = {
     "@type": "LearningResource",
     learningResourceType: "Learning path",
@@ -144,6 +148,7 @@ export default async function LessonPage({
             </a>
           ))}
           {l.reading?.quiz ? <a href="#practice">Check understanding</a> : null}
+          {hasReview ? <a href="#review">Review this lesson</a> : null}
           <a href="#finish">Finish & continue</a>
         </nav>
       </aside>
@@ -279,6 +284,7 @@ export default async function LessonPage({
             <Quiz quiz={l.reading.quiz} id={l.id} />
           </div>
         ) : null}
+        <LessonReview lessonID={l.id} />
         {l.reading?.references.length ? (
           <section className="references">
             <h2>Go to the source</h2>

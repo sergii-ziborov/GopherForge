@@ -13,6 +13,10 @@ struct CoursePackage: Codable, Sendable {
     let interview: InterviewPrepBank?
     let labs: [DevOpsLab]
     let practice: CoursePractice
+    /// Knowledge cards, Connect the Rules boards and Trace the Code scenarios.
+    /// Absent from every package published before 2026-12-07 and from courses
+    /// without cards; optional so those documents decode unchanged.
+    var knowledge: KnowledgeBundle? = nil
 }
 
 /// Which downloadable course owns a unit. Unit and lesson IDs never change when
@@ -59,7 +63,8 @@ extension CoursePackage {
                 bugs: practice.bugs.filter { !removed.contains($0.unitID) },
                 interviews: practice.interviews.filter { !removed.contains($0.unitID) },
                 reviewRounds: practice.reviewRounds.filter { !removed.contains($0.unitID) },
-                reviewPairs: practice.reviewPairs.filter { $0.requiredLessonID.map(lessonIDs.contains) ?? true }))
+                reviewPairs: practice.reviewPairs.filter { $0.requiredLessonID.map(lessonIDs.contains) ?? true }),
+            knowledge: knowledge)
     }
 }
 

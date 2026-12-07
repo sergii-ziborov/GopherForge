@@ -136,6 +136,17 @@ enum CourseUnitGenerics {
         ordering. `constraints` is not a standard-library package. Reaching for \
         `cmp.Ordered` before writing your own is useful, because a constraint is part of \
         your API and a homemade one is a second vocabulary for readers to learn.
+
+        `comparable` is satisfied by every type that supports `==`. Since Go 1.20 that includes interface types such as `any`, even though `==` on two interface values panics at run time when their dynamic values are not comparable, as with slices, maps and funcs. The constraint rules that panic out only when the type argument is strictly comparable, which means it contains no interfaces. To compare slices, use `slices.Equal` rather than a `comparable` type parameter.
+
+        ```go
+        func Same[T comparable](a, b T) bool { return a == b }
+
+        Same(1, 1)                    // true
+        Same[any]([]int{1}, []int{1}) // compiles, then panics
+        ```
+
+        The tilde also lets a generic function keep the caller's own collection type. In `func Clone[S ~[]E, E any](s S) S`, `S` stands for any slice type whose elements are `E`, including a defined type such as `type IDs []int`, and the result is `S` again. Written with `[]E` as the parameter and result, the same function would accept `IDs` but return a plain `[]int`. The `slices` package uses this pattern throughout, for example in `slices.Clone`.
         """,
         conceptTags: [GoConcept.constraint],
         task: .compile(

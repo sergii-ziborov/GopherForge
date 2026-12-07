@@ -66,6 +66,9 @@
             </BuildableReference>
             <SelectedTests>
                <Test
+                  Identifier = "KnowledgeFixtureGateTests/testEveryPlaygroundCardBehavesInTheAppAsItsCardSays()">
+               </Test>
+               <Test
                   Identifier = "BundledCompilerGateTests/testBundledGoReportsUnusedVariable()">
                </Test>
                <Test

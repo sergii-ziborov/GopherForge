@@ -69,6 +69,15 @@ enum CourseUnitCollections {
         Slicing does not copy elements. `s[1:3]` refers to the same backing array, so writes to overlapping elements are visible through both slices. An append that allocates a new array detaches the returned slice from that old storage.
 
         A full slice expression such as `s[1:3:3]` limits capacity, forcing an append of another element to allocate. It does not detach the elements already in the view. Use `copy` or `slices.Clone` when the result must be independently mutable.
+
+        The built-in `copy(dst, src)` copies `min(len(dst), len(src))` elements and returns that number. It uses lengths only: a destination made with `make([]int, 0, 3)` receives nothing, whatever its capacity. The two slices may overlap, and the result is as if `src` were read before `dst` was written, so `copy(a[1:], a)` shifts the elements one place to the right.
+
+        ```go
+        a := []int{1, 2, 3, 4}
+        copy(a[1:], a) // a is [1 1 2 3]
+        dst := make([]int, 0, 3)
+        n := copy(dst, a) // n is 0: dst has length 0
+        ```
         """,
         conceptTags: [GoConcept.sliceAliasing, GoConcept.sliceCapacity],
         task: .compile(
@@ -169,6 +178,8 @@ enum CourseUnitCollections {
         A Go string is an immutable sequence of bytes, commonly containing UTF-8. `s[i]` returns one byte and `len(s)` counts bytes.
 
         Ranging over a string decodes UTF-8 and yields each rune with its byte offset. A rune is a Unicode code point, not necessarily a whole displayed character: combining marks and emoji sequences can contain several code points.
+
+        A string may hold bytes that are not valid UTF-8. When range meets a byte that does not begin a valid encoding, it yields `utf8.RuneError` (U+FFFD) for that offset and advances exactly one byte; the string itself still contains the original byte. Use `utf8.ValidString` to check text that comes from outside the program.
         """,
         conceptTags: [GoConcept.stringRunes],
         task: .predict(

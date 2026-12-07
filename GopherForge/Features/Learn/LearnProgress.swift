@@ -113,6 +113,17 @@ final class LearnProgress {
         await refresh()
     }
 
+    /// Wrong answers from Connect the Rules and Trace the Code. Only concepts
+    /// Fix mistakes has a question for are queued: a concept it cannot ask
+    /// about could never be cleared, and would sit in the count forever.
+    func recordMistakes(conceptTags: [String]) async {
+        let answerable = Set(MistakeReviewCatalog.all.map(\.question.conceptTag))
+        let tags = conceptTags.filter(answerable.contains)
+        guard !tags.isEmpty else { return }
+        try? await store.recordMistakes(conceptTags: tags)
+        await refresh()
+    }
+
     /// Return only after the answer is durable; a dismissed question must not
     /// look corrected on the next launch if the write failed.
     func record(_ attempt: MistakeReviewAttempt) async throws {

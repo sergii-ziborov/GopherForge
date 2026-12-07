@@ -1,0 +1,401 @@
+[
+ {
+  "id": "go.semantics.071",
+  "revision": 1,
+  "title": "Receive from a nil channel",
+  "conceptId": "concurrency.nil-channel",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.unbuffered-rendezvous",
+  "relatedLessonIds": ["concurrency.select-default", "concurrency.range-and-close"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "ch was declared but never made. Does the receive give v the zero value right away?",
+   "code": "var ch chan int\nv := <-ch\nfmt.Println(v)"
+  },
+  "back": {
+   "answer": "No. A receive from a nil channel blocks forever.",
+   "why": "A nil channel is never ready: a receive from it, or a send to it, blocks forever. If no other goroutine can run, the runtime stops with \"all goroutines are asleep - deadlock!\"; otherwise the goroutine just leaks. In a select, a case on a nil channel is never chosen. Only a closed channel hands out the zero value at once.",
+   "fix": "Create the channel with make before using it. Setting a channel variable to nil on purpose is the idiom for switching off one select case, for example after that input has been closed."
+  },
+  "compare": ["go.semantics.072", "go.semantics.075"],
+  "references": ["https://go.dev/ref/spec#Receive_operator", "https://go.dev/ref/spec#Select_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "default: nil receive not ready\ntimeout: nil receive still blocked\n",
+   "contrasts": [
+    {
+     "dir": "closed",
+     "check": {
+      "mode": "run",
+      "stdout": "received 0 false\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.072",
+  "revision": 1,
+  "title": "Closed channels keep buffered values",
+  "conceptId": "concurrency.channel-close",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.channel-close",
+  "relatedLessonIds": ["concurrency.range-and-close", "concurrency.buffered"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "What does the last line print?",
+   "code": "ch := make(chan int, 1)\nch <- 7\nclose(ch)\na, ok1 := <-ch\nb, ok2 := <-ch\nfmt.Println(a, ok1, b, ok2)"
+  },
+  "back": {
+   "answer": "7 true 0 false",
+   "why": "close marks the end of sends; it does not discard values already in the buffer. The first receive takes 7 with ok true. Once the buffer is empty, every receive on the closed channel completes at once with the zero value and ok false, which is how a receiver tells \"closed and drained\" from a real 0.",
+   "diagram": {
+    "kind": "queue",
+    "caption": "Closed, but not yet empty",
+    "summary": "A channel with capacity 1 holds the value 7 and is closed. The first receive takes 7 with ok true; after that the buffer is empty and each receive returns 0 with ok false.",
+    "items": [
+     {
+      "text": "7"
+     }
+    ],
+    "capacity": 1,
+    "closed": true
+   }
+  },
+  "compare": ["go.semantics.075"],
+  "references": ["https://go.dev/ref/spec#Close", "https://go.dev/ref/spec#Receive_operator"],
+  "check": {
+   "mode": "run",
+   "stdout": "7 true 0 false\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.073",
+  "revision": 1,
+  "title": "Sending on a closed channel",
+  "conceptId": "concurrency.channel-close",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.channel-close",
+  "relatedLessonIds": ["concurrency.direction", "concurrency.worker-pool"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "The buffer still has room. What happens on the third line?",
+   "code": "ch := make(chan int, 1)\nclose(ch)\nch <- 1\nfmt.Println(\"sent\")"
+  },
+  "back": {
+   "answer": "It panics: send on closed channel.",
+   "why": "Sending on a closed channel is a run-time panic, whatever the buffer holds: close promises that no more values will ever be sent. Unlike a receive, a send has no \"closed\" result it could report instead, so the only safe design is one in which no send can happen after close.",
+   "fix": "Give closing to the sender: close after its last send, or let a coordinator close once every sender has finished (for example after wg.Wait()). A receiver should not close a channel that others still send on."
+  },
+  "compare": ["go.semantics.074"],
+  "references": ["https://go.dev/ref/spec#Send_statements", "https://go.dev/ref/spec#Close"],
+  "check": {
+   "mode": "panic",
+   "match": "panic: send on closed channel",
+   "contrasts": [
+    {
+     "dir": "sender-closes",
+     "check": {
+      "mode": "run",
+      "stdout": "1\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.074",
+  "revision": 1,
+  "title": "Closing a channel twice",
+  "conceptId": "concurrency.channel-close",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.channel-close",
+  "relatedLessonIds": ["concurrency.range-and-close", "concurrency.once"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Receiving after close works. What happens at the second close(ch)?",
+   "code": "ch := make(chan int)\nclose(ch)\nv, ok := <-ch\nfmt.Println(v, ok)\nclose(ch)"
+  },
+  "back": {
+   "answer": "It prints 0 false, then panics: close of closed channel.",
+   "why": "Receives may continue after close: they drain the buffer and then return the zero value with ok false. Closing is a one-time event. Closing an already-closed channel panics, and so does closing a nil channel.",
+   "fix": "Make one owner responsible for close. If several paths can end the stream, route them through a single coordinator or wrap the close in a sync.Once."
+  },
+  "compare": ["go.semantics.073", "go.semantics.072"],
+  "references": ["https://go.dev/ref/spec#Close", "https://pkg.go.dev/builtin#close"],
+  "check": {
+   "mode": "panic",
+   "match": "panic: close of closed channel",
+   "stdout": "0 false\n",
+   "contrasts": [
+    {
+     "dir": "nil-channel",
+     "check": {
+      "mode": "panic",
+      "match": "panic: close of nil channel"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.075",
+  "revision": 1,
+  "title": "range over an open channel",
+  "conceptId": "concurrency.range-channel",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.range-and-close",
+  "relatedLessonIds": ["concurrency.channel-close", "concurrency.worker-pool"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "The goroutine sends two values and returns. Does the program ever print \"done\"?",
+   "code": "ch := make(chan int)\ngo func() {\n    ch <- 1\n    ch <- 2\n}()\nfor v := range ch {\n    fmt.Println(v)\n}\nfmt.Println(\"done\")"
+  },
+  "back": {
+   "answer": "No. It prints 1 and 2, then range waits forever: ch is never closed.",
+   "why": "range over a channel ends only when the channel is closed and its buffer is drained. An open channel with no pending send just blocks the loop. Here the sender returns without closing, so main waits forever; with no other goroutine left the runtime reports a deadlock, and in a larger program it simply hangs. Ranging over a nil channel blocks forever too.",
+   "fix": "Let the sender close after its last send: go func() { defer close(ch); ch <- 1; ch <- 2 }(). The loop then prints 1 and 2 and ends."
+  },
+  "compare": ["go.semantics.072", "go.semantics.071"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://go.dev/ref/spec#Close"],
+  "check": {
+   "mode": "run",
+   "stdout": "open and empty: loop still waiting\nclosed: loop finished after 2 values\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.076",
+  "revision": 1,
+  "title": "Two ready select cases",
+  "conceptId": "concurrency.select",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.select-context",
+  "relatedLessonIds": ["stdlib.timer-contracts", "concurrency.select-default"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Both channels already hold a value. Which case runs?",
+   "code": "a := make(chan string, 1)\nb := make(chan string, 1)\na <- \"a\"\nb <- \"b\"\nselect {\ncase v := <-a:\n    fmt.Println(v)\ncase v := <-b:\n    fmt.Println(v)\n}"
+  },
+  "back": {
+   "answer": "Either one. select picks a ready case at random; order is not priority.",
+   "why": "When several communications can proceed, select chooses one of them by uniform pseudo-random selection. Textual order gives the first case no advantage, so this prints a or b, and the same select run in a loop picks both. The program must be correct whichever ready case runs.",
+   "fix": "If one channel must win, such as a stop signal, check it first in its own select with a default, then wait on all channels. Even then, handle the case where both became ready together.",
+   "diagram": {
+    "kind": "table",
+    "caption": "Both cases can proceed",
+    "summary": "Case <-a is ready and case <-b is ready, so either may run. select picks one of them uniformly at random; source order is not a priority.",
+    "columns": ["", "ready", "may run"],
+    "rows": [
+     {
+      "label": "case <-a",
+      "values": ["yes", "yes"],
+      "highlight": true
+     },
+     {
+      "label": "case <-b",
+      "values": ["yes", "yes"],
+      "highlight": true
+     }
+    ]
+   }
+  },
+  "compare": ["go.semantics.078"],
+  "references": ["https://go.dev/ref/spec#Select_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "each select ran exactly one case: true\nfirst case won sometimes: true\nsecond case won sometimes: true\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.077",
+  "revision": 1,
+  "title": "select evaluates every case first",
+  "conceptId": "concurrency.select-evaluation",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.select-default",
+  "relatedLessonIds": ["concurrency.select-context"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "f prints \"f called\" and returns 1. Nothing receives from ch. What is printed?",
+   "code": "ch := make(chan int)\nselect {\ncase ch <- f():\n    fmt.Println(\"sent\")\ndefault:\n    fmt.Println(\"default\")\n}"
+  },
+  "back": {
+   "answer": "f called, then default. f runs even though nothing is sent.",
+   "why": "On entering select, Go evaluates every receive's channel operand and every send's channel and value, exactly once and in source order, before it checks which case can proceed. Only then is default chosen. So f runs and its result is discarded; a function call that produces a receive case's channel runs the same way.",
+   "fix": "Treat case expressions as code that always runs. Keep side effects out of them, and do costly work before the select only when its result is needed whichever case wins.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "Evaluate first, then choose",
+    "summary": "Entering select evaluates ch and calls f, which prints f called. Then select checks readiness: the send cannot proceed because nobody receives, so default runs and the value 1 is discarded.",
+    "items": [
+     {
+      "text": "evaluate ch and f()",
+      "note": "prints f called"
+     },
+     {
+      "text": "is ch <- 1 ready?",
+      "note": "no receiver: not ready"
+     },
+     {
+      "text": "default runs",
+      "note": "the value 1 is discarded"
+     }
+    ]
+   }
+  },
+  "compare": ["go.semantics.078"],
+  "references": ["https://go.dev/ref/spec#Select_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "f called\ndefault\n",
+   "contrasts": [
+    {
+     "dir": "receive-operand",
+     "check": {
+      "mode": "run",
+      "stdout": "value() evaluated\nsource() evaluated\ndefault chosen\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.078",
+  "revision": 1,
+  "title": "select with default never waits",
+  "conceptId": "concurrency.select-default",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.select-default",
+  "relatedLessonIds": ["concurrency.unbuffered-rendezvous", "concurrency.select-context"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "No goroutine ever sends on ch. What does this print?",
+   "code": "ch := make(chan int)\nselect {\ncase v := <-ch:\n    fmt.Println(\"got\", v)\ndefault:\n    fmt.Println(\"default\")\n}"
+  },
+  "back": {
+   "answer": "default, immediately. select does not wait when it has a default case.",
+   "why": "A receive on an empty unbuffered channel can proceed only when a sender is already waiting. When no case is ready, a select with a default case runs default at once instead of blocking. Without default, this select would wait for a sender forever.",
+   "fix": "Use default for a single non-blocking try. To wait, drop default and add a cancellation or timer case: a loop around a select with default spins and burns CPU."
+  },
+  "compare": ["go.semantics.077", "go.semantics.076"],
+  "references": ["https://go.dev/ref/spec#Select_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "default\n",
+   "contrasts": [
+    {
+     "dir": "ready",
+     "check": {
+      "mode": "run",
+      "stdout": "got 5\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.079",
+  "revision": 1,
+  "title": "WaitGroup.Add inside the goroutine",
+  "conceptId": "concurrency.waitgroup-go",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.waitgroup-go",
+  "relatedLessonIds": ["concurrency.no-handle", "concurrency.worker-pool"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What is wrong with how this code uses the WaitGroup?",
+   "code": "var wg sync.WaitGroup\nfor _, job := range jobs {\n    go func() {\n        wg.Add(1)\n        defer wg.Done()\n        process(job)\n    }()\n}\nwg.Wait()\nfmt.Println(\"all jobs done\")"
+  },
+  "back": {
+   "answer": "Add runs inside each goroutine, so Wait can return before any job is counted.",
+   "why": "Wait returns as soon as the counter is zero. The sync docs require an Add that raises the counter from zero to happen before Wait, but nothing orders a new goroutine's first statement before main's next line. Wait may see zero and return while jobs have not started, so \"all jobs done\" prints early and reading their results races. go vet reports the misplaced Add.",
+   "fix": "Call wg.Add(1) before the go statement, or on Go 1.25+ write wg.Go(func() { process(job) }), which registers the task and starts it in one step.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "One possible order",
+    "summary": "One possible order: main starts the goroutines and calls Wait while the counter is still 0, so Wait returns at once and main prints all jobs done. Only afterwards does a goroutine call Add(1), too late to be waited for.",
+    "items": [
+     {
+      "text": "main: go func() for each job",
+      "note": "none has run yet"
+     },
+     {
+      "text": "main: wg.Wait()",
+      "note": "counter is 0: returns at once"
+     },
+     {
+      "text": "main: prints \"all jobs done\"",
+      "note": "too early"
+     },
+     {
+      "text": "goroutine: wg.Add(1)",
+      "note": "too late to be waited for"
+     }
+    ]
+   }
+  },
+  "compare": ["go.semantics.080"],
+  "references": ["https://pkg.go.dev/sync#WaitGroup.Add", "https://pkg.go.dev/sync#WaitGroup.Go"],
+  "versionNote": "WaitGroup.Go requires Go 1.25 or later.",
+  "check": {
+   "mode": "run",
+   "stdout": "Add before go: [0 1 4]\nWaitGroup.Go: [0 10 20]\n",
+   "contrasts": [
+    {
+     "dir": "add-inside",
+     "check": {
+      "mode": "compile-error",
+      "vet": true,
+      "category": "waitgroup-misuse",
+      "match": "WaitGroup\\.Add called from inside new goroutine"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.080",
+  "revision": 1,
+  "title": "A goroutine outlives its caller",
+  "conceptId": "concurrency.goroutine-leak",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.cancel-and-join",
+  "relatedLessonIds": ["concurrency.no-handle", "runtime.profiles-and-leaks"],
+  "kind": "explain",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "start returns and nothing ever closes jobs. What happens to the goroutine it launched?",
+   "code": "func start(jobs <-chan int) {\n    go func() {\n        for v := range jobs {\n            handle(v)\n        }\n    }()\n}"
+  },
+  "back": {
+   "answer": "It keeps waiting on jobs. A goroutine does not end when its starter returns.",
+   "why": "A goroutine runs until its own function returns; it is not tied to the frame that started it, and nothing stops it from outside. The only other end is program exit, when main returns. A goroutine blocked on a channel that is never closed stays alive, with everything it references, for the life of the process: a leak.",
+   "fix": "Give every goroutine an exit path (close jobs, or select on ctx.Done()) and an owner that waits for it to finish, for example with a sync.WaitGroup."
+  },
+  "compare": ["go.semantics.079"],
+  "references": ["https://go.dev/ref/spec#Go_statements", "https://go.dev/ref/spec#Program_execution"],
+  "check": {
+   "mode": "run",
+   "stdout": "start returned; goroutine still running\ngoroutine ended after release\n"
+  },
+  "app": "run"
+ }
+]

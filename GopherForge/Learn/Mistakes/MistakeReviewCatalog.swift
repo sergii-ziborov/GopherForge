@@ -38,6 +38,7 @@ enum MistakeReviewCatalog {
             ))
             covered.insert(pair.conceptTag)
         }
+        questions += knowledgeQuestions(excluding: covered)
         return questions.enumerated().map { ordinal, item in
             let source = item.question
             let wrong = source.options.enumerated().filter { $0.offset != source.correctIndex }.prefix(2).map(\.element)
@@ -50,6 +51,48 @@ enum MistakeReviewCatalog {
                 explanation: source.explanation, conceptTag: source.conceptTag
             ), unitID: item.unitID)
         }
+    }
+
+    /// Questions for concepts only the knowledge content teaches: one per
+    /// Connect the Rules pair, with the other consequences on the same board as
+    /// the wrong answers — the closest plausible alternatives there are — and
+    /// one per Trace the Code choice that has at least two wrong options.
+    static func knowledgeQuestions(excluding covered: Set<String>) -> [MistakeReviewQuestion] {
+        var covered = covered
+        var result: [MistakeReviewQuestion] = []
+        for bundle in KnowledgeCatalog.bundles {
+            for board in bundle.boards {
+                for pair in board.pairs {
+                    guard let card = bundle.card(id: pair.cardId), !covered.contains(card.conceptId) else { continue }
+                    let wrong = board.pairs.filter { $0.id != pair.id }.prefix(2).map(\.right)
+                    guard wrong.count == 2 else { continue }
+                    result.append(MistakeReviewQuestion(question: QuizQuestion(
+                        id: "rules.\(pair.id)",
+                        prompt: pair.leftIsCode == true ? "What follows from this?" : "What follows from: \(pair.left)?",
+                        code: pair.leftIsCode == true ? pair.left : "",
+                        options: [pair.right] + wrong, correctIndex: 0,
+                        explanation: pair.why, conceptTag: card.conceptId
+                    ), unitID: card.unitId))
+                    covered.insert(card.conceptId)
+                }
+            }
+            for trace in bundle.traces {
+                guard !covered.contains(trace.conceptId), let input = trace.inputs.first,
+                      let choice = input.checkpoints.first(where: { $0.kind == "choice" && ($0.correct?.count ?? 0) == 1 }),
+                      let options = choice.options, let correctID = choice.correct?.first,
+                      let right = options.first(where: { $0.id == correctID }) else { continue }
+                let wrong = options.filter { $0.id != correctID }.prefix(2).map(\.text)
+                guard wrong.count == 2 else { continue }
+                result.append(MistakeReviewQuestion(question: QuizQuestion(
+                    id: "trace.\(trace.id).\(choice.id)", prompt: choice.prompt,
+                    code: trace.code(for: input).joined(separator: "\n"),
+                    options: [right.text] + wrong, correctIndex: 0,
+                    explanation: choice.explanation, conceptTag: trace.conceptId
+                ), unitID: GoCourseCatalog.unit(containing: trace.primaryLessonId)?.id ?? "core"))
+                covered.insert(trace.conceptId)
+            }
+        }
+        return result
     }
 
     static func pendingQuestions(

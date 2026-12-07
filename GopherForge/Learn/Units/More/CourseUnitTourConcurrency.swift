@@ -146,6 +146,17 @@ extension CourseUnitConcurrency {
         Without default, select waits. With it, "nothing ready" is a value \
         you handle, not a hang. A busy loop of default-selects is a spin; \
         use it for a single try, not as a substitute for a timer.
+
+        Choosing default does not skip the case expressions. On entering a `select`, Go evaluates every receive's channel operand and every send's channel and value exactly once, in source order, before it checks which case can proceed. In `case ch <- f():` the call `f()` therefore runs even when `default` is chosen and the value is discarded, so keep side effects and expensive work out of case expressions.
+
+        ```go
+        select {
+        case ch <- f(): // f() runs on entry, before readiness is checked
+            fmt.Println("sent")
+        default:
+            fmt.Println("default") // f() has already run
+        }
+        ```
         """,
         conceptTags: [GoConcept.selectDefault, GoConcept.selectBranch],
         task: .compile(

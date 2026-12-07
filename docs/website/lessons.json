@@ -252,7 +252,7 @@
         "title" : "An unused variable stops the build"
       },
       {
-        "explanation" : "An untyped constant in Go has arbitrary precision and no type until it is used. `const big = 1 << 62` is fine even where an int is 32 bits, because nothing has asked it to become an int yet. The moment it is assigned or passed, it takes the type it is needed as — and that is where it can fail to fit.\n\n`iota` is the other half. Inside a const block it counts from zero, one step per line, which is how Go writes enumerations without an enum keyword. The idiom is worth recognising on sight: a type, a const block with iota, and often a String method.",
+        "explanation" : "An untyped constant in Go has arbitrary precision and no type until it is used. `const big = 1 << 62` is fine even where an int is 32 bits, because nothing has asked it to become an int yet. The moment it is assigned or passed, it takes the type it is needed as — and that is where it can fail to fit.\n\n`iota` is the other half. Inside a const block it counts from zero, one step per line, which is how Go writes enumerations without an enum keyword. The idiom is worth recognising on sight: a type, a const block with iota, and often a String method.\n\nConstant arithmetic is exact, but an untyped constant still has a kind: in `1 / 2` both operands are integer constants, so the quotient is the integer constant 0 before any `float64` context applies; write `1.0 / 2` for 0.5. The representability check is a compile-time rule for constants only. Arithmetic on typed variables is never overflow-checked: unsigned integers wrap modulo 2ⁿ, so a `uint8` holding 255 becomes 0 after `n++`, and signed integers wrap in two's complement.\n\n```go\nconst half = 1 / 2      // 0: integer constant division\nvar f float64 = 1.0 / 2 // 0.5\nvar n uint8 = 255\nn++                     // 0: run-time arithmetic wraps\n```",
         "guide" : {
           "caption" : "Constant arithmetic is exact until a typed operation imposes a representation.",
           "id" : "core.constants",
@@ -327,7 +327,7 @@
         "title" : "switch does not fall through"
       },
       {
-        "explanation" : "There is no implicit numeric conversion in Go. An int and an int64 are different types even where they are the same width, and adding them is an error rather than a promotion. The fix is always an explicit conversion, and the point of the rule is that the place where precision could be lost is visible in the source.\n\nA named type behaves the same way. `type Celsius float64` cannot be added to a float64 without saying so, which is exactly what makes named types worth declaring: the compiler stops you mixing units.",
+        "explanation" : "There is no implicit numeric conversion in Go. An int and an int64 are different types even where they are the same width, and adding them is an error rather than a promotion. The fix is always an explicit conversion, and the point of the rule is that the place where precision could be lost is visible in the source.\n\nA named type behaves the same way. `type Celsius float64` cannot be added to a float64 without saying so, which is exactly what makes named types worth declaring: the compiler stops you mixing units.\n\nInteger division truncates toward zero: `-7 / 3` is `-2`, not `-3`. The remainder follows from `x == (x/y)*y + x%y`, so it has the sign of the dividend: `-7 % 3` is `-1`. Convert an operand to a floating-point type before dividing when a fractional result is wanted.",
         "guide" : {
           "caption" : "Equal storage widths do not make two numeric types interchangeable.",
           "id" : "core.conversions",
@@ -449,7 +449,7 @@
     "id" : "structs",
     "lessons" : [
       {
-        "explanation" : "A struct groups fields under a type name. `Point{X: 1, Y: 2}` names its fields; `Point{1, 2}` relies on declaration order. Reordering same-typed fields can silently change an unkeyed literal's meaning. Adding a field usually makes an existing unkeyed literal fail to compile. Keyed literals make intent clearer, and vet checks unkeyed literals for structs from other packages.\n\nA struct's zero value is a struct, not nil. Each field begins at its own zero value. Fields beginning with an uppercase letter are exported; visibility is decided per field.",
+        "explanation" : "A struct groups fields under a type name. `Point{X: 1, Y: 2}` names its fields; `Point{1, 2}` relies on declaration order. Reordering same-typed fields can silently change an unkeyed literal's meaning. Adding a field usually makes an existing unkeyed literal fail to compile. Keyed literals make intent clearer, and vet checks unkeyed literals for structs from other packages.\n\nA struct's zero value is a struct, not nil. Each field begins at its own zero value. Fields beginning with an uppercase letter are exported; visibility is decided per field.\n\nSince Go 1.27, a keyed literal may name a promoted field directly: with `type B struct{ A }`, `B{X: 7}` sets `b.A.X`. The embedded fields on the way must not be pointers, and one literal cannot set both `A` and a field inside it. A module whose go.mod says `go 1.26` or earlier must still write `B{A: A{X: 7}}`.\n\nStruct values can be compared with `==` only when every field type is comparable. A slice, map or function field makes the whole struct incomparable, so `a == b` does not compile and the struct cannot be a map key. Compare such values by meaning instead, for example with `slices.Equal` on the slice field.",
         "guide" : {
           "caption" : "A struct value carries its fields together; assigning it copies that value.",
           "id" : "structs.literals",
@@ -486,7 +486,7 @@
         "title" : "A struct is data, and its fields have names"
       },
       {
-        "explanation" : "A method is declared outside the type, with the receiver in parentheses before the name: `func (r Rect) Area() int`. There is no class body, and methods can be attached to any type you declared in this package — including `type Celsius float64`, not only structs.\n\nThe receiver is a copy unless it is a pointer. `func (r Rect) Grow()` mutates a copy and the caller sees nothing; `func (r *Rect) Grow()` mutates the original. Go calls either form for you — `r.Grow()` works on an addressable value whichever receiver you chose — so the compiler will not warn you that the mutation went nowhere.\n\nThe convention is to pick one kind of receiver for the whole type. A type with some value methods and some pointer methods has a method set that changes depending on whether you hold a value or a pointer, and that is where \"it does not satisfy the interface\" comes from.",
+        "explanation" : "A method is declared outside the type, with the receiver in parentheses before the name: `func (r Rect) Area() int`. There is no class body, and methods can be attached to any type you declared in this package — including `type Celsius float64`, not only structs.\n\nThe receiver is a copy unless it is a pointer. `func (r Rect) Grow()` mutates a copy and the caller sees nothing; `func (r *Rect) Grow()` mutates the original. Go calls either form for you — `r.Grow()` works on an addressable value whichever receiver you chose — so the compiler will not warn you that the mutation went nowhere.\n\nThe convention is to pick one kind of receiver for the whole type. A type with some value methods and some pointer methods has a method set that changes depending on whether you hold a value or a pointer, and that is where \"it does not satisfy the interface\" comes from.\n\nA method value such as `f := r.Area` evaluates its receiver at that moment and saves it in `f`. With a value receiver, `f` keeps its own copy of `r`, so changes made to `r` afterwards are invisible when `f()` runs. With a pointer receiver, `r.Grow` means `(&r).Grow`, so the saved receiver is the pointer and later changes are visible.",
         "guide" : {
           "caption" : "The receiver is an explicit part of the method declaration.",
           "id" : "structs.methods",
@@ -686,6 +686,10 @@
             {
               "body" : "Use slices.Clone for an independent shallow copy of the elements. For slices of pointers or nested slices, the pointed-to objects remain shared. Decide whether you need a view, a shallow clone, or a domain-specific deep copy. Write that decision into the function contract instead of leaving callers to guess.",
               "title" : "Choose a copy at the ownership boundary"
+            },
+            {
+              "body" : "A `for range s` loop evaluates `s` once, before the first iteration, and iterates over that slice value. Appending to `s` inside the loop assigns a new slice to the variable but does not change how many times the loop runs. Because the loop's copy shares the backing array, element writes made during the loop are still seen by later iterations.",
+              "title" : "range reads the slice once"
             }
           ],
           "takeaway" : "Track array identity as well as len and cap. A different slice value can still expose the same mutable storage."
@@ -734,7 +738,7 @@
         "title" : "len is what you have, cap is what you can grow into"
       },
       {
-        "explanation" : "Slicing does not copy elements. `s[1:3]` refers to the same backing array, so writes to overlapping elements are visible through both slices. An append that allocates a new array detaches the returned slice from that old storage.\n\nA full slice expression such as `s[1:3:3]` limits capacity, forcing an append of another element to allocate. It does not detach the elements already in the view. Use `copy` or `slices.Clone` when the result must be independently mutable.",
+        "explanation" : "Slicing does not copy elements. `s[1:3]` refers to the same backing array, so writes to overlapping elements are visible through both slices. An append that allocates a new array detaches the returned slice from that old storage.\n\nA full slice expression such as `s[1:3:3]` limits capacity, forcing an append of another element to allocate. It does not detach the elements already in the view. Use `copy` or `slices.Clone` when the result must be independently mutable.\n\nThe built-in `copy(dst, src)` copies `min(len(dst), len(src))` elements and returns that number. It uses lengths only: a destination made with `make([]int, 0, 3)` receives nothing, whatever its capacity. The two slices may overlap, and the result is as if `src` were read before `dst` was written, so `copy(a[1:], a)` shifts the elements one place to the right.\n\n```go\na := []int{1, 2, 3, 4}\ncopy(a[1:], a) // a is [1 1 2 3]\ndst := make([]int, 0, 3)\nn := copy(dst, a) // n is 0: dst has length 0\n```",
         "guide" : {
           "caption" : "Copying a slice copies its header, not its elements.",
           "id" : "collections.append-aliasing",
@@ -860,7 +864,7 @@
         "title" : "Reading a missing key is fine, writing to a nil map is not"
       },
       {
-        "explanation" : "A Go string is an immutable sequence of bytes, commonly containing UTF-8. `s[i]` returns one byte and `len(s)` counts bytes.\n\nRanging over a string decodes UTF-8 and yields each rune with its byte offset. A rune is a Unicode code point, not necessarily a whole displayed character: combining marks and emoji sequences can contain several code points.",
+        "explanation" : "A Go string is an immutable sequence of bytes, commonly containing UTF-8. `s[i]` returns one byte and `len(s)` counts bytes.\n\nRanging over a string decodes UTF-8 and yields each rune with its byte offset. A rune is a Unicode code point, not necessarily a whole displayed character: combining marks and emoji sequences can contain several code points.\n\nA string may hold bytes that are not valid UTF-8. When range meets a byte that does not begin a valid encoding, it yields `utf8.RuneError` (U+FFFD) for that offset and advances exactly one byte; the string itself still contains the original byte. Use `utf8.ValidString` to check text that comes from outside the program.",
         "guide" : {
           "caption" : "A rune is a code point; a user-visible character may contain several runes.",
           "id" : "collections.runes-not-bytes",
@@ -1100,7 +1104,7 @@
         "title" : "Concatenating in a loop repeatedly rebuilds a string"
       },
       {
-        "explanation" : "The Tour's \"Creating a slice with make\" page and Effective Go's \"Allocation with new\" page are the same distinction. `new(T)` allocates a zero T and returns `*T`. Since Go 1.26, `new(expr)` can instead initialize the new variable with an expression: `new(42)` returns `*int` pointing at 42. This does not initialize a nil map when the operand is the map type. `make` is only for slices, maps and channels: it returns an initialized value, not a pointer to one.\n\n`new(map[string]int)` is a pointer to a nil map. Writing through it panics. `make(map[string]int)` is a map you can write. The same trap exists for a slice: `new([]int)` is `*[]int` pointing at nil; `make([]int, 0, 8)` is a slice with room. `new(make(map[string]int))` is a pointer to an initialized map, but prefer the map value itself unless pointer-to-map semantics are specifically needed. Older language versions reject the expression form of `new`.",
+        "explanation" : "The Tour's \"Creating a slice with make\" page and Effective Go's \"Allocation with new\" page are the same distinction. `new(T)` allocates a zero T and returns `*T`. Since Go 1.26, `new(expr)` can instead initialize the new variable with an expression: `new(42)` returns `*int` pointing at 42. This does not initialize a nil map when the operand is the map type. `make` is only for slices, maps and channels: it returns an initialized value, not a pointer to one.\n\n`new(map[string]int)` is a pointer to a nil map. Writing through it panics. `make(map[string]int)` is a map you can write. The same trap exists for a slice: `new([]int)` is `*[]int` pointing at nil; `make([]int, 0, 8)` is a slice with room. `new(make(map[string]int))` is a pointer to an initialized map, but prefer the map value itself unless pointer-to-map semantics are specifically needed. Older language versions reject the expression form of `new`.\n\nA map value refers to its runtime storage, so `n := m` or passing `m` to a function shares one map: a write through either name is visible through both. That is why a function can fill a map it receives without returning it, and why a pointer to a map is rarely needed. Use `maps.Clone` (Go 1.21+) when a caller needs an independent, shallow copy.",
         "guide" : {
           "caption" : "make returns a slice, map or channel; new returns a pointer.",
           "id" : "collections.make-and-new",
@@ -1176,7 +1180,7 @@
         "title" : "The length is part of an array's type"
       },
       {
-        "explanation" : "The Tour's \"Mutating Maps\" page is the two-value read: `elem, ok := m[key]`. A missing key and a present zero look the same if you only take `elem`. Scores, counts, flags — anything whose zero is a legitimate stored value — need the ok.\n\n`delete(m, key)` is the other half of that page. Deleting a missing key is a no-op, not an error. After delete, ok is false even if the old value was zero.",
+        "explanation" : "The Tour's \"Mutating Maps\" page is the two-value read: `elem, ok := m[key]`. A missing key and a present zero look the same if you only take `elem`. Scores, counts, flags — anything whose zero is a legitimate stored value — need the ok.\n\n`delete(m, key)` is the other half of that page. Deleting a missing key is a no-op, not an error. After delete, ok is false even if the old value was zero.\n\n`clear(m)` (Go 1.21+) deletes every entry and leaves the map allocated and writable; like `delete`, it is a no-op on a nil map. A map element is not a variable: `m[k].N++` and `&m[k]` do not compile, because map index expressions are not addressable. For a struct value, copy it out, change the copy and store it back, or store pointers when shared mutation is intended.\n\n```go\nv := m[\"a\"]\nv.N++\nm[\"a\"] = v\n```",
         "guide" : {
           "caption" : "The boolean answers whether the key exists, independently of the value.",
           "id" : "collections.map-ok",
@@ -1525,7 +1529,7 @@
         "title" : "fmt looks for String(), not a Stringer keyword"
       },
       {
-        "explanation" : "The Tour's \"The empty interface\" page: `interface{}` specifies zero methods, so every type implements it. `any` is the alias. `fmt.Print` takes `...any` for that reason.\n\nHolding a value in `any` throws the static type away. Getting it back is a type assertion or a type switch — the two-value form, or you panic. `%T` in fmt is the cheap way to see what is inside, and it is what this lesson asks you to return.",
+        "explanation" : "The Tour's \"The empty interface\" page: `interface{}` specifies zero methods, so every type implements it. `any` is the alias. `fmt.Print` takes `...any` for that reason.\n\nHolding a value in `any` throws the static type away. Getting it back is a type assertion or a type switch — the two-value form, or you panic. `%T` in fmt is the cheap way to see what is inside, and it is what this lesson asks you to return.\n\nTwo `any` values can be compared with `==`. They are equal when they hold identical dynamic types and equal dynamic values, or when both are nil; different dynamic types simply compare unequal. If the dynamic types are identical but not comparable, such as a slice, map or function, the comparison still compiles and then panics at run time with `comparing uncomparable type`.\n\n```go\nvar x any = []int{1}\nfmt.Println(x == any(\"a\")) // false: different dynamic types\nfmt.Println(x == x)        // panic: comparing uncomparable type []int\n```",
         "guide" : {
           "caption" : "any is an alias for interface{}; it is not a compile-time generic type parameter.",
           "id" : "interfaces.empty",
@@ -1608,7 +1612,7 @@
         "title" : "A type parameter is written in square brackets"
       },
       {
-        "explanation" : "A constraint says what the compiler may assume about `T`. It is written as an interface — the same keyword — but an interface used as a constraint can list *types* as well as methods:\n\n```\ntype Number interface {\n\t~int | ~int64 | ~float64\n}\n```\n\nThe `|` is a union, and the `~` means \"any type whose underlying type is this\", so `type Celsius float64` satisfies `~float64`. Without the tilde your own named types are excluded, which is almost never what you meant.\n\nThe standard library provides `cmp.Ordered` for types that support ordering. `constraints` is not a standard-library package. Reaching for `cmp.Ordered` before writing your own is useful, because a constraint is part of your API and a homemade one is a second vocabulary for readers to learn.",
+        "explanation" : "A constraint says what the compiler may assume about `T`. It is written as an interface — the same keyword — but an interface used as a constraint can list *types* as well as methods:\n\n```\ntype Number interface {\n\t~int | ~int64 | ~float64\n}\n```\n\nThe `|` is a union, and the `~` means \"any type whose underlying type is this\", so `type Celsius float64` satisfies `~float64`. Without the tilde your own named types are excluded, which is almost never what you meant.\n\nThe standard library provides `cmp.Ordered` for types that support ordering. `constraints` is not a standard-library package. Reaching for `cmp.Ordered` before writing your own is useful, because a constraint is part of your API and a homemade one is a second vocabulary for readers to learn.\n\n`comparable` is satisfied by every type that supports `==`. Since Go 1.20 that includes interface types such as `any`, even though `==` on two interface values panics at run time when their dynamic values are not comparable, as with slices, maps and funcs. The constraint rules that panic out only when the type argument is strictly comparable, which means it contains no interfaces. To compare slices, use `slices.Equal` rather than a `comparable` type parameter.\n\n```go\nfunc Same[T comparable](a, b T) bool { return a == b }\n\nSame(1, 1)                    // true\nSame[any]([]int{1}, []int{1}) // compiles, then panics\n```\n\nThe tilde also lets a generic function keep the caller's own collection type. In `func Clone[S ~[]E, E any](s S) S`, `S` stands for any slice type whose elements are `E`, including a defined type such as `type IDs []int`, and the result is `S` again. Written with `[]E` as the parameter and result, the same function would accept `IDs` but return a plain `[]int`. The `slices` package uses this pattern throughout, for example in `slices.Clone`.",
         "guide" : {
           "caption" : "A type-set interface can be a constraint without being usable as an ordinary value type.",
           "id" : "generics.constraints",
@@ -1802,7 +1806,7 @@
         "title" : "%w adds context without hiding the cause"
       },
       {
-        "explanation" : "errors.Is asks whether anything in the chain equals a sentinel. errors.As asks whether anything in the chain is a particular type, and gives it to you so you can read its fields.\n\nSentinel when the caller only needs to know which kind of failure it was; typed error when the caller needs a detail, such as which field was invalid.",
+        "explanation" : "errors.Is asks whether anything in the chain equals a sentinel. errors.As asks whether anything in the chain is a particular type, and gives it to you so you can read its fields.\n\nSentinel when the caller only needs to know which kind of failure it was; typed error when the caller needs a detail, such as which field was invalid.\n\nAn error can wrap more than one error. `errors.Join(errA, errB)` returns an error whose `Unwrap() []error` method lists both, and `fmt.Errorf` with several `%w` verbs does the same. `errors.Is` and `errors.As` search that whole tree depth-first, so `errors.Is(err, errA)` and `errors.Is(err, errB)` are both true. `errors.Unwrap` follows only a single `Unwrap() error`, so it returns nil for a joined error.",
         "guide" : {
           "caption" : "Inspect the error contract instead of parsing the human-readable message.",
           "id" : "errors.is-and-as",
@@ -1955,7 +1959,7 @@
         "title" : "panic is for bugs, not for failures"
       },
       {
-        "explanation" : "The Tour shows panic as a value and Effective Go keeps recover for a server boundary: one request, one goroutine, then an ordinary error back to the caller. `recover` only works inside a deferred function. A named result is how that error gets out — a `return nil` after `work()` would overwrite it.\n\nA library that recovers in the middle of a calculation is hiding a bug. A process that recovers at main is pretending the program is still sound. The honest width is one unit of work you can abandon.",
+        "explanation" : "The Tour shows panic as a value and Effective Go keeps recover for a server boundary: one request, one goroutine, then an ordinary error back to the caller. `recover` only works inside a deferred function. A named result is how that error gets out — a `return nil` after `work()` would overwrite it.\n\nA library that recovers in the middle of a calculation is hiding a bug. A process that recovers at main is pretending the program is still sound. The honest width is one unit of work you can abandon.\n\n`recover` stops a panic only when a deferred function calls it directly. If the deferred function calls an ordinary helper that calls `recover`, that `recover` returns nil and the panic keeps unwinding. `defer helper()` does work, because then the helper is itself the deferred function.",
         "guide" : {
           "caption" : "Recovery stops the unwind and lets the enclosing function return; it does not resume the panicking statement.",
           "id" : "errors.recover",
@@ -3049,7 +3053,7 @@
     "id" : "concurrency",
     "lessons" : [
       {
-        "explanation" : "A send on an unbuffered channel does not complete until a receiver takes the value, and a receive does not complete until a sender provides one. It is a rendezvous, not a mailbox.\n\nThis is why the classic first Go deadlock is one line long: send on an unbuffered channel from the only goroutine there is, and nobody can ever arrive to meet it. The runtime notices that every goroutine is asleep and stops the program, which is a much better failure than a silent hang.",
+        "explanation" : "A send on an unbuffered channel does not complete until a receiver takes the value, and a receive does not complete until a sender provides one. It is a rendezvous, not a mailbox.\n\nThis is why the classic first Go deadlock is one line long: send on an unbuffered channel from the only goroutine there is, and nobody can ever arrive to meet it. The runtime notices that every goroutine is asleep and stops the program, which is a much better failure than a silent hang.\n\nA nil channel is the extreme case: it can never meet a partner. A send to a nil channel or a receive from it blocks forever, so a channel declared with `var ch chan int` must be created with `make` before use. In a `select`, a case whose channel is nil is never ready; setting a channel variable to nil is the usual way to switch one case off, for example after that input has been closed.\n\n```go\nvar ch chan int // nil: never made\nselect {\ncase v := <-ch: // never ready\n    fmt.Println(v)\ndefault:\n    fmt.Println(\"not ready\") // always printed\n}\n```",
         "guide" : {
           "caption" : "Completion of the exchange establishes synchronization between the participating goroutines.",
           "id" : "concurrency.unbuffered-rendezvous",
@@ -3088,7 +3092,7 @@
         "title" : "An unbuffered channel is a meeting"
       },
       {
-        "explanation" : "go f() starts f and immediately continues. There is no future to await and no value to collect, so the result has to come back through a channel or a shared variable protected by something.\n\nThe second half matters just as much: when main returns, the program exits and every remaining goroutine simply stops. A goroutine still blocked at that moment did not fail — it was never finished.",
+        "explanation" : "go f() starts f and immediately continues. There is no future to await and no value to collect, so the result has to come back through a channel or a shared variable protected by something.\n\nThe second half matters just as much: when main returns, the program exits and every remaining goroutine simply stops. A goroutine still blocked at that moment did not fail — it was never finished.\n\nA channel also orders memory. In the Go memory model, a send on a channel is synchronized before the corresponding receive completes, so everything a goroutine wrote before sending is visible to the goroutine that received: a result stored in a shared variable before `done <- true` can be read safely after `<-done`. Waiting with `time.Sleep` creates no such ordering; without a channel operation, a `sync` call or an atomic operation between them, the write and the read are a data race even if the goroutine had plenty of time to finish.\n\n```go\nvar result int\ndone := make(chan bool)\ngo func() {\n    result = 42 // written before the send\n    done <- true\n}()\n<-done              // the send is synchronized before this receive completes\nfmt.Println(result) // guaranteed to print 42\n```",
         "guide" : {
           "caption" : "A go statement does not provide an implicit join or keep main alive.",
           "id" : "concurrency.no-handle",
@@ -3453,7 +3457,7 @@
         "title" : "range over a channel ends when it closes"
       },
       {
-        "explanation" : "The Tour's \"Default Selection\" page: a `default` case runs when no other case is ready, so the select returns instead of blocking. That is how you poll a channel, and how you try a send without parking the goroutine.\n\nWithout default, select waits. With it, \"nothing ready\" is a value you handle, not a hang. A busy loop of default-selects is a spin; use it for a single try, not as a substitute for a timer.",
+        "explanation" : "The Tour's \"Default Selection\" page: a `default` case runs when no other case is ready, so the select returns instead of blocking. That is how you poll a channel, and how you try a send without parking the goroutine.\n\nWithout default, select waits. With it, \"nothing ready\" is a value you handle, not a hang. A busy loop of default-selects is a spin; use it for a single try, not as a substitute for a timer.\n\nChoosing default does not skip the case expressions. On entering a `select`, Go evaluates every receive's channel operand and every send's channel and value exactly once, in source order, before it checks which case can proceed. In `case ch <- f():` the call `f()` therefore runs even when `default` is chosen and the value is discarded, so keep side effects and expensive work out of case expressions.\n\n```go\nselect {\ncase ch <- f(): // f() runs on entry, before readiness is checked\n    fmt.Println(\"sent\")\ndefault:\n    fmt.Println(\"default\") // f() has already run\n}\n```",
         "guide" : {
           "caption" : "Default changes a blocking select into a try operation.",
           "id" : "concurrency.select-default",
@@ -3848,6 +3852,13 @@
             {
               "body" : "After storing *Config atomically, may a writer mutate its map while readers use it? No. Atomic publication protects the pointer protocol, not later mutations of reachable state; publish independent immutable data or use a lock. Describe the state before the operation, its owner, the failure between steps and the evidence you would test. Distinguish what this example demonstrates from the infrastructure a production service still needs.",
               "title" : "Explain it in an interview"
+            },
+            {
+              "body" : "Atomic operations do not compose. `v.Store(v.Load() + 1)` makes two atomic calls, and another goroutine can store between them, so two concurrent increments can both load 5 and both store 6. Use a single read-modify-write operation such as `Add`, or a `CompareAndSwap` loop that retries when the value changed after it was loaded.",
+              "code" : "for {\n    old := v.Load()\n    if v.CompareAndSwap(old, old*2) { // false if another goroutine stored first\n        break\n    }\n}",
+              "language" : "go",
+              "title" : "Atomic calls do not compose",
+              "walkthrough" : "Load reads the current value and CompareAndSwap stores the doubled value only if nothing changed in between. If another goroutine stored first, CompareAndSwap returns false and the loop reads the new value and tries again, so no update is lost."
             }
           ],
           "takeaway" : "Publish one consistent snapshot and preserve ownership of its reachable maps and slices. No. Atomic publication protects the pointer protocol, not later mutations of reachable state; publish independent immutable data or use a lock."
@@ -3940,7 +3951,7 @@
     "id" : "stdlib",
     "lessons" : [
       {
-        "explanation" : "io.Reader has Read. io.Writer has Write. Files, network connections, HTTP bodies, gzip streams, strings.Reader and bytes.Buffer all satisfy one or both.\n\nAccepting them instead of a concrete type is what makes Go code testable without mocks: the test passes a bytes.Buffer and reads the result back.",
+        "explanation" : "io.Reader has Read. io.Writer has Write. Files, network connections, HTTP bodies, gzip streams, strings.Reader and bytes.Buffer all satisfy one or both.\n\nAccepting them instead of a concrete type is what makes Go code testable without mocks: the test passes a bytes.Buffer and reads the result back.\n\nA single `Read` can return data and an error together, so the last chunk of a stream may arrive as `n == 3, err == io.EOF`. The `io.Reader` contract tells callers to process the `n > 0` bytes before looking at `err`, so a loop that checks for `io.EOF` first loses those final bytes. Inside the read loop, use `buf[:n]` first, then treat `io.EOF` as the normal end of input.\n\n```go\nn, err := r.Read(buf)\nout = append(out, buf[:n]...) // use the bytes first\nif err == io.EOF {\n    return out, nil // normal end of input\n}\nif err != nil {\n    return out, err\n}\n```",
         "guide" : {
           "caption" : "The same operation can use files, memory buffers or other implementations.",
           "id" : "stdlib.io",
@@ -3978,7 +3989,7 @@
         "title" : "Two interfaces, one method each"
       },
       {
-        "explanation" : "encoding/json maps struct fields by name, and a tag overrides that. Only exported fields are considered, which is the first thing that catches people: a lower-case field is invisible to the encoder with no error.\n\nUnmarshal leaves fields absent from the input untouched rather than zeroing them, so decoding into a reused struct can silently keep old values.",
+        "explanation" : "encoding/json maps struct fields by name, and a tag overrides that. Only exported fields are considered, which is the first thing that catches people: a lower-case field is invisible to the encoder with no error.\n\nUnmarshal leaves fields absent from the input untouched rather than zeroing them, so decoding into a reused struct can silently keep old values.\n\nDecoding into `any` uses default Go types: JSON objects become `map[string]any`, arrays become `[]any`, and every JSON number becomes `float64`. So `123` arrives as `float64(123)`, a `v.(int)` assertion fails, and integers above 2^53 can lose precision. Decode into a typed field such as `int64`, or call `Decoder.UseNumber` to receive numbers as `json.Number`.\n\n```go\nvar v any\n_ = json.Unmarshal([]byte(`{\"id\": 123}`), &v)\nid := v.(map[string]any)[\"id\"]\nfmt.Printf(\"%T\\n\", id) // float64\n```",
         "guide" : {
           "caption" : "Decoding into an existing value can preserve fields absent from the input.",
           "id" : "stdlib.json",
@@ -4167,7 +4178,7 @@
         "title" : "Sorting by whatever you like"
       },
       {
-        "explanation" : "A context is how a caller says \"stop, I no longer need this\". Anything that could block — a network call, a sleep, a channel receive — should take one and should select on `ctx.Done()` alongside whatever it was waiting for. A function that ignores its context is a function nothing can cancel.\n\n`ctx.Err()` says which happened: `context.Canceled` when someone called cancel, `context.DeadlineExceeded` when the timeout ran out. Returning it directly is usually right — the caller already knows what it asked for.",
+        "explanation" : "A context is how a caller says \"stop, I no longer need this\". Anything that could block — a network call, a sleep, a channel receive — should take one and should select on `ctx.Done()` alongside whatever it was waiting for. A function that ignores its context is a function nothing can cancel.\n\n`ctx.Err()` says which happened: `context.Canceled` when someone called cancel, `context.DeadlineExceeded` when the timeout ran out. Returning it directly is usually right — the caller already knows what it asked for.\n\nA derived context can only shorten the time it has left. Under a parent that expires in one second, `context.WithTimeout(parent, 10*time.Second)` keeps the parent's deadline: its `Deadline()` reports the earlier time, and it is canceled when the parent is. To give work more time, the owner that creates the parent context has to grant a larger budget.",
         "guide" : {
           "caption" : "The context carries a cancellation signal; it does not interrupt work automatically.",
           "id" : "stdlib.context",
@@ -4537,6 +4548,13 @@
             {
               "body" : "For arbitrary bounded bytes, assert that failed decoding returns no usable partial value. For accepted requests, check required invariants and a typed encode/decode round trip. Seed the ambiguity cases explicitly; a ten-second campaign explores inputs without proving every future input safe.",
               "title" : "Fuzz a meaningful contract"
+            },
+            {
+              "body" : "With `encoding/json` (v1), the same policies use the `Decoder` API. Unknown object keys are ignored by default; call `DisallowUnknownFields` before `Decode` to reject them. `Decode` reads one value from a stream and leaves the rest unread. To accept exactly one document, require a second `Decode` to return `io.EOF`, or use `json.Unmarshal`, which rejects data after the top-level value.",
+              "code" : "dec := json.NewDecoder(body)\ndec.DisallowUnknownFields()\nif err := dec.Decode(&req); err != nil {\n    return err\n}\nif err := dec.Decode(new(json.RawMessage)); err != io.EOF {\n    return errors.New(\"unexpected data after the JSON value\")\n}",
+              "language" : "go",
+              "title" : "The same policy with encoding/json v1",
+              "walkthrough" : "DisallowUnknownFields makes the first Decode reject keys the struct does not declare. The second Decode must return io.EOF: any other result means more JSON, or junk, followed the first value, so the request is rejected before anything acts on it."
             }
           ],
           "takeaway" : "Bound input, decode under an explicit policy, validate the domain and authorize the target before performing a side effect. Test each boundary independently."
@@ -4685,6 +4703,10 @@
             {
               "body" : "Does a nil error from http.Client.Do guarantee HTTP success and a small complete body? No. Check status, bound time and response bytes, validate parsing and always close the body; retry semantics depend on the operation. Describe the state before the operation, its owner, the failure between steps and the evidence you would test. Distinguish what this example demonstrates from the infrastructure a production service still needs.",
               "title" : "Explain it in an interview"
+            },
+            {
+              "body" : "Check the error before touching the response. When `Do` returns an error, the response is nil (it is non-nil only when `CheckRedirect` fails, and then its body is already closed), and `defer resp.Body.Close()` evaluates `resp.Body` immediately, so placing it before the check panics on every failed request. After a nil error, `Body` is always non-nil and must be closed, whatever the status code.",
+              "title" : "Check the error before the body"
             }
           ],
           "takeaway" : "Own the client lifetime, close bodies and classify HTTP status separately from transport failure. No. Check status, bound time and response bytes, validate parsing and always close the body; retry semantics depend on the operation."

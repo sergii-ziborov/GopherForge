@@ -1,0 +1,355 @@
+[
+ {
+  "id": "go.semantics.081",
+  "revision": 1,
+  "title": "A channel send publishes earlier writes",
+  "conceptId": "memory.happens-before",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.no-handle",
+  "relatedLessonIds": ["concurrency.unbuffered-rendezvous", "concurrency.waitgroup-go"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Is this program guaranteed to print 42?",
+   "code": "var x int\ndone := make(chan bool)\ngo func() {\n    x = 42\n    done <- true\n}()\n<-done\nfmt.Println(x)"
+  },
+  "back": {
+   "answer": "Yes. The send is synchronized before the receive completes.",
+   "why": "The Go memory model: a send on a channel is synchronized before the completion of the corresponding receive. The write x = 42 is sequenced before the send, and the receive before the read, so the write happens before the read. There is no data race, and the read must see 42.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "A happens-before chain",
+    "summary": "In the goroutine, x = 42 comes before the send on done. The send is synchronized before main's receive completes, and the receive comes before the read of x. So the write happens before the read, and main prints 42.",
+    "items": [
+     {
+      "text": "x = 42",
+      "note": "goroutine, before its send"
+     },
+     {
+      "text": "done <- true",
+      "note": "synchronized before the receive completes"
+     },
+     {
+      "text": "<-done completes",
+      "note": "main goroutine"
+     },
+     {
+      "text": "fmt.Println(x)",
+      "note": "must see 42"
+     }
+    ]
+   }
+  },
+  "compare": ["go.semantics.082"],
+  "references": ["https://go.dev/ref/mem#chan", "https://go.dev/ref/mem#model"],
+  "check": {
+   "mode": "run",
+   "stdout": "42\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.082",
+  "revision": 1,
+  "title": "time.Sleep is not synchronization",
+  "conceptId": "memory.happens-before",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.no-handle",
+  "relatedLessonIds": ["concurrency.synctest", "concurrency.waitgroup-go"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The goroutine has had 10 ms to run. Is it correct to read x after the Sleep?",
+   "code": "var x int\ngo func() { x = 42 }()\ntime.Sleep(10 * time.Millisecond)\nfmt.Println(x)"
+  },
+  "back": {
+   "answer": "No. Sleep orders nothing: this is a data race, even when it prints 42.",
+   "why": "The memory model orders goroutines only through synchronization: channel operations, sync and sync/atomic calls and similar. Elapsed time is not one of them, so the write and the read are concurrent, unsynchronized accesses: a data race. go run -race reports it, and on a busy machine the goroutine may not have run at all.",
+   "fix": "Signal completion: close a done channel after the write and receive from it before reading, or call wg.Wait() and read after it returns."
+  },
+  "compare": ["go.semantics.081"],
+  "references": ["https://go.dev/ref/mem#badsync", "https://go.dev/ref/mem#chan"],
+  "check": {
+   "mode": "race",
+   "contrasts": [
+    {
+     "dir": "done-channel",
+     "check": {
+      "mode": "run",
+      "stdout": "42\n"
+     }
+    }
+   ]
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "Needs the race detector (go run -race), which the iPhone Playground does not provide."
+ },
+ {
+  "id": "go.semantics.083",
+  "revision": 1,
+  "title": "counter++ from two goroutines",
+  "conceptId": "concurrency.mutex",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.mutex",
+  "relatedLessonIds": ["collections.concurrent-slices", "modules.parallel-tests"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Two goroutines each increment counter 1000 times. Is 2000 guaranteed?",
+   "code": "var counter int\nvar wg sync.WaitGroup\nfor range 2 {\n    wg.Go(func() {\n        for range 1000 {\n            counter++\n        }\n    })\n}\nwg.Wait()\nfmt.Println(counter)"
+  },
+  "back": {
+   "answer": "No. counter++ is an unsynchronized read-modify-write: a data race.",
+   "why": "counter++ reads counter, adds one and writes it back. Two goroutines doing that without synchronization make conflicting accesses that nothing orders, which is a data race: increments can overwrite each other, and the memory model promises no particular total. Seeing 2000 in one run is not evidence; go run -race reports the race.",
+   "fix": "Make counter an atomic.Int64 and call counter.Add(1), or guard every read and write of counter with the same sync.Mutex."
+  },
+  "compare": ["go.semantics.086", "go.semantics.090"],
+  "references": ["https://go.dev/ref/mem#model", "https://go.dev/doc/articles/race_detector", "https://pkg.go.dev/sync/atomic#Int64.Add"],
+  "check": {
+   "mode": "race",
+   "contrasts": [
+    {
+     "dir": "atomic",
+     "check": {
+      "mode": "run",
+      "stdout": "2000\n"
+     }
+    },
+    {
+     "dir": "mutex",
+     "check": {
+      "mode": "run",
+      "stdout": "2000\n"
+     }
+    }
+   ]
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "Needs the race detector (go run -race), which the iPhone Playground does not provide."
+ },
+ {
+  "id": "go.semantics.084",
+  "revision": 1,
+  "title": "Copying a used sync.Mutex",
+  "conceptId": "concurrency.lock-ownership",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.lock-ownership",
+  "relatedLessonIds": ["concurrency.mutex", "structs.pointers"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "s's mutex has already been used. Is it safe to pass s to report by value?",
+   "code": "type Stats struct {\n    mu   sync.Mutex\n    hits int\n}\n\nfunc report(s Stats) { fmt.Println(s.hits) }\n\ns.mu.Lock()\ns.hits++\ns.mu.Unlock()\nreport(s)"
+  },
+  "back": {
+   "answer": "No. That copies a used sync.Mutex, which the sync package forbids.",
+   "why": "The sync docs say a Mutex must not be copied after first use. A copy takes the lock's internal state with it (copied while locked, it stays locked with no owner to unlock it) and no longer guards the original data. go vet's copylocks check reports both the parameter and the call: \"passes lock by value\", \"copies lock value\".",
+   "fix": "Pass *Stats and use pointer receivers so every caller shares one lock. To hand data out, copy the protected fields into a value without a lock while holding it."
+  },
+  "compare": ["go.semantics.099"],
+  "references": ["https://pkg.go.dev/sync#Mutex", "https://pkg.go.dev/cmd/vet"],
+  "check": {
+   "mode": "compile-error",
+   "vet": true,
+   "category": "copies-lock",
+   "match": "passes lock by value|copies lock value",
+   "contrasts": [
+    {
+     "dir": "pointer",
+     "check": {
+      "mode": "run",
+      "stdout": "1\n"
+     }
+    }
+   ]
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The evidence is go vet's copylocks report. The program itself builds and runs, and the Playground does not run go vet."
+ },
+ {
+  "id": "go.semantics.085",
+  "revision": 1,
+  "title": "sync.Once after a panic",
+  "conceptId": "concurrency.once",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.once",
+  "relatedLessonIds": ["errors.recover", "patterns.singleton"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The first Do panics and the panic is recovered. What does the last line print?",
+   "code": "var once sync.Once\ncalls := 0\nsetup := func() { calls++; panic(\"failed\") }\nfunc() {\n    defer func() { recover() }()\n    once.Do(setup)\n}()\nonce.Do(setup)\nfmt.Println(calls)"
+  },
+  "back": {
+   "answer": "1. Once treats the panicking call as done and never calls setup again.",
+   "why": "The sync docs: if f panics, Do considers it to have returned, and future calls of Do return without calling f. The second Do neither retries setup nor panics, so whatever setup failed to initialize stays uninitialized.",
+   "fix": "If setup can fail and must be retried, don't use Once: guard it with a mutex and set a done flag only after success. sync.OnceValue and OnceValues cache the first outcome (re-panicking if f panicked); they do not retry either."
+  },
+  "references": ["https://pkg.go.dev/sync#Once.Do", "https://pkg.go.dev/sync#OnceValues"],
+  "check": {
+   "mode": "run",
+   "stdout": "1\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.086",
+  "revision": 1,
+  "title": "Atomic Load plus Store is not atomic",
+  "conceptId": "concurrency.atomic-update",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.atomic-snapshots",
+  "relatedLessonIds": ["concurrency.mutex"],
+  "kind": "debug",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "Load and Store are each atomic. Is record a safe increment when many goroutines call it?",
+   "code": "var hits atomic.Int64\n\nfunc record() {\n    hits.Store(hits.Load() + 1)\n}"
+  },
+  "back": {
+   "answer": "No. Another goroutine can Store between this Load and Store, losing an update.",
+   "why": "Each call is atomic, so there is no data race, but the read-modify-write as a whole is not. Two goroutines can both Load 5 and both Store 6: two calls, one increment. Atomicity of single operations does not compose into an atomic sequence.",
+   "fix": "Use hits.Add(1). For updates Add cannot express, loop: Load, compute, then CompareAndSwap(old, new), retrying when it returns false because the value changed.",
+   "diagram": {
+    "kind": "sequence",
+    "caption": "A lost update without a data race",
+    "summary": "Goroutine A loads 5. Goroutine B loads 5 and stores 6. A then stores 6 as well, overwriting B's increment. Two calls to record raised the count by one.",
+    "items": [
+     {
+      "text": "A: hits.Load() → 5"
+     },
+     {
+      "text": "B: hits.Load() → 5"
+     },
+     {
+      "text": "B: hits.Store(6)"
+     },
+     {
+      "text": "A: hits.Store(6)",
+      "note": "B's increment is lost"
+     }
+    ]
+   }
+  },
+  "compare": ["go.semantics.083"],
+  "references": ["https://pkg.go.dev/sync/atomic#Int64.Add", "https://pkg.go.dev/sync/atomic#Int64.CompareAndSwap", "https://go.dev/ref/mem#atomic"],
+  "check": {
+   "mode": "run",
+   "stdout": "Load then Store: 1\nCompareAndSwap loop: 2\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.087",
+  "revision": 1,
+  "title": "sync.Pool keeps nothing for you",
+  "conceptId": "runtime.pool-ownership",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.pool-ownership",
+  "relatedLessonIds": ["runtime.gc-budget", "stdlib.borrowed-buffers"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Is same guaranteed to be true?",
+   "code": "pool := sync.Pool{\n    New: func() any { return new(bytes.Buffer) },\n}\nb := pool.Get().(*bytes.Buffer)\npool.Put(b)\nsame := pool.Get().(*bytes.Buffer) == b"
+  },
+  "back": {
+   "answer": "No. Get may return the buffer you Put, another pooled item, or a new one.",
+   "why": "The sync docs: any item in a Pool may be removed at any time without notification, Get may ignore the pool and treat it as empty, and callers should not assume any relation between values passed to Put and values returned by Get. A Pool is a way to reuse temporary objects, not a cache that keeps them.",
+   "fix": "Treat every Get as possibly fresh: Reset it before use and make the code correct either way. Keep anything you must find again in a structure you own, such as a map with a clear owner."
+  },
+  "references": ["https://pkg.go.dev/sync#Pool", "https://pkg.go.dev/sync#Pool.Get"],
+  "check": {
+   "mode": "run",
+   "stdout": "reused or fresh: true\nnew\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.088",
+  "revision": 1,
+  "title": "Concurrent reads of an unchanging map",
+  "conceptId": "maps.concurrent-access",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.atomic-snapshots",
+  "relatedLessonIds": ["concurrency.lock-ownership", "collections.map-zero-value"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "prices is filled before the goroutines start and never written again. Are these concurrent reads safe?",
+   "code": "prices := map[string]int{\"tea\": 3, \"cake\": 5}\nvar wg sync.WaitGroup\nfor range 4 {\n    wg.Go(func() {\n        fmt.Println(prices[\"tea\"] + prices[\"cake\"])\n    })\n}\nwg.Wait()"
+  },
+  "back": {
+   "answer": "Yes. Concurrent map reads are safe; adding any concurrent write is not.",
+   "why": "A data race needs a write. The map is filled before wg.Go starts each goroutine, which orders those writes before every read, and nothing writes it afterwards. The Go FAQ: map access is unsafe only when updates are occurring. One unsynchronized write during the reads is a data race, and the runtime may abort with \"concurrent map read and map write\".",
+   "fix": "If the map can change while others read it, guard every access with a sync.RWMutex, or build a new map and publish it whole through an atomic.Pointer so readers keep an unchanging snapshot."
+  },
+  "compare": ["go.semantics.083"],
+  "references": ["https://go.dev/doc/faq#atomic_maps", "https://go.dev/ref/mem#go"],
+  "check": {
+   "mode": "run",
+   "stdout": "[8 8 8 8]\n",
+   "contrasts": [
+    {
+     "dir": "writer",
+     "check": {
+      "mode": "race"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.089",
+  "revision": 1,
+  "title": "&local does not mean heap",
+  "conceptId": "runtime.allocation",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.stack-and-heap",
+  "relatedLessonIds": ["structs.escape", "collections.make-and-new"],
+  "kind": "explain",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "Does returning &c, or calling new(Counter), guarantee that the Counter is allocated on the heap?",
+   "code": "func newCounter() *Counter {\n    c := Counter{N: 1}\n    return &c\n}"
+  },
+  "back": {
+   "answer": "No. Go guarantees c stays valid after the call, not where it is stored.",
+   "why": "The language defines lifetime, not location: a variable lives as long as it is reachable. Heap or stack is decided by the compiler's escape analysis, which varies with version, inlining and call site. If newCounter is inlined and the pointer never leaves the caller, c can stay on the caller's stack. new(T) is no different.",
+   "fix": "Design the API for ownership and clarity. To see what your toolchain does, use go build -gcflags=-m or allocs/op from a benchmark, and expect the answer to change between versions."
+  },
+  "references": ["https://go.dev/doc/faq#stack_or_heap", "https://go.dev/doc/gc-guide"],
+  "check": {
+   "mode": "run",
+   "stdout": "11 1 true\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.090",
+  "revision": 1,
+  "title": "What a clean -race run proves",
+  "conceptId": "concurrency.race-detector",
+  "unitId": "modules",
+  "primaryLessonId": "modules.parallel-tests",
+  "relatedLessonIds": ["collections.concurrent-slices", "concurrency.atomic-snapshots"],
+  "kind": "explain",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "go test -race ./... passes with no race reports. Does that prove the program has no data races?"
+  },
+  "back": {
+   "answer": "No. It shows only that no race happened in the code those tests ran.",
+   "why": "The race detector instruments memory accesses at run time and reports conflicting accesses it observes without synchronization between them. Code the tests never executed, such as an error branch, a shutdown path or a rarely taken interleaving, is never checked. A clean report is evidence about that run, not a proof about the program.",
+   "fix": "Run -race on tests that exercise the concurrent paths, including errors and shutdown, and on a race-enabled build under realistic load. Keep an explicit synchronization rule for each piece of shared state."
+  },
+  "compare": ["go.semantics.083"],
+  "references": ["https://go.dev/doc/articles/race_detector"],
+  "check": {
+   "mode": "explain",
+   "reason": "A fixture can show only a race that its own run executes; no program can demonstrate that paths it did not execute are free of races."
+  },
+  "app": "none"
+ }
+]

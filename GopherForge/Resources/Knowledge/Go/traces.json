@@ -1,0 +1,7511 @@
+[
+ {
+  "id": "T01",
+  "title": "Append with free capacity",
+  "summary": "Follow len, cap and the shared backing array while append grows a shorter view of a slice.",
+  "cardIds": [
+   "go.semantics.013"
+  ],
+  "conceptId": "slices.aliasing",
+  "primaryLessonId": "collections.append-aliasing",
+  "relatedLessonIds": [
+   "collections.length-capacity",
+   "collections.slice-walkthrough"
+  ],
+  "code": [
+   "a := []int{1, 2, 3}",
+   "b := a[:2]",
+   "b = append(b, 9)",
+   "fmt.Println(a[2], len(b), cap(b))"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "1, 2, 3",
+    "steps": [
+     {
+      "line": 1,
+      "note": "a is a slice of length 3 and capacity 3 over a new backing array.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 1, 2, 3. a covers all three cells: length 3, capacity 3.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "`b := a[:2]` copies no elements. b views the first two cells of the same array, and its capacity runs to the end of that array.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "The array still holds 1, 2, 3. a covers all three cells. b covers the first two with length 2 and capacity 3, so the third cell is inside b's capacity.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 2,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "len(b) is 2 and cap(b) is 3, so append has room: it stores 9 in the third cell of the shared array and returns a slice of length 3 over the same array. a sees the change because it is the same cell.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "The third cell changed from 3 to 9. a still covers all three cells; b now covers them too, with length 3 and capacity 3.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "9",
+          "was": "3",
+          "highlight": true
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "`a[2]` reads the cell append wrote. The program prints `9 3 3`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 1, 2, 9, shared by a and b, both with length 3 and capacity 3.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "9"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 9 3 3.",
+        "items": [
+         {
+          "text": "9 3 3"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "After line 2, what are len(b) and cap(b)?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "2 and 3"
+       },
+       {
+        "id": "b",
+        "text": "2 and 2",
+        "whyNot": "`a[:2]` has no third index, so its capacity runs from b's first cell to the end of a's array: 3 − 0 = 3. Only `a[:2:2]` would cap it at 2."
+       },
+       {
+        "id": "c",
+        "text": "3 and 3",
+        "whyNot": "The length of `a[:2]` is high − low = 2 − 0 = 2."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Slicing sets the length to high − low and, without a third index, the capacity to the original capacity minus low. b has length 2 and capacity 3, and it shares a's array."
+     },
+     {
+      "id": "c2",
+      "afterStep": 1,
+      "prompt": "Where does append(b, 9) put the 9?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "In the third cell of the array a uses, replacing 3"
+       },
+       {
+        "id": "b",
+        "text": "In a new array; a keeps 1, 2, 3",
+        "whyNot": "append allocates only when the new length would exceed the capacity. b needs length 3 and has capacity 3, so it writes in place."
+       },
+       {
+        "id": "c",
+        "text": "After a's last element, so a becomes [1 2 3 9]",
+        "whyNot": "append never changes a: a is a separate slice header whose length stays 3. The write lands inside b's capacity, in the cell a calls `a[2]`."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "len(b) + 1 = 3 fits cap(b) = 3, so append reuses the backing array and stores 9 at index 2 of that array: the same cell as `a[2]`."
+     },
+     {
+      "id": "c3",
+      "afterStep": 2,
+      "prompt": "Line 3 assigns only to b. Why does a[2] change too?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "a and b share one backing array, and append wrote inside b's capacity"
+       },
+       {
+        "id": "b",
+        "text": "Assigning to b also updates a",
+        "whyNot": "`b = ...` replaces only b's own header: pointer, length and capacity. a's header is untouched; it just points at the same array."
+       },
+       {
+        "id": "c",
+        "text": "append always writes into the array of its first argument",
+        "whyNot": "Only when there is spare capacity. When there is none, append copies the elements into a new array and leaves the old one as it was."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A slice is a view: a pointer into an array plus a length and a capacity. a and b point at the same array, so a write through either one is visible through the other."
+     }
+    ]
+   },
+   {
+    "id": "offset",
+    "label": "10, 20, 30, 40",
+    "code": [
+     "a := []int{10, 20, 30, 40}",
+     "b := a[1:3]",
+     "b = append(b, 99)",
+     "fmt.Println(a[3], len(b), cap(b))"
+    ],
+    "steps": [
+     {
+      "line": 1,
+      "note": "a has length 4 and capacity 4.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 10, 20, 30, 40. a covers all four cells: length 4, capacity 4.",
+        "cells": [
+         {
+          "value": "10"
+         },
+         {
+          "value": "20"
+         },
+         {
+          "value": "30"
+         },
+         {
+          "value": "40"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 4,
+          "cap": 4
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "`b := a[1:3]` starts at `a[1]`. Its length is 3 − 1 = 2, and its capacity runs from `a[1]` to the end of the array: 4 − 1 = 3.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "a covers all four cells. b covers the cells holding 20 and 30, with length 2 and capacity 3, so the cell holding 40 is inside b's capacity.",
+        "cells": [
+         {
+          "value": "10"
+         },
+         {
+          "value": "20"
+         },
+         {
+          "value": "30"
+         },
+         {
+          "value": "40"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 4,
+          "cap": 4
+         },
+         {
+          "label": "b",
+          "from": 1,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "b has room for one more element, so append writes 99 into the next cell of the shared array: the one a calls `a[3]`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "The last cell changed from 40 to 99. a still covers all four cells; b now covers the last three, with length 3 and capacity 3.",
+        "cells": [
+         {
+          "value": "10"
+         },
+         {
+          "value": "20"
+         },
+         {
+          "value": "30"
+         },
+         {
+          "value": "99",
+          "was": "40",
+          "highlight": true
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 4,
+          "cap": 4
+         },
+         {
+          "label": "b",
+          "from": 1,
+          "to": 4,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "The program prints `99 3 3`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 10, 20, 30, 99. a covers all four cells; b covers the last three.",
+        "cells": [
+         {
+          "value": "10"
+         },
+         {
+          "value": "20"
+         },
+         {
+          "value": "30"
+         },
+         {
+          "value": "99"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 4,
+          "cap": 4
+         },
+         {
+          "label": "b",
+          "from": 1,
+          "to": 4,
+          "cap": 3
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 99 3 3.",
+        "items": [
+         {
+          "text": "99 3 3"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "After line 2, what are len(b) and cap(b)?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "2 and 3"
+       },
+       {
+        "id": "b",
+        "text": "2 and 4",
+        "whyNot": "Capacity is counted from b's first element, `a[1]`, to the end of the array: 4 − 1 = 3."
+       },
+       {
+        "id": "c",
+        "text": "3 and 3",
+        "whyNot": "Length is high − low: 3 − 1 = 2."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "b views `a[1]` and `a[2]`. It can grow into `a[3]` but no further."
+     },
+     {
+      "id": "c2",
+      "afterStep": 1,
+      "prompt": "Which element of a does append(b, 99) overwrite?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`a[3]`, which held 40"
+       },
+       {
+        "id": "b",
+        "text": "`a[2]`, which held 30",
+        "whyNot": "`b[0]` is `a[1]`, so the slot after b's two elements is `b[2]`, which is `a[3]`."
+       },
+       {
+        "id": "c",
+        "text": "None: append allocates a new array",
+        "whyNot": "The new length, 3, fits cap(b) = 3, so append writes in place."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "append writes at index len(b) of b: `b[2]`, the same cell as `a[3]`. a's length is unchanged, but its last element is now 99."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t01",
+    "check": {
+     "mode": "run",
+     "stdout": "9 3 3\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t01/offset",
+    "check": {
+     "mode": "run",
+     "stdout": "99 3 3\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T02",
+  "title": "Full slice expression",
+  "summary": "A third index caps b's capacity. Track which writes still reach a, and what append does once that cap is reached.",
+  "cardIds": [
+   "go.semantics.014"
+  ],
+  "conceptId": "slices.capacity",
+  "primaryLessonId": "collections.append-aliasing",
+  "relatedLessonIds": [
+   "collections.bounds",
+   "collections.length-capacity"
+  ],
+  "code": [
+   "a := []int{1, 2, 3}",
+   "b := a[:2:2]",
+   "b[0] = 7",
+   "b = append(b, 9)",
+   "b[1] = 8",
+   "fmt.Println(a, b)"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "a[:2:2]",
+    "steps": [
+     {
+      "line": 1,
+      "note": "a has length 3 and capacity 3.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 1, 2, 3. a covers all three cells: length 3, capacity 3.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "`a[:2:2]` sets the length to 2 − 0 = 2 and the capacity to 2 − 0 = 2. No elements are copied: b still points into a's array.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 1, 2, 3. a covers all three cells. b covers the first two with length 2 and capacity 2; the third cell is outside b's capacity.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 2,
+          "cap": 2
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "`b[0] = 7` writes through b into the shared array, so `a[0]` is 7 too.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "The first cell changed from 1 to 7. a and b both see it: they still share the array.",
+        "cells": [
+         {
+          "value": "7",
+          "was": "1",
+          "highlight": true
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 2,
+          "cap": 2
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "b needs a third slot but cap(b) is 2, so append allocates a new array, copies 7 and 2 into it and adds 9. b now points at the new array; a's array keeps 3 in its third cell. The new capacity is the runtime's choice (at least 3).",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "a's array",
+        "summary": "a's array is unchanged: 7, 2, 3, with a covering all three cells.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       },
+       {
+        "kind": "cells",
+        "caption": "b's new array",
+        "summary": "b now points at a different array holding 7, 2, 9 with length 3. Its capacity is chosen by the runtime and is at least 3.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "9",
+          "highlight": true
+         }
+        ],
+        "spans": [
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "`b[1] = 8` writes into b's new array. a shares nothing with b any more.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "a's array",
+        "summary": "a's array is still 7, 2, 3.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       },
+       {
+        "kind": "cells",
+        "caption": "b's new array",
+        "summary": "b's array changed its second cell from 2 to 8: it now holds 7, 8, 9.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "8",
+          "was": "2",
+          "highlight": true
+         },
+         {
+          "value": "9"
+         }
+        ],
+        "spans": [
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "The program prints `[7 2 3] [7 8 9]`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "a's array",
+        "summary": "a holds 7, 2, 3.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       },
+       {
+        "kind": "cells",
+        "caption": "b's new array",
+        "summary": "b holds 7, 8, 9 in its own array.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "8"
+         },
+         {
+          "value": "9"
+         }
+        ],
+        "spans": [
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: [7 2 3] [7 8 9].",
+        "items": [
+         {
+          "text": "[7 2 3] [7 8 9]"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 1,
+      "prompt": "Line 3 sets b[0] = 7. What happens to a[0]?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "It becomes 7 as well"
+       },
+       {
+        "id": "b",
+        "text": "It stays 1, because a[:2:2] made b a copy",
+        "whyNot": "A full slice expression only limits capacity. b still points into a's array, so writes through b reach a until something moves b to a new array."
+       },
+       {
+        "id": "c",
+        "text": "The write panics, because b is full",
+        "whyNot": "Indexing is limited by length, and index 0 is within len(b) = 2. Capacity only matters for append and reslicing."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Slicing never copies elements. The third index changes only cap(b); b and a still share the array."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "What does append(b, 9) do?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Copies b into a new array and adds 9 there"
+       },
+       {
+        "id": "b",
+        "text": "Writes 9 into a[2], replacing 3",
+        "whyNot": "That needs a third slot inside b's capacity. cap(b) is 2, so a's third cell is off limits to this append."
+       },
+       {
+        "id": "c",
+        "text": "Panics, because b is full",
+        "whyNot": "append never panics for lack of capacity; it allocates a larger array and copies the elements."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "len(b) + 1 = 3 exceeds cap(b) = 2, so append allocates a new backing array. `a[2]` keeps its 3."
+     },
+     {
+      "id": "c3",
+      "afterStep": 3,
+      "prompt": "Line 5 sets b[1] = 8. What does line 6 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`[7 2 3] [7 8 9]`"
+       },
+       {
+        "id": "b",
+        "text": "`[7 8 3] [7 8 9]`",
+        "whyNot": "After the append, b points at its own new array, so `b[1] = 8` no longer reaches a."
+       },
+       {
+        "id": "c",
+        "text": "`[1 2 3] [7 8 9]`",
+        "whyNot": "`b[0] = 7` ran before the append, while b still shared a's array, so `a[0]` is 7."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Before the append, b shared a's array, so `a[0]` became 7. After it, b has its own array: 8 and 9 stay in b, and a keeps 2 and 3. The full slice expression protected a from the append, not from the earlier write."
+     }
+    ]
+   },
+   {
+    "id": "two-index",
+    "label": "a[:2]",
+    "code": [
+     "a := []int{1, 2, 3}",
+     "b := a[:2]",
+     "b[0] = 7",
+     "b = append(b, 9)",
+     "b[1] = 8",
+     "fmt.Println(a, b)"
+    ],
+    "steps": [
+     {
+      "line": 1,
+      "note": "a has length 3 and capacity 3.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 1, 2, 3. a covers all three cells: length 3, capacity 3.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "Without a third index, b's capacity runs to the end of a's array: 3.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "a covers all three cells. b covers the first two with length 2 and capacity 3.",
+        "cells": [
+         {
+          "value": "1"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 2,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "`b[0] = 7` writes into the shared array, so `a[0]` is 7 too.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "The first cell changed from 1 to 7; a and b both see it.",
+        "cells": [
+         {
+          "value": "7",
+          "was": "1",
+          "highlight": true
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "3"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 2,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "cap(b) is 3, so append writes 9 into the third cell of the shared array. `a[2]` becomes 9.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "The third cell changed from 3 to 9. a and b now both cover all three cells.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "2"
+         },
+         {
+          "value": "9",
+          "was": "3",
+          "highlight": true
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "b still shares a's array, so `b[1] = 8` is also `a[1] = 8`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "The second cell changed from 2 to 8. a and b share all three cells: 7, 8, 9.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "8",
+          "was": "2",
+          "highlight": true
+         },
+         {
+          "value": "9"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "The program prints `[7 8 9] [7 8 9]`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "Backing array",
+        "summary": "One array holds 7, 8, 9, shared by a and b.",
+        "cells": [
+         {
+          "value": "7"
+         },
+         {
+          "value": "8"
+         },
+         {
+          "value": "9"
+         }
+        ],
+        "spans": [
+         {
+          "label": "a",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         },
+         {
+          "label": "b",
+          "from": 0,
+          "to": 3,
+          "cap": 3
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: [7 8 9] [7 8 9].",
+        "items": [
+         {
+          "text": "[7 8 9] [7 8 9]"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 2,
+      "prompt": "Without the third index, what does append(b, 9) do?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Writes 9 into a[2], in place"
+       },
+       {
+        "id": "b",
+        "text": "Copies b into a new array and adds 9 there",
+        "whyNot": "cap(b) is 3 here, so the third slot is already inside b's capacity; no allocation is needed."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "`a[:2]` keeps the rest of a's capacity. The append fits and writes into the shared array."
+     },
+     {
+      "id": "c2",
+      "afterStep": 3,
+      "prompt": "Line 5 sets b[1] = 8. What does line 6 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`[7 8 9] [7 8 9]`"
+       },
+       {
+        "id": "b",
+        "text": "`[7 2 9] [7 8 9]`",
+        "whyNot": "The append did not move b, so `b[1]` is still the same cell as `a[1]`."
+       },
+       {
+        "id": "c",
+        "text": "`[7 2 3] [7 8 9]`",
+        "whyNot": "That is the `a[:2:2]` result. Here the append wrote into a's array, so `a[2]` is 9."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "With no capacity limit, b never left a's array: every write through b, before and after the append, shows up in a."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t02",
+    "check": {
+     "mode": "run",
+     "stdout": "[7 2 3] [7 8 9]\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t02/two-index",
+    "check": {
+     "mode": "run",
+     "stdout": "[7 8 9] [7 8 9]\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T03",
+  "title": "Typed nil in an error",
+  "summary": "Follow a nil pointer as it becomes an error interface, and see what err == nil actually compares.",
+  "cardIds": [
+   "go.semantics.031",
+   "go.semantics.032"
+  ],
+  "conceptId": "interfaces.nil",
+  "primaryLessonId": "interfaces.nil",
+  "relatedLessonIds": [
+   "errors.custom-type",
+   "interfaces.empty"
+  ],
+  "code": [
+   "type MyError struct{}",
+   "",
+   "func (*MyError) Error() string { return \"failed\" }",
+   "",
+   "func find(ok bool) error {",
+   "    var e *MyError",
+   "    if !ok {",
+   "        e = &MyError{}",
+   "    }",
+   "    return e",
+   "}",
+   "",
+   "func main() {",
+   "    err := find(true)",
+   "    fmt.Printf(\"%T %v\\n\", err, err == nil)",
+   "}"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "return e",
+    "steps": [
+     {
+      "line": 6,
+      "note": "`find(true)` runs: the success path. e is a `*MyError` with its zero value, nil. ok is true, so line 8 will not run.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables in find",
+        "summary": "ok is a bool holding true. e is a *MyError holding nil.",
+        "columns": [
+         "",
+         "type",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "ok",
+          "values": [
+           "bool",
+           "true"
+          ]
+         },
+         {
+          "label": "e",
+          "values": [
+           "*MyError",
+           "nil"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 10,
+      "note": "`return e` converts e to the result type, error. The interface value records e's type, `*MyError`, and its value, nil.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Result of find",
+        "summary": "The returned error has dynamic type *MyError and dynamic value nil.",
+        "columns": [
+         "",
+         "dynamic type",
+         "dynamic value"
+        ],
+        "rows": [
+         {
+          "label": "result",
+          "values": [
+           "*MyError",
+           "nil"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 14,
+      "note": "err holds that interface value unchanged.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "err",
+        "summary": "err has dynamic type *MyError and dynamic value nil.",
+        "columns": [
+         "",
+         "dynamic type",
+         "dynamic value"
+        ],
+        "rows": [
+         {
+          "label": "err",
+          "values": [
+           "*MyError",
+           "nil"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 15,
+      "note": "`err == nil` compares err with the nil interface, which has no dynamic type. err has one, so the result is false, and `%T` prints that type. The program prints `*main.MyError false`.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "err versus a nil error",
+        "summary": "err has dynamic type *MyError and value nil. A nil error has no dynamic type and no value. They differ, so err == nil is false.",
+        "columns": [
+         "",
+         "dynamic type",
+         "dynamic value"
+        ],
+        "rows": [
+         {
+          "label": "err",
+          "values": [
+           "*MyError",
+           "nil"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "nil error",
+          "values": [
+           "none",
+           "none"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: *main.MyError false.",
+        "items": [
+         {
+          "text": "*main.MyError false"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "What does return e hand back to main?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "An error whose dynamic type is `*MyError` and whose dynamic value is nil"
+       },
+       {
+        "id": "b",
+        "text": "A nil error: no dynamic type and no value",
+        "whyNot": "Converting a pointer to an interface records its type even when the pointer is nil. Only a nil interface, such as a literal `nil` returned as error, has no dynamic type."
+       },
+       {
+        "id": "c",
+        "text": "A pointer to a new MyError",
+        "whyNot": "Line 8 runs only when ok is false. Here ok is true, so e is still nil."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "An interface value holds a dynamic type and a dynamic value. `return e` produces (`*MyError`, nil): the pointer inside is nil, the interface is not."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "What does line 15 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`*main.MyError false`"
+       },
+       {
+        "id": "b",
+        "text": "`<nil> true`",
+        "whyNot": "That is what a nil interface prints. err carries the dynamic type `*MyError`, so `%T` names it and `err == nil` is false."
+       },
+       {
+        "id": "c",
+        "text": "Nothing: it panics on the nil pointer",
+        "whyNot": "Neither `%T` nor `== nil` dereferences the pointer. They only look at the interface's type and value."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "`err == nil` is true only when the interface has no dynamic type. err has type `*MyError`, so the comparison is false even though the pointer inside is nil."
+     },
+     {
+      "id": "c3",
+      "afterStep": 3,
+      "prompt": "How should find report success so that callers see err == nil?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Write `return nil` on the success path"
+       },
+       {
+        "id": "b",
+        "text": "Keep `return e`; e is already nil",
+        "whyNot": "e is nil, but converting it to error records `*MyError`, so the interface is not nil."
+       },
+       {
+        "id": "c",
+        "text": "Have callers compare err with `(*MyError)(nil)`",
+        "whyNot": "That works for one concrete type only and breaks the `err != nil` check every caller relies on. The function should return a nil interface."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Callers test `err != nil`. Return a literal `nil` on success, and return a concrete error value only when something actually failed."
+     }
+    ]
+   },
+   {
+    "id": "actual-nil",
+    "label": "return nil",
+    "code": [
+     "type MyError struct{}",
+     "",
+     "func (*MyError) Error() string { return \"failed\" }",
+     "",
+     "func find(ok bool) error {",
+     "    if !ok {",
+     "        return &MyError{}",
+     "    }",
+     "    return nil",
+     "}",
+     "",
+     "func main() {",
+     "    err := find(true)",
+     "    fmt.Printf(\"%T %v\\n\", err, err == nil)",
+     "}"
+    ],
+    "steps": [
+     {
+      "line": 6,
+      "note": "`find(true)` runs. ok is true, so the error branch on line 7 is skipped.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables in find",
+        "summary": "ok is a bool holding true.",
+        "columns": [
+         "",
+         "type",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "ok",
+          "values": [
+           "bool",
+           "true"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 9,
+      "note": "`return nil` converts the untyped nil to error: the nil interface, with no dynamic type and no dynamic value.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Result of find",
+        "summary": "The returned error has no dynamic type and no dynamic value: it is the nil interface.",
+        "columns": [
+         "",
+         "dynamic type",
+         "dynamic value"
+        ],
+        "rows": [
+         {
+          "label": "result",
+          "values": [
+           "none",
+           "none"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 13,
+      "note": "err holds the nil interface.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "err",
+        "summary": "err has no dynamic type and no dynamic value.",
+        "columns": [
+         "",
+         "dynamic type",
+         "dynamic value"
+        ],
+        "rows": [
+         {
+          "label": "err",
+          "values": [
+           "none",
+           "none"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 14,
+      "note": "err is the nil interface: `%T` prints `<nil>` and `err == nil` is true. The program prints `<nil> true`.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "err versus a nil error",
+        "summary": "err and a nil error both have no dynamic type and no value, so err == nil is true.",
+        "columns": [
+         "",
+         "dynamic type",
+         "dynamic value"
+        ],
+        "rows": [
+         {
+          "label": "err",
+          "values": [
+           "none",
+           "none"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "nil error",
+          "values": [
+           "none",
+           "none"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: <nil> true.",
+        "items": [
+         {
+          "text": "<nil> true"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "What does return nil hand back to main?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "A nil error: no dynamic type and no value"
+       },
+       {
+        "id": "b",
+        "text": "An error whose dynamic type is `*MyError` and whose value is nil",
+        "whyNot": "No `*MyError` value is involved: the literal nil converted to error is the nil interface."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Returning `nil` from a function whose result type is error yields that interface's zero value: no dynamic type, no value."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "What does line 14 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`<nil> true`"
+       },
+       {
+        "id": "b",
+        "text": "`*main.MyError false`",
+        "whyNot": "That is the typed-nil result of returning a nil `*MyError` variable. Here no concrete type was ever stored."
+       },
+       {
+        "id": "c",
+        "text": "`<nil> false`",
+        "whyNot": "`%T` prints `<nil>` only for a nil interface, and a nil interface compares equal to nil."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "With no dynamic type, err is the nil interface: `%T` prints `<nil>` and `err == nil` is true."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t03",
+    "check": {
+     "mode": "run",
+     "stdout": "*main.MyError false\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t03/actual-nil",
+    "check": {
+     "mode": "run",
+     "stdout": "<nil> true\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T04",
+  "title": "Defer stack",
+  "summary": "Watch what each defer statement saves when it runs, then unwind the stack as f returns.",
+  "cardIds": [
+   "go.semantics.041",
+   "go.semantics.042",
+   "go.semantics.043",
+   "go.semantics.044"
+  ],
+  "conceptId": "control.defer-arguments",
+  "primaryLessonId": "core.defer-stack",
+  "relatedLessonIds": [
+   "core.named-results",
+   "errors.defer",
+   "structs.closures"
+  ],
+  "code": [
+   "func f() (n int) {",
+   "    x := 1",
+   "    defer fmt.Println(\"arg:\", x)",
+   "    defer func() { fmt.Println(\"closure:\", x) }()",
+   "    defer func() { n *= 10 }()",
+   "    x = 2",
+   "    return x",
+   "}",
+   "",
+   "func main() {",
+   "    fmt.Println(\"f:\", f())",
+   "}"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "Named result",
+    "steps": [
+     {
+      "line": 2,
+      "note": "x is 1. n is f's named result; it starts at 0.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1 and the named result n is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "The defer statement runs now: it evaluates `fmt.Println` and its arguments, `\"arg:\"` and the current x, 1, and pushes the call. Only the call waits.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1 and n is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "One deferred call: fmt.Println(\"arg:\", 1), with x already evaluated as 1.",
+        "items": [
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1",
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "This defer pushes a closure. It has no arguments to save; it will read x when it runs.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1 and n is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Top: a closure that prints x when it runs. Below: fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs",
+          "highlight": true
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "A third closure goes on top. It refers to n, the named result.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1 and n is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Top: func() { n *= 10 }. Then the closure that prints x. Bottom: fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "func() { n *= 10 }",
+          "note": "can change the named result n",
+          "highlight": true
+         },
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "x becomes 2. The argument saved by the first defer stays 1.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is now 2 and n is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "2"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "The stack is unchanged: n *= 10 on top, then the closure, then fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "func() { n *= 10 }",
+          "note": "can change the named result n"
+         },
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "`return x` assigns 2 to the named result n. Before f actually returns, its deferred calls run, last pushed first.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 2 and return x has set n to 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "2"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "2"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Three deferred calls wait, n *= 10 on top.",
+        "items": [
+         {
+          "text": "func() { n *= 10 }",
+          "note": "can change the named result n"
+         },
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "The top closure runs: n becomes 20.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 2 and n is now 20.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "2"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "20"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Two deferred calls remain: the closure that prints x, then fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "The closure runs and reads x now: it prints `closure: 2`.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 2 and n is 20.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "2"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "20"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "One deferred call remains: fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: closure: 2.",
+        "items": [
+         {
+          "text": "closure: 2"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "The first deferred call runs with the argument saved at line 3: it prints `arg: 1`. The stack is empty, and f returns n.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 2 and n is 20. The defer stack is empty.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "2"
+          ]
+         },
+         {
+          "label": "n",
+          "values": [
+           "20"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: closure: 2 / arg: 1.",
+        "items": [
+         {
+          "text": "closure: 2"
+         },
+         {
+          "text": "arg: 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 11,
+      "note": "main receives 20 and prints `f: 20`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: closure: 2 / arg: 1 / f: 20.",
+        "items": [
+         {
+          "text": "closure: 2"
+         },
+         {
+          "text": "arg: 1"
+         },
+         {
+          "text": "f: 20"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "What does the defer statement on line 3 push onto the defer stack?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "The call `fmt.Println(\"arg:\", 1)`, with x already evaluated"
+       },
+       {
+        "id": "b",
+        "text": "`fmt.Println` with a reference to x, read when the call runs",
+        "whyNot": "Only a closure reads x later. A deferred call's arguments are evaluated when the defer statement executes, and x is 1 at that moment."
+       },
+       {
+        "id": "c",
+        "text": "Nothing yet: defer acts only when f returns",
+        "whyNot": "The defer statement itself runs at line 3: it evaluates the function value and its arguments and pushes the call. Only the call waits."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Deferred arguments are evaluated immediately. Whatever happens to x later, this call prints `arg: 1`."
+     },
+     {
+      "id": "c2",
+      "afterStep": 4,
+      "prompt": "f now executes return x. Put these events in the order they happen.",
+      "kind": "order",
+      "tokens": [
+       {
+        "id": "r",
+        "text": "n = 2 (return x)"
+       },
+       {
+        "id": "m",
+        "text": "n *= 10"
+       },
+       {
+        "id": "c",
+        "text": "closure prints x"
+       },
+       {
+        "id": "a",
+        "text": "Println(\"arg:\", 1)"
+       },
+       {
+        "id": "p",
+        "text": "main prints f()"
+       }
+      ],
+      "constraints": [
+       {
+        "before": "r",
+        "after": "m",
+        "reason": "return x sets the result first; the deferred calls run after that, before f returns."
+       },
+       {
+        "before": "m",
+        "after": "c",
+        "reason": "Deferred calls run last in, first out: the closure from line 5 was pushed last, so it runs first."
+       },
+       {
+        "before": "c",
+        "after": "a",
+        "reason": "The closure from line 4 was pushed after the call from line 3, so it runs before it."
+       },
+       {
+        "before": "a",
+        "after": "p",
+        "reason": "f returns to main only after every deferred call has run."
+       }
+      ],
+      "explanation": "The return statement sets the result, then the defer stack unwinds from the top: line 5, line 4, line 3. Only then does main get the value."
+     },
+     {
+      "id": "c3",
+      "afterStep": 5,
+      "prompt": "return x has set n to 2. What will main receive from f()?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "20"
+       },
+       {
+        "id": "b",
+        "text": "2",
+        "whyNot": "n is a named result, and the deferred `n *= 10` runs after `return x` set it and before f hands it back."
+       },
+       {
+        "id": "c",
+        "text": "10",
+        "whyNot": "`n *= 10` multiplies the value return stored, 2; it does not start from 0."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A deferred closure can read and change named results after the return statement has assigned them. main gets n after all deferred calls: 20."
+     },
+     {
+      "id": "c4",
+      "afterStep": 6,
+      "prompt": "What does the closure pushed at line 4 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`closure: 2`"
+       },
+       {
+        "id": "b",
+        "text": "`closure: 1`",
+        "whyNot": "The closure saved no argument. It reads x when it runs, and line 6 has set x to 2."
+       },
+       {
+        "id": "c",
+        "text": "`closure: 20`",
+        "whyNot": "The deferred closure changed n, not x."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A closure captures the variable x, not its value at line 4, so it sees the latest assignment: 2."
+     }
+    ]
+   },
+   {
+    "id": "unnamed",
+    "label": "Unnamed result",
+    "code": [
+     "func f() int {",
+     "    x := 1",
+     "    defer fmt.Println(\"arg:\", x)",
+     "    defer func() { fmt.Println(\"closure:\", x) }()",
+     "    defer func() { x *= 10 }()",
+     "    x = 2",
+     "    return x",
+     "}",
+     "",
+     "func main() {",
+     "    fmt.Println(\"f:\", f())",
+     "}"
+    ],
+    "steps": [
+     {
+      "line": 2,
+      "note": "x is 1. f's result has no name, so no code inside f can refer to it.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1. The unnamed result is not set yet.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "result",
+          "values": [
+           "not set"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "The defer statement evaluates `fmt.Println` and its arguments now, with x = 1, and pushes the call.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "result",
+          "values": [
+           "not set"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "One deferred call: fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1",
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "This defer pushes a closure that will read x when it runs.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "result",
+          "values": [
+           "not set"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Top: a closure that prints x. Below: fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs",
+          "highlight": true
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "A third closure goes on top. It changes x; it cannot reach the unnamed result.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "result",
+          "values": [
+           "not set"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Top: func() { x *= 10 }. Then the closure that prints x. Bottom: fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "func() { x *= 10 }",
+          "note": "changes x, not the result",
+          "highlight": true
+         },
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "x becomes 2. The argument saved by the first defer stays 1.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is now 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "2"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "result",
+          "values": [
+           "not set"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "The stack is unchanged.",
+        "items": [
+         {
+          "text": "func() { x *= 10 }",
+          "note": "changes x, not the result"
+         },
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "`return x` copies 2 into f's result. The deferred calls run next, but none of them can reach that result.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 2 and the result holds a copy: 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "2"
+          ]
+         },
+         {
+          "label": "result",
+          "values": [
+           "2"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Three deferred calls wait, x *= 10 on top.",
+        "items": [
+         {
+          "text": "func() { x *= 10 }",
+          "note": "changes x, not the result"
+         },
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "The top closure runs: x becomes 20. The result keeps the 2 that return copied.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is now 20; the result is still 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "20"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "result",
+          "values": [
+           "2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "Two deferred calls remain: the closure that prints x, then fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "func() { fmt.Println(\"closure:\", x) }",
+          "note": "reads x when it runs"
+         },
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "The closure reads x now: it prints `closure: 20`.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 20 and the result is 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "20"
+          ]
+         },
+         {
+          "label": "result",
+          "values": [
+           "2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "stack",
+        "caption": "Defer stack",
+        "summary": "One deferred call remains: fmt.Println(\"arg:\", 1).",
+        "items": [
+         {
+          "text": "fmt.Println(\"arg:\", 1)",
+          "note": "argument saved at line 3: x was 1"
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: closure: 20.",
+        "items": [
+         {
+          "text": "closure: 20"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "The first deferred call prints `arg: 1` with its saved argument. The stack is empty, and f returns 2.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "x is 20 and the result is 2. The defer stack is empty.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "20"
+          ]
+         },
+         {
+          "label": "result",
+          "values": [
+           "2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: closure: 20 / arg: 1.",
+        "items": [
+         {
+          "text": "closure: 20"
+         },
+         {
+          "text": "arg: 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 11,
+      "note": "main receives 2 and prints `f: 2`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: closure: 20 / arg: 1 / f: 2.",
+        "items": [
+         {
+          "text": "closure: 20"
+         },
+         {
+          "text": "arg: 1"
+         },
+         {
+          "text": "f: 2"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 4,
+      "prompt": "f now executes return x. Put these events in the order they happen.",
+      "kind": "order",
+      "tokens": [
+       {
+        "id": "r",
+        "text": "result = 2 (return x)"
+       },
+       {
+        "id": "m",
+        "text": "x *= 10"
+       },
+       {
+        "id": "c",
+        "text": "closure prints x"
+       },
+       {
+        "id": "a",
+        "text": "Println(\"arg:\", 1)"
+       },
+       {
+        "id": "p",
+        "text": "main prints f()"
+       }
+      ],
+      "constraints": [
+       {
+        "before": "r",
+        "after": "m",
+        "reason": "return x sets the result first; the deferred calls run after that, before f returns."
+       },
+       {
+        "before": "m",
+        "after": "c",
+        "reason": "Deferred calls run last in, first out: the closure from line 5 was pushed last, so it runs first."
+       },
+       {
+        "before": "c",
+        "after": "a",
+        "reason": "The closure from line 4 was pushed after the call from line 3, so it runs before it."
+       },
+       {
+        "before": "a",
+        "after": "p",
+        "reason": "f returns to main only after every deferred call has run."
+       }
+      ],
+      "explanation": "The return statement sets the result, then the defer stack unwinds from the top: line 5, line 4, line 3. Only then does main get the value."
+     },
+     {
+      "id": "c2",
+      "afterStep": 5,
+      "prompt": "return x has copied 2 into the result. What will main receive from f()?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "2"
+       },
+       {
+        "id": "b",
+        "text": "20",
+        "whyNot": "With an unnamed result, `return x` copies x's value out. The deferred `x *= 10` changes x, which is no longer connected to the result."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Only named results can be changed by deferred functions. Here the 2 copied by return is final."
+     },
+     {
+      "id": "c3",
+      "afterStep": 6,
+      "prompt": "What does the closure pushed at line 4 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`closure: 20`"
+       },
+       {
+        "id": "b",
+        "text": "`closure: 2`",
+        "whyNot": "The closure reads x when it runs, after the deferred `x *= 10` made x 20."
+       },
+       {
+        "id": "c",
+        "text": "`closure: 1`",
+        "whyNot": "The closure saved no argument at line 4; it reads the current x."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "The closure sees x after every earlier change, including the one made by the deferred call that ran just before it."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t04",
+    "check": {
+     "mode": "run",
+     "stdout": "closure: 2\narg: 1\nf: 20\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t04/unnamed",
+    "check": {
+     "mode": "run",
+     "stdout": "closure: 20\narg: 1\nf: 2\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T05",
+  "title": "Range closures",
+  "summary": "Closures stored inside a range loop: which v does each one read? go.mod says go 1.27, so Go 1.22+ loop rules apply.",
+  "cardIds": [
+   "go.semantics.047",
+   "go.semantics.048"
+  ],
+  "conceptId": "functions.closure",
+  "primaryLessonId": "structs.closures",
+  "relatedLessonIds": [
+   "collections.function-values",
+   "modules.tools-toolchain"
+  ],
+  "code": [
+   "var out []func() int",
+   "for _, v := range []int{1, 2} {",
+   "    out = append(out, func() int { return v })",
+   "}",
+   "fmt.Println(out[0](), out[1]())"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": ":= (Go 1.22+)",
+    "steps": [
+     {
+      "line": 1,
+      "note": "out is an empty slice of functions. This module's go.mod says go 1.27, so Go 1.22+ loop semantics apply.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "out is empty: length 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "out",
+          "values": [
+           "empty, len 0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "Iteration 1 declares its own v and sets it to 1.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "Iteration 1 has its own v, holding 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v (iteration 1)",
+          "values": [
+           "1"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "The closure appended as `out[0]` captures iteration 1's v. Nothing calls it yet.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "Iteration 1's v holds 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v (iteration 1)",
+          "values": [
+           "1"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "out[0] reads iteration 1's v.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v (iteration 1)"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "Iteration 2 declares a new v and sets it to 2. Iteration 1's v still holds 1.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "Two separate variables: iteration 1's v holds 1, iteration 2's v holds 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v (iteration 1)",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "v (iteration 2)",
+          "values": [
+           "2"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "out[0] reads iteration 1's v.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v (iteration 1)"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "`out[1]` captures iteration 2's v.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "Iteration 1's v holds 1; iteration 2's v holds 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v (iteration 1)",
+          "values": [
+           "1"
+          ]
+         },
+         {
+          "label": "v (iteration 2)",
+          "values": [
+           "2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "out[0] reads iteration 1's v; out[1] reads iteration 2's v.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v (iteration 1)"
+          ]
+         },
+         {
+          "label": "out[1]",
+          "values": [
+           "v (iteration 2)"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "Each closure reads its own variable: the program prints `1 2`.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "out[0] returns 1 from iteration 1's v; out[1] returns 2 from iteration 2's v.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v (iteration 1) = 1"
+          ]
+         },
+         {
+          "label": "out[1]",
+          "values": [
+           "v (iteration 2) = 2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 1 2.",
+        "items": [
+         {
+          "text": "1 2"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "go.mod says go 1.27. How many v variables does this loop create?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Two: each iteration declares its own v"
+       },
+       {
+        "id": "b",
+        "text": "One, reused by both iterations",
+        "whyNot": "That was the rule before Go 1.22. In a module with go 1.22 or later, a variable the loop declares with := is new in every iteration."
+       },
+       {
+        "id": "c",
+        "text": "Three: one per iteration plus one outside the loop",
+        "whyNot": "Nothing declares v outside this loop. The := in the range clause is its only declaration, made afresh in each iteration."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Since Go 1.22, each iteration of a for or range loop has its own copy of the variables the loop declares with :=. The go line in go.mod selects these semantics."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "Iteration 2 comes next. What will out[0]() return when line 5 calls it?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "1"
+       },
+       {
+        "id": "b",
+        "text": "2",
+        "whyNot": "`out[0]` captured iteration 1's v. Iteration 2 writes 2 into a different variable, so nothing overwrites the 1."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A closure captures a variable, not a value. out[0]'s variable is iteration 1's v, and only iteration 1 ever assigned it."
+     },
+     {
+      "id": "c3",
+      "afterStep": 5,
+      "prompt": "Which change would make line 5 print 2 2?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Declare `var v int` before the loop and range with `=` instead of `:=`"
+       },
+       {
+        "id": "b",
+        "text": "Change the go line in go.mod to go 1.21"
+       },
+       {
+        "id": "c",
+        "text": "Range over `[]int{2, 1}` instead",
+        "whyNot": "The closures would print 2 1: each still reads its own iteration's v."
+       }
+      ],
+      "correct": [
+       "a",
+       "b"
+      ],
+      "explanation": "Both bring back a single shared v. Assignment with = reuses a variable declared outside the loop in any Go version (the other input of this trace), and a go 1.21 or earlier module keeps the old shared-variable semantics for := loops."
+     }
+    ]
+   },
+   {
+    "id": "assign",
+    "label": "= outer v",
+    "code": [
+     "var out []func() int",
+     "var v int",
+     "for _, v = range []int{1, 2} {",
+     "    out = append(out, func() int { return v })",
+     "}",
+     "fmt.Println(out[0](), out[1]())"
+    ],
+    "steps": [
+     {
+      "line": 2,
+      "note": "v is declared once, before the loop, and holds 0.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "One variable v, holding 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "Iteration 1 assigns 1 to that same v.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "The single v now holds 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "1"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "`out[0]` captures v, the only v there is.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "v holds 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "1"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "out[0] reads the single v.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "Iteration 2 assigns 2 to the same v.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "The single v now holds 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "2"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "out[0] reads the single v, which now holds 2.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "`out[1]` captures the same v.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop variables",
+        "summary": "v holds 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "out[0] and out[1] both read the single v.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v"
+          ]
+         },
+         {
+          "label": "out[1]",
+          "values": [
+           "v"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "Both closures read v, which holds 2: the program prints `2 2`.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Stored closures",
+        "summary": "Both closures read the single v, which holds 2.",
+        "columns": [
+         "",
+         "reads"
+        ],
+        "rows": [
+         {
+          "label": "out[0]",
+          "values": [
+           "v = 2"
+          ]
+         },
+         {
+          "label": "out[1]",
+          "values": [
+           "v = 2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 2 2.",
+        "items": [
+         {
+          "text": "2 2"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 2,
+      "prompt": "Iteration 2 assigns the next value. Which variable receives 2?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "The same v that out[0] reads"
+       },
+       {
+        "id": "b",
+        "text": "A fresh v for iteration 2, as in Go 1.22+",
+        "whyNot": "The per-iteration rule covers variables the loop declares with :=. Here the range assigns with = to a v declared outside the loop, so there is only one v."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "`for _, v = range` assigns to an existing variable. Every iteration writes the same v, whatever the module's Go version."
+     },
+     {
+      "id": "c2",
+      "afterStep": 4,
+      "prompt": "What does line 6 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`2 2`"
+       },
+       {
+        "id": "b",
+        "text": "`1 2`",
+        "whyNot": "That needs two variables. Both closures captured the one v, which holds 2 after the last iteration."
+       },
+       {
+        "id": "c",
+        "text": "`0 0`",
+        "whyNot": "The closures read v when they are called, after the loop has assigned 1 and then 2."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Both closures share one variable and run after the loop, so both see its final value, 2."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t05",
+    "check": {
+     "mode": "run",
+     "stdout": "1 2\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t05/assign",
+    "check": {
+     "mode": "run",
+     "stdout": "2 2\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T06",
+  "title": "Map lookup",
+  "summary": "Look up a present key and a missing one, update a struct stored in a map, and see which operations change the map.",
+  "cardIds": [
+   "go.semantics.025",
+   "go.semantics.026",
+   "go.semantics.028"
+  ],
+  "conceptId": "maps.comma-ok",
+  "primaryLessonId": "collections.map-ok",
+  "relatedLessonIds": [
+   "collections.map-zero-value",
+   "collections.make-and-new"
+  ],
+  "code": [
+   "type V struct{ N int }",
+   "m := map[string]V{\"a\": {}}",
+   "v, ok := m[\"a\"]",
+   "w, okB := m[\"b\"]",
+   "v.N++",
+   "m[\"a\"] = v",
+   "fmt.Println(m[\"a\"].N, ok, w.N, okB, len(m))"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "Struct values",
+    "steps": [
+     {
+      "line": 2,
+      "note": "m has one entry: key \"a\" holding a zero V.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m holds one entry: key \"a\" with value {N:0}. len(m) is 1.",
+        "columns": [
+         "key",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "\"a\"",
+          "values": [
+           "{N:0}"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "\"a\" is present: v gets a copy of the element, and ok is true.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m holds one entry: \"a\" → {N:0}.",
+        "columns": [
+         "key",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "\"a\"",
+          "values": [
+           "{N:0}"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Locals",
+        "summary": "v is a copy, {N:0}; ok is true.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "{N:0}"
+          ]
+         },
+         {
+          "label": "ok",
+          "values": [
+           "true"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "\"b\" is absent: w gets the zero V and okB is false. The lookup does not add \"b\"; m still has one entry.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m still holds one entry: \"a\" → {N:0}. len(m) is 1.",
+        "columns": [
+         "key",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "\"a\"",
+          "values": [
+           "{N:0}"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Locals",
+        "summary": "v is {N:0}, ok is true, w is the zero V {N:0}, okB is false.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "{N:0}"
+          ]
+         },
+         {
+          "label": "ok",
+          "values": [
+           "true"
+          ]
+         },
+         {
+          "label": "w",
+          "values": [
+           "{N:0}"
+          ]
+         },
+         {
+          "label": "okB",
+          "values": [
+           "false"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "`v.N++` changes v only. v is a copy, so `m[\"a\"]` is still {N:0}.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m still maps \"a\" to {N:0}.",
+        "columns": [
+         "key",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "\"a\"",
+          "values": [
+           "{N:0}"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Locals",
+        "summary": "v is now {N:1}; the map element is unchanged.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "{N:1}"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "ok",
+          "values": [
+           "true"
+          ]
+         },
+         {
+          "label": "w",
+          "values": [
+           "{N:0}"
+          ]
+         },
+         {
+          "label": "okB",
+          "values": [
+           "false"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "Storing v back replaces the element: `m[\"a\"]` is now {N:1}.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m maps \"a\" to {N:1}. len(m) is still 1.",
+        "columns": [
+         "key",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "\"a\"",
+          "values": [
+           "{N:1}"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Locals",
+        "summary": "v is {N:1}, ok is true, w is {N:0}, okB is false.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "{N:1}"
+          ]
+         },
+         {
+          "label": "ok",
+          "values": [
+           "true"
+          ]
+         },
+         {
+          "label": "w",
+          "values": [
+           "{N:0}"
+          ]
+         },
+         {
+          "label": "okB",
+          "values": [
+           "false"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "The program prints `1 true 0 false 1`.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m maps \"a\" to {N:1}; len(m) is 1.",
+        "columns": [
+         "key",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "\"a\"",
+          "values": [
+           "{N:1}"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 1 true 0 false 1.",
+        "items": [
+         {
+          "text": "1 true 0 false 1"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 1,
+      "prompt": "Line 4 looks up the missing key \"b\". What happens?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "w is {N:0}, okB is false, and m still has 1 entry"
+       },
+       {
+        "id": "b",
+        "text": "w is {N:0}, okB is false, and m now has 2 entries",
+        "whyNot": "A lookup never inserts a key. Only an assignment such as `m[\"b\"] = w` adds one."
+       },
+       {
+        "id": "c",
+        "text": "w is {N:0} and okB is true, because a value came back",
+        "whyNot": "ok reports whether the key is present, not whether a value was returned. \"a\" also holds a zero V, and its ok was true."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A missing key yields the zero value of the element type. Only the comma-ok result tells a stored zero from an absent key, and reading never changes the map."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "Line 5 runs v.N++. What is m[\"a\"].N right after it?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "0: v is a copy of the element"
+       },
+       {
+        "id": "b",
+        "text": "1: v is the element stored in the map",
+        "whyNot": "Indexing a map returns a copy of the value. v is a separate struct until line 6 stores it back."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "`m[\"a\"]` copied the struct into v. Changing v leaves the map alone; line 6 writes the new value back."
+     },
+     {
+      "id": "c3",
+      "afterStep": 3,
+      "prompt": "Why not replace lines 3, 5 and 6 with m[\"a\"].N++?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "It does not compile: a map element is not addressable"
+       },
+       {
+        "id": "b",
+        "text": "It compiles but changes only a temporary copy",
+        "whyNot": "Go rejects it at compile time: cannot assign to struct field `m[\"a\"].N` in map. Nothing silently changes a copy."
+       },
+       {
+        "id": "c",
+        "text": "It panics at run time",
+        "whyNot": "It never runs: the compiler rejects assignments to a field of a map element."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A map index expression is not addressable, so its fields cannot be assigned. Read the struct, change it and store it back, or keep pointers in the map when shared mutation is the design."
+     }
+    ]
+   },
+   {
+    "id": "nil-map",
+    "label": "nil map",
+    "code": [
+     "var m map[string]int",
+     "v, ok := m[\"a\"]",
+     "fmt.Println(v, ok, len(m))",
+     "m[\"a\"] = 1"
+    ],
+    "steps": [
+     {
+      "line": 1,
+      "note": "m is a nil map: there is no map to hold entries.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m is nil and has length 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "m",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "len(m)",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "Reading a nil map acts like reading an empty map: v is 0 and ok is false.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "m",
+        "summary": "m is still nil.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "m",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "len(m)",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Locals",
+        "summary": "v is 0 and ok is false.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "0"
+          ]
+         },
+         {
+          "label": "ok",
+          "values": [
+           "false"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "The program prints `0 false 0`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 0 false 0.",
+        "items": [
+         {
+          "text": "0 false 0"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "Assigning to an entry of a nil map panics with `assignment to entry in nil map`. Nothing after this line runs.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program printed 0 false 0, then panicked: assignment to entry in nil map.",
+        "items": [
+         {
+          "text": "0 false 0"
+         },
+         {
+          "text": "panic: assignment to entry in nil map",
+          "note": "run-time panic",
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "What does m[\"a\"] give when m is a nil map?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "0 and false"
+       },
+       {
+        "id": "b",
+        "text": "It panics, because m is nil",
+        "whyNot": "Reads from a nil map are allowed; they behave like reads from an empty map."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A nil map has no entries, so every key is missing: the zero value and false."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "What happens at m[\"a\"] = 1?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "It panics: assignment to entry in nil map"
+       },
+       {
+        "id": "b",
+        "text": "Go creates a map for m and stores the entry",
+        "whyNot": "Nothing allocates a map implicitly. Create it first with make or a map literal."
+       },
+       {
+        "id": "c",
+        "text": "The write is silently ignored",
+        "whyNot": "Writing to a nil map is a run-time panic, not a no-op."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "A nil map can be read but not written. Initialise it with `make(map[string]int)` or a literal before the first assignment."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t06",
+    "check": {
+     "mode": "run",
+     "stdout": "1 true 0 false 1\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t06/nil-map",
+    "check": {
+     "mode": "panic",
+     "match": "assignment to entry in nil map",
+     "stdout": "0 false 0\n"
+    }
+   },
+   {
+    "dir": "t06/direct",
+    "check": {
+     "mode": "compile-error",
+     "category": "unaddressable",
+     "match": "cannot assign to struct field m\\[\"a\"\\]\\.N in map"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T07",
+  "title": "Channel close and drain",
+  "summary": "A buffered channel is closed with values still inside. Follow each receive, and the range loop, until it is drained.",
+  "cardIds": [
+   "go.semantics.072",
+   "go.semantics.073",
+   "go.semantics.074",
+   "go.semantics.075"
+  ],
+  "conceptId": "concurrency.channel-close",
+  "primaryLessonId": "concurrency.channel-close",
+  "relatedLessonIds": [
+   "concurrency.range-and-close",
+   "concurrency.buffered"
+  ],
+  "code": [
+   "ch := make(chan int, 2)",
+   "ch <- 7",
+   "ch <- 8",
+   "close(ch)",
+   "a, ok1 := <-ch",
+   "for v := range ch {",
+   "    fmt.Println(\"range:\", v)",
+   "}",
+   "b, ok2 := <-ch",
+   "fmt.Println(a, ok1, b, ok2)"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "Close and drain",
+    "steps": [
+     {
+      "line": 1,
+      "note": "ch has a buffer of 2 and is open. Nothing is queued yet.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "ch",
+        "summary": "ch is open with an empty buffer of capacity 2.",
+        "columns": [
+         "",
+         "buffer",
+         "closed"
+        ],
+        "rows": [
+         {
+          "label": "ch",
+          "values": [
+           "empty (capacity 2)",
+           "no"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "7 is queued. The send does not wait, because the buffer has room.",
+      "state": [
+       {
+        "kind": "queue",
+        "caption": "ch",
+        "summary": "ch is open; its buffer holds 7, with one free slot.",
+        "items": [
+         {
+          "text": "7"
+         }
+        ],
+        "capacity": 2,
+        "closed": false
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "8 joins the queue. The buffer is full.",
+      "state": [
+       {
+        "kind": "queue",
+        "caption": "ch",
+        "summary": "ch is open; its buffer holds 7 then 8 and is full.",
+        "items": [
+         {
+          "text": "7"
+         },
+         {
+          "text": "8"
+         }
+        ],
+        "capacity": 2,
+        "closed": false
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "`close` marks ch closed. The queued 7 and 8 stay in the buffer.",
+      "state": [
+       {
+        "kind": "queue",
+        "caption": "ch",
+        "summary": "ch is closed; its buffer still holds 7 then 8.",
+        "items": [
+         {
+          "text": "7"
+         },
+         {
+          "text": "8"
+         }
+        ],
+        "capacity": 2,
+        "closed": true
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "The receive takes the first queued value: a is 7, ok1 is true. 8 is still queued.",
+      "state": [
+       {
+        "kind": "queue",
+        "caption": "ch",
+        "summary": "ch is closed; its buffer holds 8.",
+        "items": [
+         {
+          "text": "8"
+         }
+        ],
+        "capacity": 2,
+        "closed": true
+       },
+       {
+        "kind": "table",
+        "caption": "Received",
+        "summary": "a is 7 and ok1 is true.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "a",
+          "values": [
+           "7"
+          ]
+         },
+         {
+          "label": "ok1",
+          "values": [
+           "true"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "range receives 8 and prints `range: 8`. The buffer is now empty, and ch is still closed.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "ch",
+        "summary": "ch is closed and its buffer is empty.",
+        "columns": [
+         "",
+         "buffer",
+         "closed"
+        ],
+        "rows": [
+         {
+          "label": "ch",
+          "values": [
+           "empty (capacity 2)",
+           "yes"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: range: 8.",
+        "items": [
+         {
+          "text": "range: 8"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "The next receive finds ch closed and empty, so the range loop ends without running its body again.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "ch",
+        "summary": "ch is closed and its buffer is empty: the range loop is over.",
+        "columns": [
+         "",
+         "buffer",
+         "closed"
+        ],
+        "rows": [
+         {
+          "label": "ch",
+          "values": [
+           "empty (capacity 2)",
+           "yes"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 9,
+      "note": "A receive from a closed, drained channel returns at once: b is 0 and ok2 is false.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "ch",
+        "summary": "ch is closed and empty.",
+        "columns": [
+         "",
+         "buffer",
+         "closed"
+        ],
+        "rows": [
+         {
+          "label": "ch",
+          "values": [
+           "empty (capacity 2)",
+           "yes"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Received",
+        "summary": "a is 7, ok1 is true, b is 0, ok2 is false.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "a",
+          "values": [
+           "7"
+          ]
+         },
+         {
+          "label": "ok1",
+          "values": [
+           "true"
+          ]
+         },
+         {
+          "label": "b",
+          "values": [
+           "0"
+          ]
+         },
+         {
+          "label": "ok2",
+          "values": [
+           "false"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 10,
+      "note": "The program prints `7 true 0 false`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: range: 8 / 7 true 0 false.",
+        "items": [
+         {
+          "text": "range: 8"
+         },
+         {
+          "text": "7 true 0 false"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 3,
+      "prompt": "ch is closed with 7 and 8 queued. What do a and ok1 get on line 5?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "7 and true"
+       },
+       {
+        "id": "b",
+        "text": "0 and false",
+        "whyNot": "Closing does not discard buffered values. Receives deliver them first, with ok true."
+       },
+       {
+        "id": "c",
+        "text": "It panics, because ch is closed",
+        "whyNot": "Receiving from a closed channel is always allowed. Only sending on it, or closing it again, panics."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "`close` only says that no more values will be sent. Values already in the buffer are still delivered, in order, with ok true."
+     },
+     {
+      "id": "c2",
+      "afterStep": 5,
+      "prompt": "The buffer is empty now. What does the range loop do next?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "It ends: ch is closed and drained"
+       },
+       {
+        "id": "b",
+        "text": "It waits for another value",
+        "whyNot": "That is what range does on an open channel. A closed, empty channel can never deliver again, so the loop stops."
+       },
+       {
+        "id": "c",
+        "text": "It runs its body once more with v = 0",
+        "whyNot": "range stops at the receive that reports the channel closed; it never passes that zero value to the body."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "range over a channel keeps receiving until the channel is closed and its buffer is empty, then exits."
+     },
+     {
+      "id": "c3",
+      "afterStep": 6,
+      "prompt": "What do b and ok2 get on line 9?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "0 and false"
+       },
+       {
+        "id": "b",
+        "text": "8 and true",
+        "whyNot": "The range loop already received 8. Each value is delivered only once."
+       },
+       {
+        "id": "c",
+        "text": "Nothing: the receive blocks forever",
+        "whyNot": "A receive from a closed channel never blocks. Once the buffer is empty, it returns the zero value and false immediately."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "After close and drain, every receive completes at once with the zero value and ok false. That is how a receiver tells \"closed\" from a real 0."
+     },
+     {
+      "id": "c4",
+      "afterStep": 7,
+      "prompt": "Which of these is still safe to do with ch now?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Receive again: it returns 0 and false"
+       },
+       {
+        "id": "b",
+        "text": "`ch <- 9`, since the buffer has room",
+        "whyNot": "Sending on a closed channel panics, however much buffer space is free."
+       },
+       {
+        "id": "c",
+        "text": "`close(ch)` again, to be sure",
+        "whyNot": "Closing an already closed channel panics."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "After close, only receives are valid. Close a channel once, on the sending side, after the last send."
+     }
+    ]
+   },
+   {
+    "id": "send-after-close",
+    "label": "Send after close",
+    "code": [
+     "ch := make(chan int, 1)",
+     "ch <- 5",
+     "close(ch)",
+     "v, ok := <-ch",
+     "fmt.Println(v, ok)",
+     "ch <- 6"
+    ],
+    "steps": [
+     {
+      "line": 1,
+      "note": "ch has a buffer of 1 and is open.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "ch",
+        "summary": "ch is open with an empty buffer of capacity 1.",
+        "columns": [
+         "",
+         "buffer",
+         "closed"
+        ],
+        "rows": [
+         {
+          "label": "ch",
+          "values": [
+           "empty (capacity 1)",
+           "no"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 2,
+      "note": "5 is queued.",
+      "state": [
+       {
+        "kind": "queue",
+        "caption": "ch",
+        "summary": "ch is open; its buffer holds 5 and is full.",
+        "items": [
+         {
+          "text": "5"
+         }
+        ],
+        "capacity": 1,
+        "closed": false
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "ch is closed with 5 still queued.",
+      "state": [
+       {
+        "kind": "queue",
+        "caption": "ch",
+        "summary": "ch is closed; its buffer still holds 5.",
+        "items": [
+         {
+          "text": "5"
+         }
+        ],
+        "capacity": 1,
+        "closed": true
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "The receive delivers the queued 5 with ok true. The buffer has a free slot again.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "ch",
+        "summary": "ch is closed and its buffer is empty.",
+        "columns": [
+         "",
+         "buffer",
+         "closed"
+        ],
+        "rows": [
+         {
+          "label": "ch",
+          "values": [
+           "empty (capacity 1)",
+           "yes"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Received",
+        "summary": "v is 5 and ok is true.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "v",
+          "values": [
+           "5"
+          ]
+         },
+         {
+          "label": "ok",
+          "values": [
+           "true"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "The program prints `5 true`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 5 true.",
+        "items": [
+         {
+          "text": "5 true"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "Sending on a closed channel panics with `send on closed channel`. The free slot does not matter.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program printed 5 true, then panicked: send on closed channel.",
+        "items": [
+         {
+          "text": "5 true"
+         },
+         {
+          "text": "panic: send on closed channel",
+          "note": "run-time panic",
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 2,
+      "prompt": "What do v and ok get on line 4?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "5 and true"
+       },
+       {
+        "id": "b",
+        "text": "0 and false",
+        "whyNot": "The queued 5 survives close; the receive delivers it with ok true."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Closing keeps buffered values. Only after they are drained do receives report ok false."
+     },
+     {
+      "id": "c2",
+      "afterStep": 4,
+      "prompt": "The buffer has a free slot. What does ch <- 6 do?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "It panics: send on closed channel"
+       },
+       {
+        "id": "b",
+        "text": "It queues 6 in the free slot",
+        "whyNot": "Closing is permanent. A closed channel accepts no more sends, whatever its buffer holds."
+       },
+       {
+        "id": "c",
+        "text": "It blocks until someone receives",
+        "whyNot": "A send on a closed channel never waits; it panics at once."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Only the sender should close a channel, and only after its last send. A send after close is a bug, and the runtime reports it with a panic."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t07",
+    "check": {
+     "mode": "run",
+     "stdout": "range: 8\n7 true 0 false\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t07/send-after-close",
+    "check": {
+     "mode": "panic",
+     "match": "send on closed channel",
+     "stdout": "5 true\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T08",
+  "title": "Two ready select cases",
+  "summary": "Both cases of a select can proceed. See what select evaluates on entry, and which case is allowed to run.",
+  "cardIds": [
+   "go.semantics.076",
+   "go.semantics.077"
+  ],
+  "conceptId": "concurrency.select",
+  "primaryLessonId": "concurrency.select-context",
+  "relatedLessonIds": [
+   "concurrency.select-default"
+  ],
+  "code": [
+   "a := make(chan int, 1)",
+   "b := make(chan int, 1)",
+   "a <- 1",
+   "calls := 0",
+   "next := func() int { calls++; return 2 }",
+   "select {",
+   "case v := <-a:",
+   "    fmt.Println(\"received\", v)",
+   "case b <- next():",
+   "    fmt.Println(\"sent\", <-b)",
+   "}",
+   "fmt.Println(\"calls:\", calls)"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "Both ready",
+    "steps": [
+     {
+      "line": 3,
+      "note": "a holds 1 in its only slot. b is empty, with room for one value.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Channels",
+        "summary": "a holds 1 and is full. b is empty with one free slot.",
+        "columns": [
+         "",
+         "buffer"
+        ],
+        "rows": [
+         {
+          "label": "a",
+          "values": [
+           "1 (full)"
+          ]
+         },
+         {
+          "label": "b",
+          "values": [
+           "empty (1 free slot)"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "calls is 0, and next will count its calls.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Channels",
+        "summary": "a holds 1. b is empty.",
+        "columns": [
+         "",
+         "buffer"
+        ],
+        "rows": [
+         {
+          "label": "a",
+          "values": [
+           "1 (full)"
+          ]
+         },
+         {
+          "label": "b",
+          "values": [
+           "empty (1 free slot)"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "calls is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "calls",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "Entering select evaluates every case's channel and send value once, in source order: a, then b and `next()`. calls becomes 1 before any case is chosen. Both cases can now proceed: a has a value to receive and b has room for the send.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Evaluated on entry, in source order",
+        "summary": "Entering select evaluates channel a, then channel b and the send value next(), which returns 2 and sets calls to 1.",
+        "items": [
+         {
+          "text": "a",
+          "note": "channel of case 1"
+         },
+         {
+          "text": "b",
+          "note": "channel of case 2"
+         },
+         {
+          "text": "next() → 2",
+          "note": "send value of case 2; calls = 1",
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "calls is 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "calls",
+          "values": [
+           "1"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Cases",
+        "summary": "Both cases can proceed: a holds 1 to receive, and b has a free slot for the send.",
+        "columns": [
+         "",
+         "can proceed"
+        ],
+        "rows": [
+         {
+          "label": "v := <-a",
+          "values": [
+           "yes: a holds 1"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "b <- 2",
+          "values": [
+           "yes: b has a free slot"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "select picks one of the ready cases uniformly at random. This model does not pick for you: either row can happen on any run.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Possible outcomes",
+        "summary": "Either case may run. If <-a runs, the program prints received 1 and b stays empty. If the send runs, it prints sent 2 and a still holds 1.",
+        "columns": [
+         "",
+         "prints",
+         "afterwards"
+        ],
+        "rows": [
+         {
+          "label": "case <-a",
+          "values": [
+           "received 1",
+           "b stays empty"
+          ]
+         },
+         {
+          "label": "case b <- 2",
+          "values": [
+           "sent 2",
+           "a still holds 1"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "calls is 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "calls",
+          "values": [
+           "1"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 12,
+      "note": "Whichever case ran, next was called exactly once: the program ends with `calls: 1`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output, either run",
+        "summary": "First line: received 1 or sent 2, depending on the choice. Second line, always: calls: 1.",
+        "items": [
+         {
+          "text": "received 1  or  sent 2",
+          "note": "depends on the choice"
+         },
+         {
+          "text": "calls: 1",
+          "note": "always",
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 1,
+      "prompt": "The select starts. When is next() called?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Once, on entry, before a case is chosen"
+       },
+       {
+        "id": "b",
+        "text": "Only if the send case is chosen",
+        "whyNot": "select evaluates every channel operand and send value as it starts, before it chooses. `next()` runs even when `<-a` wins."
+       },
+       {
+        "id": "c",
+        "text": "Never, because the <-a case comes first",
+        "whyNot": "Case order is not priority, and the send value is evaluated whichever case runs."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "On entry, select evaluates all receive channels, send channels and send values exactly once, in source order. Side effects such as `calls++` happen whichever case runs later."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "Both cases can proceed. Which one runs?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`case v := <-a`"
+       },
+       {
+        "id": "b",
+        "text": "`case b <- next()`"
+       },
+       {
+        "id": "c",
+        "text": "Neither: select waits until only one case is ready",
+        "whyNot": "select runs a case as soon as any can proceed. With two ready, it chooses one; it never waits for a tie to resolve."
+       }
+      ],
+      "correct": [
+       "a",
+       "b"
+      ],
+      "explanation": "Either answer is right. When several cases can proceed, select chooses one by uniform pseudo-random selection. This trace's fixture runs the select 1000 times and checks that both cases run."
+     },
+     {
+      "id": "c3",
+      "afterStep": 3,
+      "prompt": "You run the program again. Can the other case win this time?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Yes: every select chooses afresh among the ready cases"
+       },
+       {
+        "id": "b",
+        "text": "No: when both are ready, the first case in source order wins",
+        "whyNot": "Source order only fixes the order in which operands are evaluated. It gives no case priority."
+       },
+       {
+        "id": "c",
+        "text": "No: the choice is fixed when the program is compiled",
+        "whyNot": "The choice is made at run time, each time a select executes."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Never rely on one ready case winning. If one channel must take priority, check it first in its own select with a default case."
+     }
+    ]
+   },
+   {
+    "id": "b-full",
+    "label": "b already full",
+    "code": [
+     "a := make(chan int, 1)",
+     "b := make(chan int, 1)",
+     "a <- 1",
+     "b <- 0",
+     "calls := 0",
+     "next := func() int { calls++; return 2 }",
+     "select {",
+     "case v := <-a:",
+     "    fmt.Println(\"received\", v)",
+     "case b <- next():",
+     "    fmt.Println(\"sent\", <-b)",
+     "}",
+     "fmt.Println(\"calls:\", calls)"
+    ],
+    "steps": [
+     {
+      "line": 4,
+      "note": "a holds 1 and b holds 0: both buffers are full.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Channels",
+        "summary": "a holds 1 and b holds 0; both are full.",
+        "columns": [
+         "",
+         "buffer"
+        ],
+        "rows": [
+         {
+          "label": "a",
+          "values": [
+           "1 (full)"
+          ]
+         },
+         {
+          "label": "b",
+          "values": [
+           "0 (full)"
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 6,
+      "note": "calls is 0.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Channels",
+        "summary": "a holds 1 and b holds 0; both are full.",
+        "columns": [
+         "",
+         "buffer"
+        ],
+        "rows": [
+         {
+          "label": "a",
+          "values": [
+           "1 (full)"
+          ]
+         },
+         {
+          "label": "b",
+          "values": [
+           "0 (full)"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "calls is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "calls",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "On entry select evaluates a, then b and `next()`: calls becomes 1. Only the receive can proceed. b is full and nothing receives from it, so the send cannot.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Evaluated on entry, in source order",
+        "summary": "Entering select evaluates channel a, then channel b and the send value next(), which returns 2 and sets calls to 1.",
+        "items": [
+         {
+          "text": "a",
+          "note": "channel of case 1"
+         },
+         {
+          "text": "b",
+          "note": "channel of case 2"
+         },
+         {
+          "text": "next() → 2",
+          "note": "send value of case 2; calls = 1",
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Variables",
+        "summary": "calls is 1.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "calls",
+          "values": [
+           "1"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Cases",
+        "summary": "Only the receive can proceed: a holds 1. The send cannot, because b is full.",
+        "columns": [
+         "",
+         "can proceed"
+        ],
+        "rows": [
+         {
+          "label": "v := <-a",
+          "values": [
+           "yes: a holds 1"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "b <- 2",
+          "values": [
+           "no: b is full"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 9,
+      "note": "The only ready case runs: it prints `received 1`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: received 1.",
+        "items": [
+         {
+          "text": "received 1"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 13,
+      "note": "next was called once even though its case never ran: the program prints `calls: 1`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: received 1 / calls: 1.",
+        "items": [
+         {
+          "text": "received 1"
+         },
+         {
+          "text": "calls: 1"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 1,
+      "prompt": "b is full. Is next() still called when select starts?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Yes, once: send values are evaluated on entry"
+       },
+       {
+        "id": "b",
+        "text": "No: the send case cannot proceed, so its value is skipped",
+        "whyNot": "Evaluation comes before select checks which cases can proceed. `next()` runs even though this send can never be chosen."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "select evaluates its operands first and checks readiness second. A send value is computed even for a case that cannot run."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "Which case runs?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "`case v := <-a`"
+       },
+       {
+        "id": "b",
+        "text": "`case b <- next()`",
+        "whyNot": "b's only slot holds 0 and nothing receives from b, so this send cannot proceed."
+       },
+       {
+        "id": "c",
+        "text": "Either one, at random",
+        "whyNot": "The random choice is only among cases that can proceed. Here only `<-a` can."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "With exactly one ready case and no default, select runs that case. The random choice matters only when two or more can proceed."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t08",
+    "check": {
+     "mode": "run",
+     "stdout": "next() called once in every select: true\nevery select ran exactly one case: true\ncase <-a ran sometimes: true\ncase b <- next() ran sometimes: true\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t08/b-full",
+    "check": {
+     "mode": "run",
+     "stdout": "received 1\ncalls: 1\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T09",
+  "title": "Happens-before and lost updates",
+  "summary": "Two goroutines share memory. Find the synchronization edges that make a write visible, and see why only a real atomic update keeps every increment.",
+  "cardIds": [
+   "go.semantics.081",
+   "go.semantics.082",
+   "go.semantics.083",
+   "go.semantics.086"
+  ],
+  "conceptId": "memory.happens-before",
+  "primaryLessonId": "concurrency.no-handle",
+  "relatedLessonIds": [
+   "concurrency.unbuffered-rendezvous",
+   "concurrency.atomic-snapshots",
+   "concurrency.mutex"
+  ],
+  "code": [
+   "var x int",
+   "done := make(chan bool)",
+   "go func() {",
+   "    x = 42",
+   "    done <- true",
+   "}()",
+   "<-done",
+   "fmt.Println(x)"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "Channel handoff",
+    "steps": [
+     {
+      "line": 2,
+      "note": "x is 0. done is unbuffered: a send and its receive meet.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "x is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 3,
+      "note": "The go statement starts a worker. From here main and the worker run independently. This model shows one possible interleaving; the checkpoint accepts every valid one.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "x is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Goroutines",
+        "summary": "main is heading for <-done on line 7. The worker is about to run x = 42 on line 4.",
+        "columns": [
+         "",
+         "next"
+        ],
+        "rows": [
+         {
+          "label": "main",
+          "values": [
+           "<-done (line 7)"
+          ]
+         },
+         {
+          "label": "worker",
+          "values": [
+           "x = 42 (line 4)"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "The worker writes x = 42. main may already be waiting at `<-done`, or may not have reached it yet; both are fine.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "x is now 42, written by the worker.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "42"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Goroutines",
+        "summary": "main is at or heading for <-done. The worker is about to send on done.",
+        "columns": [
+         "",
+         "next"
+        ],
+        "rows": [
+         {
+          "label": "main",
+          "values": [
+           "<-done (line 7)"
+          ]
+         },
+         {
+          "label": "worker",
+          "values": [
+           "done <- true (line 5)"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "The worker's send meets main's receive. The send is synchronized before the receive completes.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "x is 42.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "42"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Happens-before chain",
+        "summary": "x = 42 is sequenced before the send in the worker, and the send is synchronized before main's receive completes.",
+        "items": [
+         {
+          "text": "x = 42",
+          "note": "worker"
+         },
+         {
+          "text": "done <- true",
+          "note": "worker, after the write"
+         },
+         {
+          "text": "<-done returns",
+          "note": "main, synchronized after the send",
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "`<-done` has returned, so everything the worker did before its send is visible to main.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "x is 42.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "x",
+          "values": [
+           "42"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Goroutines",
+        "summary": "main is about to print x. The worker has finished.",
+        "columns": [
+         "",
+         "next"
+        ],
+        "rows": [
+         {
+          "label": "main",
+          "values": [
+           "fmt.Println(x) (line 8)"
+          ]
+         },
+         {
+          "label": "worker",
+          "values": [
+           "finished"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 8,
+      "note": "x = 42 happens before this read: the program prints 42 on every run.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Happens-before chain",
+        "summary": "x = 42, then the send, then the receive returns, then main reads x: the write happens before the read.",
+        "items": [
+         {
+          "text": "x = 42",
+          "note": "worker"
+         },
+         {
+          "text": "done <- true",
+          "note": "worker"
+         },
+         {
+          "text": "<-done returns",
+          "note": "main"
+         },
+         {
+          "text": "fmt.Println(x) reads 42",
+          "note": "main",
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 42.",
+        "items": [
+         {
+          "text": "42"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 1,
+      "prompt": "Arrange these events in an order that can happen.",
+      "kind": "order",
+      "tokens": [
+       {
+        "id": "w",
+        "text": "worker: x = 42"
+       },
+       {
+        "id": "s",
+        "text": "worker: starts done <- true"
+       },
+       {
+        "id": "a",
+        "text": "main: reaches <-done"
+       },
+       {
+        "id": "r",
+        "text": "main: <-done returns"
+       },
+       {
+        "id": "p",
+        "text": "main: prints x"
+       }
+      ],
+      "constraints": [
+       {
+        "before": "w",
+        "after": "s",
+        "reason": "The worker runs its statements in order: x = 42 comes before it starts its send."
+       },
+       {
+        "before": "s",
+        "after": "r",
+        "reason": "A receive cannot complete before the matching send has started: the send is synchronized before <-done returns."
+       },
+       {
+        "before": "a",
+        "after": "r",
+        "reason": "main has to reach <-done before that receive can return."
+       },
+       {
+        "before": "r",
+        "after": "p",
+        "reason": "main reads x only after <-done returns. Reading it earlier would be a data race."
+       }
+      ],
+      "explanation": "Any order that keeps these four edges is valid: main may reach `<-done` before the worker writes x, between the write and the send, or after the send has started (the unbuffered send then waits for main). What never changes is the chain x = 42 → send → receive returns → print."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "The worker has written x. What will fmt.Println(x) on line 8 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "42, on every run"
+       },
+       {
+        "id": "b",
+        "text": "42 or 0, depending on timing",
+        "whyNot": "Timing plays no part: x = 42 is sequenced before the send, and the send is synchronized before the receive completes, so the write happens before the read."
+       },
+       {
+        "id": "c",
+        "text": "0: main has its own copy of x",
+        "whyNot": "The goroutine's function literal and main share the same variable x."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "The happens-before chain write → send → receive → read guarantees that main sees 42."
+     },
+     {
+      "id": "c3",
+      "afterStep": 5,
+      "prompt": "If main called time.Sleep(time.Second) instead of <-done, would reading x be safe?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "No: sleeping creates no happens-before edge, so it is a data race"
+       },
+       {
+        "id": "b",
+        "text": "Yes: one second is far longer than x = 42 takes",
+        "whyNot": "The memory model orders events only through synchronization: channel operations, mutexes, atomics, WaitGroup and the like. Elapsed time is not one of them, and the race detector reports such a program."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Without a synchronizing operation between the write and the read, they race, however long main waits. Keep the channel, or use another synchronization primitive."
+     }
+    ]
+   },
+   {
+    "id": "add",
+    "label": "Two workers, Add",
+    "code": [
+     "var n atomic.Int64",
+     "var wg sync.WaitGroup",
+     "for range 2 {",
+     "    wg.Go(func() {",
+     "        n.Add(1)",
+     "    })",
+     "}",
+     "wg.Wait()",
+     "fmt.Println(n.Load())"
+    ],
+    "steps": [
+     {
+      "line": 1,
+      "note": "n is an atomic counter at 0.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "n is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 4,
+      "note": "The loop runs twice: `wg.Go` starts worker A, then worker B, and counts both in wg.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "n is 0.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Goroutines",
+        "summary": "Workers A and B are each about to call n.Add(1). main is heading for wg.Wait().",
+        "columns": [
+         "",
+         "next"
+        ],
+        "rows": [
+         {
+          "label": "A",
+          "values": [
+           "n.Add(1)"
+          ]
+         },
+         {
+          "label": "B",
+          "values": [
+           "n.Add(1)"
+          ]
+         },
+         {
+          "label": "main",
+          "values": [
+           "wg.Wait() (line 8)"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "One possible order: A's Add runs first, reading 0 and writing 1 as one indivisible step. B could just as well go first.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "n is 1 after one Add.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "1"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Goroutines",
+        "summary": "A has finished. B is about to add. main is waiting.",
+        "columns": [
+         "",
+         "next"
+        ],
+        "rows": [
+         {
+          "label": "A",
+          "values": [
+           "finished"
+          ]
+         },
+         {
+          "label": "B",
+          "values": [
+           "n.Add(1)"
+          ]
+         },
+         {
+          "label": "main",
+          "values": [
+           "waiting in wg.Wait()"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "B's Add reads 1 and writes 2, again as one step. No other update can land between its read and its write.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "n is 2 after both Adds.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "2"
+          ],
+          "highlight": true
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Goroutines",
+        "summary": "Both workers have finished. main is still in wg.Wait().",
+        "columns": [
+         "",
+         "next"
+        ],
+        "rows": [
+         {
+          "label": "A",
+          "values": [
+           "finished"
+          ]
+         },
+         {
+          "label": "B",
+          "values": [
+           "finished"
+          ]
+         },
+         {
+          "label": "main",
+          "values": [
+           "waiting in wg.Wait()"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 8,
+      "note": "Both workers' functions have returned, so wg.Wait returns. Each Add happens before Wait returns.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Shared memory",
+        "summary": "n is 2.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "2"
+          ]
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Happens-before",
+        "summary": "A's Add and B's Add, in either order, both happen before wg.Wait returns.",
+        "items": [
+         {
+          "text": "A: n.Add(1)",
+          "note": "either order"
+         },
+         {
+          "text": "B: n.Add(1)",
+          "note": "either order"
+         },
+         {
+          "text": "wg.Wait() returns",
+          "note": "after both",
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 9,
+      "note": "The program prints 2. Model only, never run: if each worker did `n.Store(n.Load() + 1)`, the interleaving below would lose an update.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 2.",
+        "items": [
+         {
+          "text": "2"
+         }
+        ]
+       },
+       {
+        "kind": "sequence",
+        "caption": "Model only: Load then Store",
+        "summary": "An interleaving that loses an update: A loads 0, B loads 0, A stores 1, B stores 1. n ends at 1, not 2.",
+        "items": [
+         {
+          "text": "A: n.Load() → 0"
+         },
+         {
+          "text": "B: n.Load() → 0"
+         },
+         {
+          "text": "A: n.Store(1)"
+         },
+         {
+          "text": "B: n.Store(1)",
+          "note": "overwrites A's update",
+          "highlight": true
+         },
+         {
+          "text": "n = 1",
+          "note": "one increment lost"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 1,
+      "prompt": "Arrange these events in an order that can happen.",
+      "kind": "order",
+      "tokens": [
+       {
+        "id": "A",
+        "text": "A: n.Add(1)"
+       },
+       {
+        "id": "B",
+        "text": "B: n.Add(1)"
+       },
+       {
+        "id": "W",
+        "text": "main: wg.Wait() returns"
+       },
+       {
+        "id": "L",
+        "text": "main: n.Load()"
+       }
+      ],
+      "constraints": [
+       {
+        "before": "A",
+        "after": "W",
+        "reason": "wg.Wait returns only after A's function has returned."
+       },
+       {
+        "before": "B",
+        "after": "W",
+        "reason": "wg.Wait returns only after B's function has returned."
+       },
+       {
+        "before": "W",
+        "after": "L",
+        "reason": "main reads n only after Wait returns."
+       }
+      ],
+      "explanation": "A and B are not ordered against each other: either can add first. Both happen before Wait returns, and Wait returns before main reads n."
+     },
+     {
+      "id": "c2",
+      "afterStep": 2,
+      "prompt": "A has added 1. What will line 9 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "2, on every run"
+       },
+       {
+        "id": "b",
+        "text": "1 or 2, depending on timing",
+        "whyNot": "Each Add is one indivisible read-modify-write, so the two increments cannot overwrite each other."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Atomic Add makes each increment a single step, and Wait orders both before the read: 2, every time."
+     },
+     {
+      "id": "c3",
+      "afterStep": 4,
+      "prompt": "Suppose each worker ran n.Store(n.Load() + 1) instead. What could line 9 print?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "1 or 2"
+       },
+       {
+        "id": "b",
+        "text": "Always 2: Load and Store are atomic",
+        "whyNot": "Each call is atomic on its own, but the pair is not: the other worker can Store between this worker's Load and Store. Both can load 0 and both store 1."
+       },
+       {
+        "id": "c",
+        "text": "Always 1",
+        "whyNot": "The lost update needs that particular interleaving. It is possible, not certain."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Two atomic operations do not make an atomic update. Use Add, or a CompareAndSwap loop that retries when the value changed."
+     },
+     {
+      "id": "c4",
+      "afterStep": 5,
+      "prompt": "What if n were a plain int and each worker ran n++?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "It is a data race: no result is guaranteed"
+       },
+       {
+        "id": "b",
+        "text": "It is fine: n++ is a single operation",
+        "whyNot": "`n++` reads and writes ordinary memory. Two goroutines doing that without synchronization is a data race, and `go run -race` reports it."
+       },
+       {
+        "id": "c",
+        "text": "It always prints 2, because wg.Wait synchronizes",
+        "whyNot": "Wait orders each worker before main's read, but not the two workers against each other."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Unsynchronized conflicting accesses are a data race, and a racy program has no guaranteed result. One run that prints 2 proves nothing."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t09",
+    "check": {
+     "mode": "run",
+     "stdout": "42\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t09/add",
+    "check": {
+     "mode": "run",
+     "stdout": "2\n"
+    }
+   }
+  ]
+ },
+ {
+  "id": "T10",
+  "title": "Final Reader data with EOF",
+  "summary": "A Reader may return its last bytes together with io.EOF. Follow n, err and buf through a read loop and check that no byte is lost.",
+  "cardIds": [
+   "go.semantics.065"
+  ],
+  "conceptId": "stdlib.io",
+  "primaryLessonId": "stdlib.io",
+  "relatedLessonIds": [
+   "clean.errors",
+   "core.error-path-walkthrough"
+  ],
+  "code": [
+   "r := iotest.DataErrReader(strings.NewReader(\"abcdefg\"))",
+   "buf := make([]byte, 4)",
+   "var got []byte",
+   "for {",
+   "    n, err := r.Read(buf)",
+   "    fmt.Println(n, err)",
+   "    got = append(got, buf[:n]...)",
+   "    if err != nil {",
+   "        break",
+   "    }",
+   "}",
+   "fmt.Printf(\"%q\\n\", got)"
+  ],
+  "inputs": [
+   {
+    "id": "default",
+    "label": "Data with EOF",
+    "steps": [
+     {
+      "line": 3,
+      "note": "buf has room for 4 bytes, and got is empty. `iotest.DataErrReader` is a test reader from the standard library: it returns io.EOF together with the final bytes instead of on a later call.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds four zero bytes.",
+        "cells": [
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is empty. The reader still holds the 7 bytes abcdefg.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "got",
+          "values": [
+           "\"\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "abcdefg"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "Read fills buf: n is 4 and err is nil. Line 6 prints `4 <nil>`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds a, b, c, d; buf[:n] covers all four.",
+        "cells": [
+         {
+          "value": "a",
+          "highlight": true
+         },
+         {
+          "value": "b",
+          "highlight": true
+         },
+         {
+          "value": "c",
+          "highlight": true
+         },
+         {
+          "value": "d",
+          "highlight": true
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 4
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "n is 4, err is nil, got is still empty, and the reader holds efg.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "4"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "efg"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "got gains `buf[:4]`: \"abcd\".",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds a, b, c, d.",
+        "cells": [
+         {
+          "value": "a"
+         },
+         {
+          "value": "b"
+         },
+         {
+          "value": "c"
+         },
+         {
+          "value": "d"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 4
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is now abcd.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "4"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"abcd\""
+          ],
+          "highlight": true
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "efg"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "The second Read copies the last 3 bytes and reports io.EOF in the same call: n is 3, err is EOF. `buf[3]` still holds d from the first Read. Line 6 prints `3 EOF`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds e, f, g and an old d in its last cell; buf[:n] covers e, f, g.",
+        "cells": [
+         {
+          "value": "e",
+          "highlight": true
+         },
+         {
+          "value": "f",
+          "highlight": true
+         },
+         {
+          "value": "g",
+          "highlight": true
+         },
+         {
+          "value": "d",
+          "label": "old"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 3
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "n is 3 and err is io.EOF in the same call. got is still abcd; the reader is empty.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "3"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "EOF"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"abcd\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "nothing"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "got gains `buf[:3]`, so e, f and g arrive. The old d does not.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf[:n] covers e, f, g; the old d is outside it.",
+        "cells": [
+         {
+          "value": "e"
+         },
+         {
+          "value": "f"
+         },
+         {
+          "value": "g"
+         },
+         {
+          "value": "d",
+          "label": "old"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 3
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is now abcdefg: all 7 bytes.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "3"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "EOF"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"abcdefg\""
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 9,
+      "note": "err is not nil, so the loop stops. No byte was lost.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got holds all 7 bytes.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "got",
+          "values": [
+           "\"abcdefg\""
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 12,
+      "note": "The program prints `\"abcdefg\"`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 4 <nil> / 3 EOF / \"abcdefg\".",
+        "items": [
+         {
+          "text": "4 <nil>"
+         },
+         {
+          "text": "3 EOF"
+         },
+         {
+          "text": "\"abcdefg\""
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 0,
+      "prompt": "buf holds 4 bytes and the reader has 7. How many times does the loop call Read?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Twice: 4 bytes, then 3 bytes with io.EOF"
+       },
+       {
+        "id": "b",
+        "text": "Three times: 4 bytes, 3 bytes, then 0 bytes with io.EOF",
+        "whyNot": "That is how a reader that reports EOF on a separate call behaves (see the EOF after data input). This reader returns io.EOF with its final 3 bytes, so the loop stops after that call."
+       },
+       {
+        "id": "c",
+        "text": "Once: Read returns all 7 bytes",
+        "whyNot": "One Read fills at most `len(buf)` bytes, here 4."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Each Read returns at most len(buf) bytes. This reader delivers 4, then the last 3 together with io.EOF."
+     },
+     {
+      "id": "c2",
+      "afterStep": 3,
+      "prompt": "Read returned n = 3 and err = io.EOF. What should reach got?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "e, f, g: the bytes in `buf[:3]`, appended before err is checked"
+       },
+       {
+        "id": "b",
+        "text": "Nothing: io.EOF means there is no data",
+        "whyNot": "A Read may return n > 0 together with an error, io.EOF included. Those 3 bytes are real data."
+       },
+       {
+        "id": "c",
+        "text": "All of buf: e, f, g, d",
+        "whyNot": "`buf[3]` still holds d from the first Read. Only `buf[:n]` is new data."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "The io.Reader contract tells callers to process the n bytes returned before considering the error. This loop does exactly that."
+     },
+     {
+      "id": "c3",
+      "afterStep": 5,
+      "prompt": "Which loop shape keeps every byte for any io.Reader?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Use `buf[:n]` first, then check err"
+       },
+       {
+        "id": "b",
+        "text": "Check err first, then use `buf[:n]`",
+        "whyNot": "When data and io.EOF arrive in the same call, that loop exits before using the data. Try the EOF checked first input."
+       },
+       {
+        "id": "c",
+        "text": "Ignore io.EOF and call Read again to collect the rest",
+        "whyNot": "After io.EOF the reader has nothing more. The final bytes were in `buf[:n]` of the call that returned io.EOF."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Bytes first, then the error. That order works for readers that report EOF with the last data and for readers that report it on a separate, empty call."
+     }
+    ]
+   },
+   {
+    "id": "eof-after-data",
+    "label": "EOF after data",
+    "code": [
+     "r := strings.NewReader(\"gopher\")",
+     "buf := make([]byte, 4)",
+     "var got []byte",
+     "for {",
+     "    n, err := r.Read(buf)",
+     "    fmt.Println(n, err)",
+     "    got = append(got, buf[:n]...)",
+     "    if err != nil {",
+     "        break",
+     "    }",
+     "}",
+     "fmt.Printf(\"%q\\n\", got)"
+    ],
+    "steps": [
+     {
+      "line": 3,
+      "note": "buf has room for 4 bytes, and got is empty. The reader holds the 6 bytes of \"gopher\".",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds four zero bytes.",
+        "cells": [
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is empty. The reader holds gopher.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "got",
+          "values": [
+           "\"\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "gopher"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "Read fills buf: n is 4 and err is nil. Line 6 prints `4 <nil>`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds g, o, p, h; buf[:n] covers all four.",
+        "cells": [
+         {
+          "value": "g",
+          "highlight": true
+         },
+         {
+          "value": "o",
+          "highlight": true
+         },
+         {
+          "value": "p",
+          "highlight": true
+         },
+         {
+          "value": "h",
+          "highlight": true
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 4
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "n is 4, err is nil; the reader holds er.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "4"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "er"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "got gains `buf[:4]`: \"goph\".",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds g, o, p, h.",
+        "cells": [
+         {
+          "value": "g"
+         },
+         {
+          "value": "o"
+         },
+         {
+          "value": "p"
+         },
+         {
+          "value": "h"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 4
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is goph.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "4"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"goph\""
+          ],
+          "highlight": true
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "er"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "Read copies the last 2 bytes: n is 2 and err is nil. Line 6 prints `2 <nil>`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds e, r and the old p, h; buf[:n] covers e, r.",
+        "cells": [
+         {
+          "value": "e",
+          "highlight": true
+         },
+         {
+          "value": "r",
+          "highlight": true
+         },
+         {
+          "value": "p",
+          "label": "old"
+         },
+         {
+          "value": "h",
+          "label": "old"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 2
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "n is 2 and err is nil. The reader is empty but has not said so yet.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "2"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"goph\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "nothing"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "got gains `buf[:2]`: \"gopher\". All 6 bytes are in got.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf[:n] covers e, r.",
+        "cells": [
+         {
+          "value": "e"
+         },
+         {
+          "value": "r"
+         },
+         {
+          "value": "p",
+          "label": "old"
+         },
+         {
+          "value": "h",
+          "label": "old"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 2
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is gopher.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "2"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"gopher\""
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "This reader reports the end on a call of its own: n is 0 and err is io.EOF. buf keeps its old bytes. Line 6 prints `0 EOF`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf still holds e, r, p, h from earlier calls; buf[:n] is empty.",
+        "cells": [
+         {
+          "value": "e",
+          "label": "old"
+         },
+         {
+          "value": "r",
+          "label": "old"
+         },
+         {
+          "value": "p",
+          "label": "old"
+         },
+         {
+          "value": "h",
+          "label": "old"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 0
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "n is 0 and err is io.EOF; got is gopher.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "EOF"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"gopher\""
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 7,
+      "note": "`buf[:0]` is empty, so got is unchanged.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is still gopher.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "0"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "EOF"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"gopher\""
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 9,
+      "note": "err is io.EOF, so the loop stops. No byte was lost.",
+      "state": [
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got holds all 6 bytes.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "got",
+          "values": [
+           "\"gopher\""
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 12,
+      "note": "The program prints `\"gopher\"`.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 4 <nil> / 2 <nil> / 0 EOF / \"gopher\".",
+        "items": [
+         {
+          "text": "4 <nil>"
+         },
+         {
+          "text": "2 <nil>"
+         },
+         {
+          "text": "0 EOF"
+         },
+         {
+          "text": "\"gopher\""
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 4,
+      "prompt": "got holds all 6 bytes, but the loop has not seen an error yet. What does the next Read return?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "n = 0, err = io.EOF"
+       },
+       {
+        "id": "b",
+        "text": "n = 2, err = io.EOF: the last bytes again",
+        "whyNot": "A reader never returns the same bytes twice; its position is already at the end."
+       },
+       {
+        "id": "c",
+        "text": "Nothing: it blocks until more data arrives",
+        "whyNot": "A strings.Reader at its end returns io.EOF immediately."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "strings.Reader returns n > 0 with a nil error while data remains, and reports io.EOF on a later call with n == 0. Both this style and data-with-EOF are valid io.Readers."
+     },
+     {
+      "id": "c2",
+      "afterStep": 5,
+      "prompt": "n is 0 and err is io.EOF. What does line 7 add to got?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Nothing: `buf[:0]` is empty"
+       },
+       {
+        "id": "b",
+        "text": "e and r, the bytes still in buf",
+        "whyNot": "buf still holds e and r from the previous call, but `buf[:0]` has length 0, so nothing stale is appended."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Slicing with n keeps the loop correct when n is 0: it appends exactly the bytes this call returned, which here is none."
+     }
+    ]
+   },
+   {
+    "id": "eof-first",
+    "label": "EOF checked first",
+    "code": [
+     "r := iotest.DataErrReader(strings.NewReader(\"abcdefg\"))",
+     "buf := make([]byte, 4)",
+     "var got []byte",
+     "for {",
+     "    n, err := r.Read(buf)",
+     "    fmt.Println(n, err)",
+     "    if err != nil {",
+     "        break",
+     "    }",
+     "    got = append(got, buf[:n]...)",
+     "}",
+     "fmt.Printf(\"%q\\n\", got)"
+    ],
+    "steps": [
+     {
+      "line": 3,
+      "note": "The same reader and buffer as the first input, but this loop checks err before it appends.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds four zero bytes.",
+        "cells": [
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         },
+         {
+          "value": "0"
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is empty. The reader holds abcdefg.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "got",
+          "values": [
+           "\"\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "abcdefg"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "Read fills buf: n is 4 and err is nil. Line 6 prints `4 <nil>`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds a, b, c, d.",
+        "cells": [
+         {
+          "value": "a",
+          "highlight": true
+         },
+         {
+          "value": "b",
+          "highlight": true
+         },
+         {
+          "value": "c",
+          "highlight": true
+         },
+         {
+          "value": "d",
+          "highlight": true
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 4
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "n is 4 and err is nil.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "4"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "efg"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 10,
+      "note": "err is nil, so the append runs: got is \"abcd\".",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds a, b, c, d.",
+        "cells": [
+         {
+          "value": "a"
+         },
+         {
+          "value": "b"
+         },
+         {
+          "value": "c"
+         },
+         {
+          "value": "d"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 4
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is abcd.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "4"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "nil"
+          ]
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"abcd\""
+          ],
+          "highlight": true
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "efg"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 5,
+      "note": "The second Read returns n = 3 and err = io.EOF in the same call. Line 6 prints `3 EOF`.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "buf holds e, f, g and an old d; buf[:n] covers e, f, g.",
+        "cells": [
+         {
+          "value": "e",
+          "highlight": true
+         },
+         {
+          "value": "f",
+          "highlight": true
+         },
+         {
+          "value": "g",
+          "highlight": true
+         },
+         {
+          "value": "d",
+          "label": "old"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 3
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "n is 3 and err is io.EOF. got is abcd; the reader is empty.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "n",
+          "values": [
+           "3"
+          ]
+         },
+         {
+          "label": "err",
+          "values": [
+           "EOF"
+          ],
+          "highlight": true
+         },
+         {
+          "label": "got",
+          "values": [
+           "\"abcd\""
+          ]
+         },
+         {
+          "label": "reader holds",
+          "values": [
+           "nothing"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 8,
+      "note": "err is not nil, so the loop breaks before line 10: e, f and g are never appended.",
+      "state": [
+       {
+        "kind": "cells",
+        "caption": "buf",
+        "summary": "e, f, g sit in buf[:n] and are about to be discarded.",
+        "cells": [
+         {
+          "value": "e",
+          "highlight": true
+         },
+         {
+          "value": "f",
+          "highlight": true
+         },
+         {
+          "value": "g",
+          "highlight": true
+         },
+         {
+          "value": "d",
+          "label": "old"
+         }
+        ],
+        "spans": [
+         {
+          "label": "buf[:n]",
+          "from": 0,
+          "to": 3
+         }
+        ]
+       },
+       {
+        "kind": "table",
+        "caption": "Loop state",
+        "summary": "got is still abcd.",
+        "columns": [
+         "",
+         "value"
+        ],
+        "rows": [
+         {
+          "label": "got",
+          "values": [
+           "\"abcd\""
+          ],
+          "highlight": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "line": 12,
+      "note": "The program prints `\"abcd\"`: 3 of the 7 bytes were lost.",
+      "state": [
+       {
+        "kind": "sequence",
+        "caption": "Output",
+        "summary": "The program has printed: 4 <nil> / 3 EOF / \"abcd\".",
+        "items": [
+         {
+          "text": "4 <nil>"
+         },
+         {
+          "text": "3 EOF"
+         },
+         {
+          "text": "\"abcd\""
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "checkpoints": [
+     {
+      "id": "c1",
+      "afterStep": 3,
+      "prompt": "Read returned n = 3 and err = io.EOF. What happens to e, f and g?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "They are lost: the loop breaks before the append"
+       },
+       {
+        "id": "b",
+        "text": "They reach got: append always runs",
+        "whyNot": "In this version the err check comes first, so line 10 never runs for the final call."
+       },
+       {
+        "id": "c",
+        "text": "The next Read returns them again",
+        "whyNot": "There is no next Read: the loop has already exited. A reader never repeats bytes anyway."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Checking err before using `buf[:n]` drops whatever data arrived together with the error."
+     },
+     {
+      "id": "c2",
+      "afterStep": 5,
+      "prompt": "Which change fixes the loop?",
+      "kind": "choice",
+      "options": [
+       {
+        "id": "a",
+        "text": "Move the append above the err check"
+       },
+       {
+        "id": "b",
+        "text": "Make buf bigger",
+        "whyNot": "That makes it worse: with room for all 7 bytes, the first Read returns them together with io.EOF and this loop keeps none of them."
+       },
+       {
+        "id": "c",
+        "text": "Ignore io.EOF and call Read again",
+        "whyNot": "The final bytes came with the call that returned io.EOF; another Read returns 0 bytes and io.EOF."
+       }
+      ],
+      "correct": [
+       "a"
+      ],
+      "explanation": "Use `buf[:n]` first, then decide what err means. That is the order of the Data with EOF input."
+     }
+    ]
+   }
+  ],
+  "fixtureChecks": [
+   {
+    "dir": "t10",
+    "check": {
+     "mode": "run",
+     "stdout": "4 <nil>\n3 EOF\n\"abcdefg\"\n"
+    },
+    "playground": true
+   },
+   {
+    "dir": "t10/eof-after-data",
+    "check": {
+     "mode": "run",
+     "stdout": "4 <nil>\n2 <nil>\n0 EOF\n\"gopher\"\n"
+    }
+   },
+   {
+    "dir": "t10/eof-first",
+    "check": {
+     "mode": "run",
+     "stdout": "4 <nil>\n3 EOF\n\"abcd\"\n"
+    }
+   }
+  ]
+ }
+]

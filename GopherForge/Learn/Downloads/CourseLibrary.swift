@@ -125,7 +125,8 @@ final class CourseLibrary: @unchecked Sendable {
               package.labs.count == descriptor.labCount,
               Set(package.labs.map(\.id)).count == package.labs.count,
               Set(package.readings.map(\.id)) == Set(lessons.filter(\.isReading).map(\.id)),
-              lessons.filter(\.requiresCompiler).allSatisfy({ package.solutions[$0.id] != nil }) else {
+              lessons.filter(\.requiresCompiler).allSatisfy({ package.solutions[$0.id] != nil }),
+              package.knowledge.map({ $0.schemaVersion == 1 && $0.courseId == package.id && $0.validationProblems(lessonIDs: Set(ids)).isEmpty }) ?? true else {
             throw CourseContentError.invalid("This course is incomplete or requires another app version.")
         }
         return package

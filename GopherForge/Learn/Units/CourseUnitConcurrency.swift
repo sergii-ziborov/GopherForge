@@ -38,6 +38,18 @@ enum CourseUnitConcurrency {
         ever arrive to meet it. The runtime notices that every goroutine is \
         asleep and stops the program, which is a much better failure than a \
         silent hang.
+
+        A nil channel is the extreme case: it can never meet a partner. A send to a nil channel or a receive from it blocks forever, so a channel declared with `var ch chan int` must be created with `make` before use. In a `select`, a case whose channel is nil is never ready; setting a channel variable to nil is the usual way to switch one case off, for example after that input has been closed.
+
+        ```go
+        var ch chan int // nil: never made
+        select {
+        case v := <-ch: // never ready
+            fmt.Println(v)
+        default:
+            fmt.Println("not ready") // always printed
+        }
+        ```
         """,
         conceptTags: [GoConcept.deadlock, GoConcept.selectBranch],
         task: .predict(
@@ -75,6 +87,19 @@ enum CourseUnitConcurrency {
         The second half matters just as much: when main returns, the program \
         exits and every remaining goroutine simply stops. A goroutine still \
         blocked at that moment did not fail — it was never finished.
+
+        A channel also orders memory. In the Go memory model, a send on a channel is synchronized before the corresponding receive completes, so everything a goroutine wrote before sending is visible to the goroutine that received: a result stored in a shared variable before `done <- true` can be read safely after `<-done`. Waiting with `time.Sleep` creates no such ordering; without a channel operation, a `sync` call or an atomic operation between them, the write and the read are a data race even if the goroutine had plenty of time to finish.
+
+        ```go
+        var result int
+        done := make(chan bool)
+        go func() {
+            result = 42 // written before the send
+            done <- true
+        }()
+        <-done              // the send is synchronized before this receive completes
+        fmt.Println(result) // guaranteed to print 42
+        ```
         """,
         conceptTags: [GoConcept.goroutineLeak, GoConcept.waitGroup],
         task: .predict(
