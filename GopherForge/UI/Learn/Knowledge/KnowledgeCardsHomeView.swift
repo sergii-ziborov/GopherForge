@@ -54,13 +54,27 @@ struct KnowledgeCardsHomeView: View {
                         start(mode: filter == .learned || filter == .due ? .practice : .explore, scope: filter.title,
                               queue: KnowledgeQueue.practice(cards: shown, states: knowledge.states, size: shown.count))
                     } label: {
-                        Label("Go through these \(shown.count)", systemImage: "play.fill")
+                        HStack(spacing: 12) {
+                            Image(systemName: "play.fill")
+                                .font(.footnote.weight(.bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 32, height: 32)
+                                .background(GopherForgeTheme.accentSolid, in: Circle())
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Go through these \(shown.count)").font(.callout.weight(.semibold))
+                                Text(filter == .learned || filter == .due ? "Practice · due dates unchanged" : "Explore · nothing is recorded")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("knowledge.filter.start")
                     ForEach(shown) { card in row(card) }
                 }
             } header: {
-                Text("Catalog · \(filter.title)")
+                Text("Catalog")
             }
             Section("Topics") {
                 ForEach(KnowledgeCatalog.go?.decks ?? []) { deck in
@@ -97,36 +111,69 @@ struct KnowledgeCardsHomeView: View {
         let due = knowledge.dueCount(completed: progress.completed)
         let fresh = knowledge.newAvailableToday(completed: progress.completed)
         let learned = context.eligible.count
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Review today").font(.headline)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Review today").font(.title3.bold())
+                Spacer()
+                Text("\(learned) of \(cards.count) learned")
+                    .font(.caption.weight(.medium).monospacedDigit()).foregroundStyle(.secondary)
+            }
             if learned == 0 {
                 Text("Finish a lesson to unlock its cards. Until then, explore any card — exploring never marks a lesson done.")
                     .font(.callout).foregroundStyle(.secondary)
-                Button("Explore all \(cards.count) cards", systemImage: "square.stack.3d.up") {
+                    .fixedSize(horizontal: false, vertical: true)
+                heroButton("Explore all \(cards.count) cards", symbol: "square.stack.3d.up", id: "knowledge.explore") {
                     start(mode: .explore, scope: "All Go cards", queue: KnowledgeQueue.practice(cards: cards, states: knowledge.states, size: knowledge.settings.sessionSize))
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("knowledge.explore")
-            } else if due + fresh > 0 {
-                Text("\(due) due · \(fresh) new").font(.callout).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("knowledge.today.counts")
-                Button("Start review", systemImage: "play.fill") {
-                    start(mode: .review, scope: "Review", queue: knowledge.reviewQueue(completed: progress.completed, pendingConcepts: progress.pendingMistakeConcepts))
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("knowledge.startReview")
             } else {
-                Text("Nothing due. Practise what you have learned; it will not change due dates.")
-                    .font(.callout).foregroundStyle(.secondary)
-                Button("Practice learned", systemImage: "arrow.triangle.2.circlepath") {
-                    let learnedCards = cards.filter { context.eligible.contains($0.id) }
-                    start(mode: .practice, scope: "Learned", queue: KnowledgeQueue.practice(cards: learnedCards, states: knowledge.states, size: knowledge.settings.sessionSize))
+                HStack(spacing: 10) {
+                    stat(due, "Due", tint: due > 0 ? GopherForgeTheme.warning : .secondary)
+                    stat(fresh, "New", tint: fresh > 0 ? GopherForgeTheme.accent : .secondary)
+                    stat(learned, "Learned", tint: .green)
                 }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("knowledge.practice")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("knowledge.today.counts")
+                let queue = knowledge.reviewQueue(completed: progress.completed, pendingConcepts: progress.pendingMistakeConcepts)
+                if due + fresh > 0, !queue.isEmpty {
+                    heroButton("Start review · \(queue.count) card\(queue.count == 1 ? "" : "s")", symbol: "play.fill", id: "knowledge.startReview") {
+                        start(mode: .review, scope: "Review", queue: queue)
+                    }
+                } else {
+                    Text("Nothing due. Practise what you have learned; it will not change due dates.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    heroButton("Practice learned", symbol: "arrow.triangle.2.circlepath", id: "knowledge.practice") {
+                        let learnedCards = cards.filter { context.eligible.contains($0.id) }
+                        start(mode: .practice, scope: "Learned", queue: KnowledgeQueue.practice(cards: learnedCards, states: knowledge.states, size: knowledge.settings.sessionSize))
+                    }
+                }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+    }
+
+    private func stat(_ value: Int, _ title: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(value)").font(.title2.bold().monospacedDigit()).foregroundStyle(tint)
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// A full-width filled button. The system bordered-prominent style inside
+    /// a List paints the label's icon in the accent, on an accent background,
+    /// so the icon vanished and the title sat off-centre.
+    private func heroButton(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.headline)
+                .lineLimit(1).minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity, minHeight: 50)
+        }
+        .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.accentSolid, filled: true))
+        .accessibilityIdentifier(id)
     }
 
     private func resume(_ checkpoint: KnowledgeSessionCheckpoint) -> some View {
@@ -146,18 +193,36 @@ struct KnowledgeCardsHomeView: View {
         }
     }
 
+    private static let filters: [KnowledgeCatalog.Filter] = [.learned, .due, .new, .mistakes, .bookmarked, .all]
+
+    /// Chips with counts, so an empty filter is visible before it is tapped.
+    /// A topic picked below shows as one more, selected chip.
     private var filterPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let options = Self.filters.contains(filter) ? Self.filters : Self.filters + [filter]
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach([KnowledgeCatalog.Filter.learned, .due, .new, .mistakes, .bookmarked, .all, .course("go")], id: \.self) { option in
-                    Button(option.title) { filter = option }
-                        .buttonStyle(.bordered)
-                        .tint(filter == option ? GopherForgeTheme.accent : .secondary)
-                        .accessibilityAddTraits(filter == option ? .isSelected : [])
-                        .accessibilityIdentifier("knowledge.filter.\(option.title)")
+                ForEach(options, id: \.self) { option in
+                    let selected = filter == option
+                    let count = KnowledgeCatalog.cards(cards, matching: option, in: context).count
+                    Button { withAnimation(.easeOut(duration: 0.15)) { filter = option } } label: {
+                        HStack(spacing: 5) {
+                            Text(option.title).lineLimit(1)
+                            Text("\(count)").monospacedDigit().opacity(0.7)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .foregroundStyle(selected ? Color.white : Color.primary)
+                        .background(selected ? AnyShapeStyle(GopherForgeTheme.accentSolid) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("knowledge.filter.\(option.title)")
                 }
             }
+            .padding(.vertical, 2)
         }
+        .scrollClipDisabled()
+        .listRowSeparator(.hidden)
     }
 
     private var emptyText: String {
@@ -172,32 +237,50 @@ struct KnowledgeCardsHomeView: View {
     }
 
     private func row(_ card: KnowledgeCard) -> some View {
-        Button {
+        let badge = status(card)
+        return Button {
             start(mode: context.eligible.contains(card.id) ? .practice : .explore, scope: card.title, queue: [card.id])
         } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Text(String(format: "%03d", card.number))
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 30, alignment: .leading)
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: card.kind.symbol)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(GopherForgeTheme.accent)
+                    .frame(width: 32, height: 32)
+                    .background(GopherForgeTheme.accentWash(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(card.title).font(.callout.weight(.medium))
-                    Text(status(card)).font(.caption).foregroundStyle(.secondary)
+                    Text(card.title).font(.callout.weight(.medium)).foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(String(format: "%03d", card.number) + " · " + card.kind.label + (badge.detail.map { " · " + $0 } ?? ""))
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Spacer()
-                Image(systemName: card.kind.symbol).foregroundStyle(.secondary)
+                Spacer(minLength: 6)
+                Text(badge.title)
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(badge.tint)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(badge.tint.opacity(0.13), in: Capsule())
+                    .fixedSize()
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("knowledge.card.\(card.number)")
     }
 
-    private func status(_ card: KnowledgeCard) -> String {
+    private struct Badge {
+        var title: String
+        var tint: Color
+        var detail: String?
+    }
+
+    private func status(_ card: KnowledgeCard) -> Badge {
         let state = knowledge.states[card.id]
         if !context.eligible.contains(card.id) {
-            return "\(card.kind.label) · not learned yet · \(GoCourseCatalog.lesson(id: card.primaryLessonId)?.title ?? "")"
+            return Badge(title: "Not learned", tint: .secondary, detail: GoCourseCatalog.lesson(id: card.primaryLessonId)?.title)
         }
-        guard let due = state?.dueAt else { return "\(card.kind.label) · new" }
-        if due <= context.now { return "\(card.kind.label) · due" }
-        return "\(card.kind.label) · next \(due.formatted(date: .abbreviated, time: .omitted))"
+        guard let due = state?.dueAt else { return Badge(title: "New", tint: GopherForgeTheme.accent) }
+        if due <= context.now { return Badge(title: "Due", tint: GopherForgeTheme.warning) }
+        return Badge(title: due.formatted(.dateTime.day().month(.abbreviated)), tint: .green, detail: "next review")
     }
 
     private func start(mode: KnowledgeSessionCheckpoint.Mode, scope: String, queue: [String]) {

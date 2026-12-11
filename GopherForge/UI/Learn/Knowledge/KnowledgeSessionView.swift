@@ -20,6 +20,7 @@ struct KnowledgeSessionView: View {
     @State private var feedback = 0
     @State private var codeFrame: CGRect = .zero
     @State private var atTop = true
+    @State private var viewport: CGFloat = 0
     @State private var ignoresDrag = false
     /// True while a drag is under way and briefly after it ends. A swipe that
     /// starts on a link inside the card must not also press that link.
@@ -39,7 +40,7 @@ struct KnowledgeSessionView: View {
     private let lessonDistance: CGFloat = 120
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             if let card = session.current {
                 topBar
                 cardStack(card)
@@ -62,6 +63,7 @@ struct KnowledgeSessionView: View {
                 KnowledgeCardDetailSheet(card: card) { openedLesson = $0 }
             }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: session.isFlipped)
         .sensoryFeedback(.selection, trigger: feedback)
         .onDisappear { session.persist() }
     }
@@ -74,16 +76,37 @@ struct KnowledgeSessionView: View {
         }
     }
 
+    /// A progress bar with the position under it. The label keeps the
+    /// "Card N of M" wording: VoiceOver reads it, and UI tests wait on it.
     private var topBar: some View {
-        HStack {
-            Text("Card \(session.position) of \(session.total)")
-                .font(.footnote.weight(.semibold).monospacedDigit())
-                .accessibilityIdentifier("knowledge.session.position")
-            Spacer()
-            if session.mode != .review {
-                Text("Free practice · due dates unchanged").font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(.tertiarySystemFill))
+                    Capsule().fill(GopherForgeTheme.accentSolid)
+                        .frame(width: max(8, proxy.size.width * progressFraction))
+                }
+            }
+            .frame(height: 6)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: progressFraction)
+            .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                Text("Card \(session.position) of \(session.total)")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("knowledge.session.position")
+                Spacer(minLength: 8)
+                if session.mode != .review {
+                    Label("Due dates unchanged", systemImage: "calendar.badge.checkmark")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
         }
+    }
+
+    private var progressFraction: CGFloat {
+        guard session.total > 0 else { return 0 }
+        return CGFloat(session.ratedCount) / CGFloat(session.total)
     }
 
     // MARK: - Card and gestures
@@ -98,8 +121,10 @@ struct KnowledgeSessionView: View {
             ScrollView {
                 KnowledgeCardFace(card: card, isBack: session.isFlipped, deckTitle: deck,
                                   onMore: { if !dragging { showsDetail = true } }, onCodeFrame: { codeFrame = $0 })
+                    .frame(minHeight: viewport)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= $0.contentInsets.top + 1 } action: { atTop = $1 }
             if let hint {
                 Text(hint)
@@ -193,37 +218,54 @@ struct KnowledgeSessionView: View {
 
     // MARK: - Buttons
 
+    /// Before the flip there is one thing to do, so one wide button. After
+    /// it, two wide rating buttons that say what each choice does, with a
+    /// small button between them to look at the question again.
     private func controls(_ card: KnowledgeCard) -> some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Button { Task { await rate(.again) } } label: {
-                    Label("Again", systemImage: "arrow.uturn.left").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered).tint(GopherForgeTheme.berry)
-                .disabled(!session.isFlipped)
-                .keyboardShortcut(.leftArrow, modifiers: [])
-                .accessibilityHint("I forgot. The card comes back later in this session.")
-                .accessibilityIdentifier("knowledge.again")
+        VStack(spacing: 12) {
+            Group {
+                if session.isFlipped {
+                    HStack(spacing: 10) {
+                        Button { Task { await rate(.again) } } label: {
+                            RateLabel(title: "Again", detail: "Later this session", symbol: "arrow.uturn.left")
+                        }
+                        .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.berry))
+                        .keyboardShortcut(.leftArrow, modifiers: [])
+                        .accessibilityHint("I forgot. The card comes back later in this session.")
+                        .accessibilityIdentifier("knowledge.again")
 
-                Button(action: flip) {
-                    Label("Flip", systemImage: "arrow.left.arrow.right").frame(maxWidth: .infinity)
-                }
-                .accessibilityLabel(session.isFlipped ? "Show question" : "Show answer")
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.space, modifiers: [])
-                .accessibilityIdentifier("knowledge.flip")
+                        Button(action: flip) {
+                            Image(systemName: "arrow.left.arrow.right")
+                                .font(.body.weight(.semibold))
+                                .frame(width: 48, height: 60)
+                        }
+                        .buttonStyle(RateButtonStyle(tint: .secondary))
+                        .keyboardShortcut(.space, modifiers: [])
+                        .accessibilityLabel("Show question")
+                        .accessibilityIdentifier("knowledge.flip")
 
-                Button { Task { await rate(.good) } } label: {
-                    Label("Good", systemImage: "checkmark").frame(maxWidth: .infinity)
+                        Button { Task { await rate(.good) } } label: {
+                            RateLabel(title: "Good", detail: goodDetail(card), symbol: "checkmark")
+                        }
+                        .buttonStyle(RateButtonStyle(tint: .green))
+                        .keyboardShortcut(.rightArrow, modifiers: [])
+                        .accessibilityHint("I remembered.")
+                        .accessibilityIdentifier("knowledge.good")
+                    }
+                } else {
+                    Button(action: flip) {
+                        Label("Show answer", systemImage: "arrow.left.arrow.right")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 60)
+                    }
+                    .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.accentSolid, filled: true))
+                    .keyboardShortcut(.space, modifiers: [])
+                    .accessibilityIdentifier("knowledge.flip")
                 }
-                .buttonStyle(.bordered).tint(.green)
-                .disabled(!session.isFlipped)
-                .keyboardShortcut(.rightArrow, modifiers: [])
-                .accessibilityHint("I remembered.")
-                .accessibilityIdentifier("knowledge.good")
             }
-            .controlSize(.large)
-            HStack(spacing: 16) {
+            .transition(.opacity)
+
+            HStack(spacing: 20) {
                 Button { openedLesson = card.primaryLessonId } label: {
                     Label("Read lesson", systemImage: "book")
                 }
@@ -231,8 +273,9 @@ struct KnowledgeSessionView: View {
                 .accessibilityIdentifier("knowledge.lesson")
                 if card.offersPlayground {
                     Button { KnowledgePlayground.open(card: card, workspace: workspace, navigation: navigation) } label: {
-                        Label("Try in Playground", systemImage: "play.rectangle")
+                        Label("Playground", systemImage: "play.rectangle")
                     }
+                    .accessibilityLabel("Try in Playground")
                     .accessibilityIdentifier("knowledge.playground")
                 } else if card.app == "native-only" {
                     Label("Native Go only", systemImage: "desktopcomputer")
@@ -240,17 +283,28 @@ struct KnowledgeSessionView: View {
                         .accessibilityHint(card.nativeOnlyReason ?? "")
                 }
             }
-            .font(.callout)
+            .font(.subheadline.weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
         }
+    }
+
+    /// What Good does to this card, in days, so the choice is not abstract.
+    private func goodDetail(_ card: KnowledgeCard) -> String {
+        guard session.mode == .review else { return "Due date unchanged" }
+        let level = knowledge.states[card.id]?.level ?? -1
+        let days = KnowledgeScheduler.ladderDays[min(level + 1, KnowledgeScheduler.ladderDays.count - 1)]
+        return days == 1 ? "Next tomorrow" : "Next in \(days) days"
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { Task { await session.undo() } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                .disabled(!session.canUndo)
-                .keyboardShortcut("z", modifiers: .command)
-                .accessibilityIdentifier("knowledge.undo")
+            if session.canUndo {
+                Button { Task { await session.undo() } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .accessibilityIdentifier("knowledge.undo")
+            }
             if let card = session.current {
                 Menu {
                     let bookmarked = knowledge.bookmarks.contains(card.id)
@@ -303,6 +357,45 @@ struct KnowledgeSessionView: View {
         }
         .frame(maxHeight: .infinity)
         .accessibilityIdentifier("knowledge.session.summary")
+    }
+}
+
+/// Title over a short consequence, for the rating buttons.
+private struct RateLabel: View {
+    let title: String
+    let detail: String
+    let symbol: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Label(title, systemImage: symbol).font(.headline)
+            Text(detail).font(.caption2.weight(.medium)).opacity(0.8)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A tinted rounded button that never wraps its label and gives under the
+/// finger. Filled for the one primary action, a wash of the tint otherwise.
+struct RateButtonStyle: ButtonStyle {
+    var tint: Color
+    var filled = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(filled ? Color.white : tint)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(filled ? AnyShapeStyle(tint) : AnyShapeStyle(tint.opacity(0.14)))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

@@ -27,6 +27,7 @@ final class KnowledgeCardsUITests: XCTestCase {
         cards.tap()
         let all = app.buttons["knowledge.filter.All Go cards"]
         XCTAssertTrue(all.waitForExistence(timeout: 10))
+        snapshot("catalog")
         all.tap()
         let start = app.buttons["knowledge.filter.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
