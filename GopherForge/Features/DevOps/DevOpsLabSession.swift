@@ -198,9 +198,39 @@ final class DevOpsLabSession {
             setupPending = true
         }
         welcome()
+    }
+
+    private var started = false
+
+    /// Prepares the lab once its screen is on show. Never from init: SwiftUI
+    /// builds lab views (and so sessions) for every row of the lab list on
+    /// each render, and a setup run from each of those throwaway sessions
+    /// queued in front of the learner's commands, so the prompt seemed dead.
+    func start() {
+        guard !started else { return }
+        started = true
         if setupPending || lab.checks.contains(where: { $0.command != nil }) {
             Task { await self.drain() }
         }
+    }
+
+    /// Commands to try, shown under the welcome line until the first command:
+    /// the lab's own starter script, or a few basics in the playground.
+    var suggestions: [String] {
+        let starter = lab.starter.components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("#") && $0.count <= 48 }
+        let picks = starter.isEmpty ? (state.files.isEmpty ? ["help", "mkdir notes", "ls -la"] : ["ls -la", "help", "tree"]) : Array(starter.prefix(3))
+        return picks + (picks.contains("help") ? [] : ["help"])
+    }
+
+    /// Whether anything has been typed at the prompt yet.
+    var hasCommands: Bool { entries.contains { $0.kind == .command } }
+
+    /// Runs a suggested command as if it had been typed.
+    func suggest(_ command: String) {
+        guard !isRunning else { return }
+        enter(command)
     }
 
     /// Everything the terminal shows, as plain text.

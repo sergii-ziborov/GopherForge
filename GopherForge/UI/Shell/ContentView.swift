@@ -253,7 +253,7 @@ struct ContentView: View {
                             // workspace reserves its own space; Duo stays independent.
                             .padding(.trailing,
                                 item != .build && usesLandscapeNavigation ? 72 : 0)
-                            .toolbar(usesLandscapeNavigation ? .hidden : .automatic, for: .tabBar)
+                            .toolbar(usesLandscapeNavigation || navigation.hidesTabBar ? .hidden : .automatic, for: .tabBar)
                             .accessibilityIdentifier(AccessibilityID.section(item))
                     }
                 }

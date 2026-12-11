@@ -10,6 +10,8 @@ import Observation
 @Observable
 final class AppNavigation {
     var section: AppSection
+    /// Full-screen tools (the terminal) hide the tab bar while they are open.
+    var hidesTabBar = false
 
     init(section: AppSection = LaunchOptions.initialSection) {
         self.section = section

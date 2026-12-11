@@ -170,6 +170,7 @@ final class CourseDownloadsUITests: XCTestCase {
 
         let input = app.textFields["devops.terminal.input"]
         XCTAssertTrue(input.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["devops.suggestion.help"].exists, "a fresh terminal suggests commands to try")
         input.tap()
         input.typeText("cd scr")
         app.buttons["devops.key.tab"].tap()
@@ -188,7 +189,7 @@ final class CourseDownloadsUITests: XCTestCase {
         XCTAssertTrue(output(in: app, startingWith: "Saved ~/scripts/notes.txt").waitForExistence(timeout: 10))
         input.tap()
         input.typeText("grep -c ok notes.txt && kubectl get pods\n")
-        XCTAssertTrue(output(in: app, startingWith: "kubectl: unavailable here").waitForExistence(timeout: 60))
+        XCTAssertTrue(output(in: app, startingWith: "The connection to the server").waitForExistence(timeout: 60))
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "terminal-playground-session"; shot.lifetime = .keepAlways; add(shot)
     }
@@ -231,6 +232,34 @@ final class CourseDownloadsUITests: XCTestCase {
         input.typeText("kubectl get nodes\n")
         XCTAssertTrue(output(in: app, startingWith: "NAME").waitForExistence(timeout: 60), app.debugDescription)
         let terminal = XCTAttachment(screenshot: app.screenshot()); terminal.name = "terminal-kubectl"; terminal.lifetime = .keepAlways; add(terminal)
+    }
+
+    /// Reported from TestFlight 1.3.10 (72): with the course labs installed,
+    /// no command answered. Every render of the DevOps list built a session
+    /// per lab, and each queued its cluster setup ahead of the learner. A
+    /// cluster lab also showed no task at all because it has no checks.
+    func testClusterLabAnswersQuicklyAndShowsItsTask() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GopherForgeSection", "learn", "-GopherForgeCourseFixtures"]
+        app.launch()
+        let area = app.segmentedControls["learn.area"]
+        XCTAssertTrue(area.waitForExistence(timeout: 25))
+        area.buttons["DevOps"].tap()
+        let cluster = app.buttons["devops.kubernetes"]
+        XCTAssertTrue(cluster.waitForExistence(timeout: 10))
+        cluster.tap()
+        let input = app.textFields["devops.terminal.input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["devops.guide"].waitForExistence(timeout: 5), "a lab without checks still shows its task")
+        input.tap()
+        input.typeText("kubectl get nodes\n")
+        XCTAssertTrue(output(in: app, startingWith: "NAME").waitForExistence(timeout: 20), app.debugDescription)
+        input.typeText("kbctl\n")
+        XCTAssertTrue(output(in: app, startingWith: "kbctl: command not found").waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "cluster-lab"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["devops.guide"].tap()
+        let guide = XCTAttachment(screenshot: app.screenshot()); guide.name = "cluster-lab-guide"; guide.lifetime = .keepAlways; add(guide)
     }
 
     private func output(in app: XCUIApplication, startingWith text: String) -> XCUIElement {

@@ -14,12 +14,18 @@ struct DevOpsLabView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppNavigation.self) private var navigation
 
     private enum SidebarPanel: String, CaseIterable { case guide = "Lab", files = "Files" }
 
+
     init(lab: DevOpsLab) { _session = State(initialValue: DevOpsLabSession(lab: lab)) }
 
+    /// A lab with checks to pass.
     private var guided: Bool { !session.lab.checks.isEmpty }
+    /// Any lab but the free playground has a task to show, checks or not:
+    /// the cluster labs teach through their instructions alone.
+    private var hasGuide: Bool { guided || session.lab.id != DevOpsHomeView.scratchpad.id }
 
     var body: some View {
         Group {
@@ -31,12 +37,12 @@ struct DevOpsLabView: View {
                 }
             } else {
                 VStack(spacing: 0) {
-                    if guided { taskBar }
+                    if hasGuide { taskBar }
                     terminal
                 }
             }
         }
-        .navigationTitle(guided ? session.lab.title : "Terminal")
+        .navigationTitle(hasGuide ? session.lab.title : "Terminal")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .toolbarBackground(DevOpsTerminalStyle.background, for: .navigationBar)
@@ -72,15 +78,19 @@ struct DevOpsLabView: View {
             NavigationStack { DevOpsScriptEditor(session: session) }
                 .preferredColorScheme(.dark)
         }
-        .confirmationDialog(guided ? "Reset this lab?" : "Reset the playground?", isPresented: $resetting, titleVisibility: .visible) {
-            Button(guided ? "Reset lab files" : "Reset playground files", role: .destructive) { session.reset() }
+        .confirmationDialog(hasGuide ? "Reset this lab?" : "Reset the playground?", isPresented: $resetting, titleVisibility: .visible) {
+            Button(hasGuide ? "Reset lab files" : "Reset playground files", role: .destructive) { session.reset() }
         } message: {
-            Text(guided
+            Text(hasGuide
                 ? "Only files in this lab return to their starting state. Your projects, other labs and course progress are kept."
                 : "Every file, variable and function in the playground is removed. Your labs, projects and course progress are kept.")
         }
         .onChange(of: session.exitRequested) { _, exit in if exit { dismiss() } }
-        .onDisappear { session.stop(); session.saveDraft() }
+        .onAppear {
+            navigation.hidesTabBar = true
+            session.start()
+        }
+        .onDisappear { navigation.hidesTabBar = false; session.stop(); session.saveDraft() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { session.stop(); session.saveDraft() } }
     }
 
@@ -110,7 +120,7 @@ struct DevOpsLabView: View {
                     Button("Larger", systemImage: "textformat.size.larger") { fontSize = min(fontSize + 1, 22) }
                     Button("Smaller", systemImage: "textformat.size.smaller") { fontSize = max(fontSize - 1, 10) }
                 }
-                Button(guided ? "Reset lab…" : "Reset playground…", systemImage: "arrow.counterclockwise", role: .destructive) { resetting = true }
+                Button(hasGuide ? "Reset lab…" : "Reset playground…", systemImage: "arrow.counterclockwise", role: .destructive) { resetting = true }
                     .disabled(session.isRunning)
             } label: { Label("More", systemImage: "ellipsis.circle") }
             .accessibilityIdentifier("devops.menu")
@@ -121,16 +131,17 @@ struct DevOpsLabView: View {
     private var taskBar: some View {
         let checks = session.checks
         let passed = checks.filter(\.passed).count
+        let done = !checks.isEmpty && passed == checks.count
         return HStack(spacing: 12) {
             Button { showingGuide = true } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: passed == checks.count ? "checkmark.seal.fill" : "list.bullet.clipboard")
+                    Image(systemName: done ? "checkmark.seal.fill" : "list.bullet.clipboard")
                         .font(.title3)
-                        .foregroundStyle(passed == checks.count ? .green : DevOpsTerminalStyle.path)
+                        .foregroundStyle(done ? .green : DevOpsTerminalStyle.path)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(session.lab.objective).font(.subheadline.weight(.semibold)).lineLimit(2)
                             .foregroundStyle(DevOpsTerminalStyle.text)
-                        Text("\(passed) of \(checks.count) checks passed · Lab guide")
+                        Text(checks.isEmpty ? "Tap for the steps · Lab guide" : "\(passed) of \(checks.count) checks passed · Lab guide")
                             .font(.caption).foregroundStyle(DevOpsTerminalStyle.dim)
                             .accessibilityIdentifier("devops.checks")
                     }
@@ -153,14 +164,14 @@ struct DevOpsLabView: View {
 
     private var sidebar: some View {
         VStack(spacing: 0) {
-            if guided {
+            if hasGuide {
                 Picker("Panel", selection: $sidebarPanel) {
                     ForEach(SidebarPanel.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
                 .padding(12)
             }
-            if guided && sidebarPanel == .guide {
+            if hasGuide && sidebarPanel == .guide {
                 guide {}
             } else {
                 DevOpsFilesView(session: session)
@@ -178,6 +189,23 @@ struct DevOpsLabView: View {
                 Text(session.lab.objective).font(.headline)
                 Text(session.lab.instructions).textSelection(.enabled)
             }
+            if !session.suggestions.isEmpty {
+                Section {
+                    ForEach(session.suggestions, id: \.self) { command in
+                        Button {
+                            onRun()
+                            session.suggest(command)
+                        } label: {
+                            Label(command, systemImage: "chevron.right.circle")
+                                .font(.system(.callout, design: .monospaced))
+                        }
+                        .disabled(session.isRunning || session.needsReset)
+                    }
+                } header: { Text("Try first") } footer: {
+                    Text("Tap a command to run it in the terminal, or type it yourself.")
+                }
+            }
+            if !session.source.isEmpty {
             Section {
                 Text(session.source.isEmpty ? "# empty" : session.source)
                     .font(.system(.footnote, design: .monospaced))
@@ -198,6 +226,8 @@ struct DevOpsLabView: View {
             } header: { Text("Script") } footer: {
                 Text("Run sends the whole script to the terminal. You can also type each command yourself.")
             }
+            }
+            if !checks.isEmpty {
             Section {
                 ForEach(Array(checks.enumerated()), id: \.offset) { _, check in
                     Label(check.description, systemImage: check.passed ? "checkmark.circle.fill" : "circle")
@@ -208,6 +238,7 @@ struct DevOpsLabView: View {
                     .accessibilityIdentifier(sizeClass == .regular ? "devops.checks" : "devops.guide.checks")
             } footer: {
                 Text("Checks read the actual files in this lab after every command.")
+            }
             }
             Section {
                 Button("Reset lab…", systemImage: "arrow.counterclockwise", role: .destructive) { resetting = true }

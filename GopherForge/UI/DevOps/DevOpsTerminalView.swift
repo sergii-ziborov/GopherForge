@@ -125,6 +125,7 @@ struct DevOpsTerminalView: View {
                     ForEach(session.entries) { entry in
                         DevOpsTerminalLine(entry: entry, fontSize: fontSize).id(entry.id)
                     }
+                    if !session.hasCommands { suggestions }
                     prompt.id("prompt")
                 }
                 .padding(.horizontal, 12)
@@ -164,6 +165,31 @@ struct DevOpsTerminalView: View {
         }
     }
 
+    /// Commands to try before the first one is typed. Tapping runs it.
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Try:").font(.system(size: fontSize - 1, design: .monospaced)).foregroundStyle(DevOpsTerminalStyle.dim)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(session.suggestions, id: \.self) { command in
+                        Button { session.suggest(command) } label: {
+                            Text(command)
+                                .font(.system(size: fontSize, design: .monospaced))
+                                .foregroundStyle(DevOpsTerminalStyle.prompt)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(DevOpsTerminalStyle.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(session.isRunning)
+                        .accessibilityHint("Runs this command")
+                        .accessibilityIdentifier("devops.suggestion.\(command)")
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
     private var promptText: AttributedString {
         if session.continuation != nil {
             var more = AttributedString("> ")
@@ -184,13 +210,32 @@ struct DevOpsTerminalLine: View {
     let fontSize: Double
 
     var body: some View {
+        if isTable {
+            // Columns (kubectl get, docker ps, ls -l) keep their alignment:
+            // the block scrolls sideways instead of wrapping mid-row.
+            ScrollView(.horizontal, showsIndicators: false) {
+                line.fixedSize(horizontal: true, vertical: true)
+            }
+            .accessibilityIdentifier("devops.output.table")
+        } else {
+            line.fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var line: some View {
         Text(content)
             .font(.system(size: fontSize, design: .monospaced))
             .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, entry.kind == .command && !entry.continuation ? 4 : 0)
             .accessibilityIdentifier(entry.kind == .command ? "devops.command" : "devops.output")
+    }
+
+    /// Output whose lines are laid out in space-padded columns.
+    private var isTable: Bool {
+        guard entry.kind == .output else { return false }
+        let lines = entry.text.split(separator: "\n")
+        return lines.count >= 2 && lines.filter { $0.contains("   ") }.count >= 2
     }
 
     private var content: AttributedString {
@@ -259,6 +304,11 @@ private struct DevOpsPromptField: UIViewRepresentable {
         field.inputAssistantItem.trailingBarButtonGroups = []
         field.accessibilityIdentifier = "devops.terminal.input"
         field.accessibilityLabel = "Command"
+        // A hint at the empty prompt, as some shells show one: what to type.
+        field.attributedPlaceholder = NSAttributedString(
+            string: "type a command · help lists them",
+            attributes: [.foregroundColor: UIColor(DevOpsTerminalStyle.dim).withAlphaComponent(0.7),
+                         .font: UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)])
         field.delegate = context.coordinator
         field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
         field.inputAccessoryView = DevOpsKeyRow(coordinator: context.coordinator)

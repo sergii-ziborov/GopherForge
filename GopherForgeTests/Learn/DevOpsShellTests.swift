@@ -47,6 +47,13 @@ final class DevOpsShellTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let session = DevOpsLabSession(lab: lab, storage: root.appending(path: "state.json"))
+        // Reported from TestFlight 1.3.10 (72): building a session must not
+        // run anything. SwiftUI builds one per lab row on every render, and
+        // their setup runs queued ahead of the learner's commands.
+        try await Task.sleep(for: .milliseconds(800))
+        XCTAssertNil(session.state.sim, "a session does nothing until its screen starts it")
+        XCTAssertFalse(session.isRunning)
+        session.start()
         for _ in 0..<600 where session.state.sim == nil || session.isRunning {
             try await Task.sleep(for: .milliseconds(100))
         }
