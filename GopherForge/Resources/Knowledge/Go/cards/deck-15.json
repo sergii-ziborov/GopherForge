@@ -1,0 +1,276 @@
+[
+ {
+  "id": "go.semantics.141",
+  "revision": 1,
+  "title": "Unexported fields stay in their package",
+  "conceptId": "api.exported-identifiers",
+  "unitId": "modules",
+  "primaryLessonId": "modules.exported-by-case",
+  "relatedLessonIds": ["clean-production.package-apis", "modules.naming"],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "Config is exported and main already holds a value of it. Can main set the retries field?",
+   "code": "// package lib\ntype Config struct {\n    Name    string\n    retries int\n}\n\n// package main\ncfg := lib.Config{Name: \"api\"}\ncfg.retries = 3"
+  },
+  "back": {
+   "answer": "No. retries is unexported, so outside lib cfg.retries does not compile.",
+   "why": "Visibility is per identifier, not per type: a name is exported only if it starts with an upper-case letter. Exporting Config exports the type and Name, not retries. Other packages cannot read, set or name it in a composite literal, and reflection-based encoders such as encoding/json skip it for the same reason. The compiler says: cannot refer to unexported field retries.",
+   "fix": "Export the field (Retries) if callers may set any value, or keep it unexported and offer a method or option such as SetRetries that can validate the value."
+  },
+  "references": ["https://go.dev/ref/spec#Exported_identifiers", "https://go.dev/ref/spec#Selectors"],
+  "check": {
+   "mode": "compile-error",
+   "category": "unexported-field",
+   "match": "cfg\\.retries undefined \\(cannot refer to unexported field retries\\)",
+   "contrasts": [{"dir": "setter", "check": {"mode": "run", "stdout": "api retries=3\n"}}]
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The fixture has two packages, main and lib; the Playground builds a single main.go."
+ },
+ {
+  "id": "go.semantics.142",
+  "revision": 1,
+  "title": "Who may import an internal package",
+  "conceptId": "api.internal-packages",
+  "unitId": "architecture",
+  "primaryLessonId": "architecture.package-boundaries",
+  "relatedLessonIds": ["modules.import-path", "clean-production.package-apis"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "All three packages are in the same module. Does main.go, at the module root, build?",
+   "code": "// module knowledge.example/c142\n// store/internal/codec/codec.go\npackage codec\n\n// main.go\nimport \".../c142/store/internal/codec\"\n\nfmt.Println(codec.Encode(\"x\"))"
+  },
+  "back": {
+   "answer": "No. Only code under store/ may import store/internal/codec.",
+   "why": "The go command enforces internal directories: a path containing internal can be imported only by packages rooted at the parent of internal. Here that parent is store, so store and its subpackages may import codec, but the module root may not, even within one module. The build fails with: use of internal package … not allowed.",
+   "fix": "Go through store's exported API, or move the package to a top-level internal/ directory (c142/internal/codec) if the whole module should share it."
+  },
+  "references": ["https://pkg.go.dev/cmd/go#hdr-Internal_Directories", "https://go.dev/doc/modules/layout"],
+  "check": {
+   "mode": "compile-error",
+   "category": "internal-import",
+   "match": "use of internal package knowledge\\.example/c142/store/internal/codec not allowed",
+   "contrasts": [{"dir": "via-store", "check": {"mode": "run", "stdout": "[x]\n"}}]
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The rule is enforced by the go command across several packages and directories; the Playground builds a single main.go."
+ },
+ {
+  "id": "go.semantics.143",
+  "revision": 1,
+  "title": "A useful zero value needs every field",
+  "conceptId": "api.zero-value",
+  "unitId": "core",
+  "primaryLessonId": "core.zero-values",
+  "relatedLessonIds": ["collections.map-zero-value", "concurrency.mutex"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Registry is documented as ready to use at its zero value, like sync.Mutex. What happens here?",
+   "code": "type Registry struct {\n    mu sync.Mutex\n    m  map[string]int\n}\n\nfunc (r *Registry) Add(k string) {\n    r.mu.Lock()\n    defer r.mu.Unlock()\n    r.m[k]++\n}\nvar r Registry\nr.Add(\"a\")"
+  },
+  "back": {
+   "answer": "It panics: assignment to entry in nil map. The mutex is ready; the map is not.",
+   "why": "A struct's zero value is useful only if each field's zero value is. sync.Mutex and bytes.Buffer are designed that way: an unlocked mutex, an empty buffer. A nil map reads as empty but panics on the first write, so the promise in the docs is broken by one field.",
+   "fix": "Create the map lazily inside Add, under the lock: if r.m == nil { r.m = make(map[string]int) }. Otherwise drop the promise and require a constructor such as NewRegistry."
+  },
+  "references": ["https://go.dev/doc/effective_go#allocation_new", "https://pkg.go.dev/sync#Mutex", "https://go.dev/ref/spec#Map_types"],
+  "check": {
+   "mode": "panic",
+   "match": "assignment to entry in nil map",
+   "contrasts": [{"dir": "lazy-map", "check": {"mode": "run", "stdout": "map[a:1]\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.144",
+  "revision": 1,
+  "title": "Returning an interface hides methods",
+  "conceptId": "api.return-concrete",
+  "unitId": "clean-code",
+  "primaryLessonId": "clean.interfaces",
+  "relatedLessonIds": ["interfaces.implicit", "clean-production.package-apis"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "*FileStore has both Get and Path. Does the last line compile?",
+   "code": "type Store interface {\n    Get(key string) string\n}\n\nfunc NewFileStore(p string) Store {\n    return &FileStore{path: p}\n}\n\ns := NewFileStore(\"/var/db\")\nfmt.Println(s.Path())"
+  },
+  "back": {
+   "answer": "No. s has the static type Store, whose method set is only Get.",
+   "why": "A selector is checked against the static type. The constructor's result type is Store, so every other method of *FileStore is invisible to callers without a type assertion. Returning an interface also fixes the API to that interface. Because Go interfaces are satisfied implicitly, returning the concrete type loses nothing: callers can still pass it to anything that wants a Store.",
+   "fix": "Accept interfaces, return structs: declare func NewFileStore(p string) *FileStore, and let consumers that need only Get take a small Store parameter."
+  },
+  "references": ["https://go.dev/wiki/CodeReviewComments#interfaces", "https://go.dev/ref/spec#Selectors"],
+  "check": {
+   "mode": "compile-error",
+   "category": "missing-method",
+   "match": "s\\.Path undefined \\(type Store has no field or method Path\\)",
+   "contrasts": [{"dir": "concrete", "check": {"mode": "run", "stdout": "/var/db\nuser@/var/db\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.145",
+  "revision": 1,
+  "title": "Functional options after defaults",
+  "conceptId": "api.functional-options",
+  "unitId": "clean-code",
+  "primaryLessonId": "clean.configuration",
+  "relatedLessonIds": ["patterns.builder", "structs.closures"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Option is func(*Server). The caller asked for port 9000. Which port does the server get?",
+   "code": "func WithPort(p int) Option {\n    return func(s *Server) { s.port = p }\n}\nfunc New(opts ...Option) *Server {\n    s := &Server{}\n    for _, opt := range opts {\n        opt(s)\n    }\n    s.port = 80 // default\n    return s\n}\nfmt.Println(New(WithPort(9000)).port)"
+  },
+  "back": {
+   "answer": "80. The default is assigned after the options ran, overwriting 9000.",
+   "why": "A functional option is just a closure that mutates the value it is given; New calls them in order and nothing protects a field afterwards. Assigning defaults after the loop silently overwrites every caller's choice. The pattern only works when the defaults are in place first and each option, applied in argument order, overrides them, so a later option also wins over an earlier one.",
+   "fix": "Start from the defaults, s := &Server{port: 80}, then apply the options, then validate the result once before returning."
+  },
+  "references": ["https://go.dev/ref/spec#Function_literals", "https://go.dev/doc/effective_go#composite_literals"],
+  "check": {
+   "mode": "run",
+   "stdout": "80\n",
+   "contrasts": [{"dir": "defaults-first", "check": {"mode": "run", "stdout": "9000\n80\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.146",
+  "revision": 1,
+  "title": "Two embedded Close methods",
+  "conceptId": "api.embedding-conflicts",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.embedding",
+  "relatedLessonIds": ["structs.methods", "interfaces.method-sets"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The struct declaration compiles. Does the call f.Close() compile too?",
+   "code": "type Reader struct{}\nfunc (Reader) Close() error { return nil }\n\ntype Writer struct{}\nfunc (Writer) Close() error { return nil }\n\ntype File struct {\n    Reader\n    Writer\n}\nvar f File\nf.Close()"
+  },
+  "back": {
+   "answer": "No: ambiguous selector f.Close. Both Close methods are at the same depth.",
+   "why": "Embedding promotes the fields and methods of each embedded type, and a selector picks the one at the shallowest depth. Here Reader.Close and Writer.Close are both at depth 1, so neither is promoted; the conflict is legal until you use the name. File also does not satisfy io.Closer. A method declared on File itself (depth 0) would win over both.",
+   "fix": "Declare Close on File and decide what it means, for example return errors.Join(f.Writer.Close(), f.Reader.Close()), or call f.Reader.Close() explicitly."
+  },
+  "references": ["https://go.dev/ref/spec#Selectors", "https://go.dev/doc/effective_go#embedding"],
+  "check": {
+   "mode": "compile-error",
+   "category": "ambiguous-selector",
+   "match": "ambiguous selector f\\.Close",
+   "contrasts": [{"dir": "own-method", "check": {"mode": "run", "stdout": "writer closed\nreader closed\n<nil>\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.147",
+  "revision": 1,
+  "title": "Promoted methods do not dispatch back",
+  "conceptId": "api.embedding-not-inheritance",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.embedding",
+  "relatedLessonIds": ["structs.methods", "patterns.template-method"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "Derived embeds Base and declares its own Name. What does the last line print?",
+   "code": "type Base struct{}\n\nfunc (Base) Name() string { return \"base\" }\nfunc (b Base) Hello() string {\n    return \"hello from \" + b.Name()\n}\n\ntype Derived struct{ Base }\n\nfunc (Derived) Name() string { return \"derived\" }\nd := Derived{}\nfmt.Println(d.Name(), \"|\", d.Hello())"
+  },
+  "back": {
+   "answer": "derived | hello from base",
+   "why": "d.Hello() is shorthand for d.Base.Hello(): the promoted method runs with the embedded Base as its receiver, and inside it b.Name() is a static call to Base.Name. Base does not know it is embedded, and there is no virtual dispatch back to the outer type. Derived.Name only shadows the name for selectors on Derived.",
+   "fix": "When the embedded code must call behaviour the outer type supplies, pass that behaviour in explicitly: a field of interface or func type that Hello calls, set by Derived."
+  },
+  "references": ["https://go.dev/doc/effective_go#embedding", "https://go.dev/ref/spec#Struct_types"],
+  "check": {
+   "mode": "run",
+   "stdout": "derived | hello from base\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.148",
+  "revision": 1,
+  "title": "A sentinel is a value, not its text",
+  "conceptId": "api.sentinel-errors",
+  "unitId": "errors",
+  "primaryLessonId": "errors.is-and-as",
+  "relatedLessonIds": ["errors.custom-type", "clean.errors"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "err wraps ErrNotFound with %w. What do the two Println calls print?",
+   "code": "var ErrNotFound = errors.New(\"not found\")\n\nerr := find(7)\nsame := errors.New(\"not found\")\nfmt.Println(errors.Is(err, same),\n    errors.Is(err, ErrNotFound))\nfmt.Println(same == errors.New(\"not found\"))"
+  },
+  "back": {
+   "answer": "false true, then false",
+   "why": "errors.New returns a distinct value on every call, even for identical text, so a sentinel error is identified by the one exported variable, not by its message. errors.Is walks the wrap chain comparing with ==. That makes the variable part of the package's API: callers depend on it. When callers need details, such as which key was missing, export an error type and let them use errors.As instead.",
+   "fix": "Compare with the exported variable, errors.Is(err, store.ErrNotFound), and never match on err.Error() text."
+  },
+  "references": ["https://pkg.go.dev/errors#New", "https://pkg.go.dev/errors#Is", "https://go.dev/blog/go1.13-errors"],
+  "check": {
+   "mode": "run",
+   "stdout": "false true\nfalse\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.149",
+  "revision": 1,
+  "title": "Variables first, then init per file",
+  "conceptId": "api.init-order",
+  "unitId": "modules",
+  "primaryLessonId": "modules.init",
+  "relatedLessonIds": ["modules.startup-ownership"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "One package main in three files; trace prints its argument. In which order do the four lines appear?",
+   "code": "// a.go\nfunc init() { fmt.Println(\"a init\") }\n\n// b.go\nvar x = trace(\"b var\")\n\nfunc init() { fmt.Println(\"b init\") }\n\n// main.go\nfunc main() { fmt.Println(\"main\") }"
+  },
+  "back": {
+   "answer": "b var, a init, b init, main",
+   "why": "Package initialization happens in two phases. First every package-level variable in all files is initialized, in dependency order. Only then do the init functions run, in the order the files are presented to the compiler; the go command sorts them by file name, so a.go's init runs before b.go's. main starts last. Imported packages finish all of this first.",
+   "fix": "Do not let one file's init depend on another's. Prefer explicit initialization called from main, which makes the order visible and errors returnable."
+  },
+  "references": ["https://go.dev/ref/spec#Package_initialization", "https://go.dev/ref/spec#Program_initialization_and_execution"],
+  "check": {
+   "mode": "run",
+   "stdout": "b var\na init\nb init\nmain\n"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The order depends on several source files; the Playground builds a single main.go."
+ },
+ {
+  "id": "go.semantics.150",
+  "revision": 1,
+  "title": "Package name versus directory",
+  "conceptId": "api.package-name",
+  "unitId": "modules",
+  "primaryLessonId": "modules.naming",
+  "relatedLessonIds": ["modules.import-path"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The directory is strutil but its file starts with package textutil. Which name must main use to call Shout?",
+   "code": "// strutil/upper.go\npackage textutil\n\nfunc Shout(s string) string { … }\n\n// main.go\nimport \".../c150/strutil\"\n\nfmt.Println(???.Shout(\"hi\"))"
+  },
+  "back": {
+   "answer": "textutil. The package clause names the package, not the directory.",
+   "why": "An import path locates a directory; the identifier it binds in the importing file is the name from that package's package clause. Here that is textutil, so strutil.Shout would be undefined. The two usually match only by convention, and a mismatch forces every reader to open the package to learn its name.",
+   "fix": "Name the directory after the package (textutil/), or give the import an explicit name: import textutil \".../strutil\"."
+  },
+  "references": ["https://go.dev/ref/spec#Import_declarations", "https://go.dev/ref/spec#Package_clause", "https://go.dev/doc/effective_go#package-names"],
+  "check": {
+   "mode": "run",
+   "stdout": "HI!\n"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The fixture needs a second package in its own directory; the Playground builds a single main.go."
+ }
+]

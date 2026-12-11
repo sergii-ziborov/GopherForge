@@ -1,0 +1,272 @@
+[
+ {
+  "id": "go.semantics.121",
+  "revision": 1,
+  "title": "What makes a pointer escape",
+  "conceptId": "runtime.escape-analysis",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.stack-and-heap",
+  "relatedLessonIds": ["structs.escape", "modules.profiles-contention"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "testing.AllocsPerRun measures each function. How many heap allocations per call do sum and save make?",
+   "code": "type Point struct{ X, Y int }\nvar keep *Point\n\nfunc sum() int {\n    p := &Point{1, 2}\n    return p.X + p.Y\n}\nfunc save() {\n    p := &Point{1, 2}\n    keep = p\n}"
+  },
+  "back": {
+   "answer": "sum: 0, save: 1. Only the pointer that outlives the call escapes.",
+   "why": "Escape analysis asks whether a value can be reached after its function returns. In sum, p never leaves the call, so the Point stays on the stack although its address is taken. save stores p in a package variable that outlives the call, so the Point must go on the heap. Storing a pointer in a longer-lived structure, sending it on a channel or capturing it in an escaping closure has the same effect.",
+   "fix": "Ask the compiler instead of guessing: go build -gcflags=-m prints its escape decisions, and a benchmark's allocs/op shows what they cost. Keep short-lived values local; do not contort an API to avoid one allocation the profile does not show."
+  },
+  "compare": ["go.semantics.089"],
+  "references": ["https://go.dev/doc/faq#stack_or_heap", "https://pkg.go.dev/testing#AllocsPerRun", "https://go.dev/doc/gc-guide"],
+  "check": {
+   "mode": "run",
+   "stdout": "sum: 0\nsave: 1\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.122",
+  "revision": 1,
+  "title": "make with a length, then append",
+  "conceptId": "slices.preallocation",
+  "unitId": "collections",
+  "primaryLessonId": "collections.length-capacity",
+  "relatedLessonIds": ["collections.make-and-new", "collections.append-aliasing"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "This was meant to preallocate room for three IDs. What does the last line print?",
+   "code": "names := []string{\"a\", \"b\", \"c\"}\nids := make([]int, len(names))\nfor i := range names {\n    ids = append(ids, i+1)\n}\nfmt.Println(len(ids), ids)"
+  },
+  "back": {
+   "answer": "6 [0 0 0 1 2 3]",
+   "why": "make([]int, n) creates a slice whose length is already n, filled with zeros. append always writes after the last element, so the three IDs land behind three zeros, and because the slice is full the first append also has to allocate a bigger array. Capacity is room to grow; length is what the slice already holds.",
+   "fix": "Preallocate with length 0 and capacity n: make([]int, 0, len(names)), then append. That allocates once and never regrows. Or keep make([]int, n) and assign by index: ids[i] = i + 1."
+  },
+  "compare": ["go.semantics.013"],
+  "references": ["https://go.dev/ref/spec#Making_slices_maps_and_channels", "https://go.dev/ref/spec#Appending_and_copying_slices"],
+  "check": {
+   "mode": "run",
+   "stdout": "6 [0 0 0 1 2 3]\n3 [1 2 3] allocs: 1\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.123",
+  "revision": 1,
+  "title": "+= in a loop versus strings.Builder",
+  "conceptId": "strings.builder",
+  "unitId": "collections",
+  "primaryLessonId": "collections.strings-builder",
+  "relatedLessonIds": ["runtime.gc-budget"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "parts holds 8 non-empty strings. How many heap allocations does this loop make, and how many does a strings.Builder sized with Grow make?",
+   "code": "var s string\nfor _, p := range parts {\n    s += p\n}"
+  },
+  "back": {
+   "answer": "7 for +=, one new string per join after the first; 1 for the Builder.",
+   "why": "Strings are immutable, so s += p allocates a new string and copies all of s plus p into it. Only the first step is free, because \"\" + p can return p itself. Over n parts that is n - 1 allocations and quadratic copying. A Builder appends into one growing byte buffer; Grow(total) sizes it once, and String() returns those bytes without another copy.",
+   "fix": "In loops, use a strings.Builder and call Grow with the final length when you know it, or strings.Join for a slice of parts. A single a + b + c expression is fine: it is concatenated in one allocation."
+  },
+  "compare": ["go.semantics.099"],
+  "references": ["https://pkg.go.dev/strings#Builder", "https://pkg.go.dev/strings#Builder.Grow", "https://go.dev/ref/spec#String_concatenation"],
+  "check": {
+   "mode": "run",
+   "stdout": "+=: 7\nBuilder: 1\ntrue\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.124",
+  "revision": 1,
+  "title": "range over an array copies it",
+  "conceptId": "arrays.range-copy",
+  "unitId": "collections",
+  "primaryLessonId": "collections.arrays",
+  "relatedLessonIds": ["collections.slice-walkthrough"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The loop writes grid[3] before it reaches index 3. What does it print?",
+   "code": "var grid [4]int\nfor i, v := range grid {\n    grid[3] = 9\n    if i == 3 {\n        fmt.Println(v)\n    }\n}"
+  },
+  "back": {
+   "answer": "0",
+   "why": "The range expression is evaluated once before the loop, and an array is a value: evaluating grid copies all of it. The iteration values come from that copy, so the write to grid[3] is not seen. For a large array the copy itself is the cost: ranging over a [1 << 20]int by value with an index and a value copies 8 MB first. A slice or a pointer to the array is not copied.",
+   "fix": "Range over &grid or grid[:] to read the live array without the copy. With only an index (for i := range grid) the expression is not evaluated, so nothing is copied."
+  },
+  "compare": ["go.semantics.049", "go.semantics.011"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://go.dev/ref/spec#Array_types"],
+  "check": {
+   "mode": "run",
+   "stdout": "0\n9\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.125",
+  "revision": 1,
+  "title": "The range value is a copy",
+  "conceptId": "slices.range-value-copy",
+  "unitId": "structs",
+  "primaryLessonId": "structs.pointers",
+  "relatedLessonIds": ["collections.slice-walkthrough", "structs.literals"],
+  "kind": "debug",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "This loop is meant to count one visit per user. What does the last line print?",
+   "code": "type User struct {\n    Name   string\n    Visits int\n}\nusers := []User{{\"ann\", 0}, {\"bob\", 0}}\nfor _, u := range users {\n    u.Visits++\n}\nfmt.Println(users)"
+  },
+  "back": {
+   "answer": "[{ann 0} {bob 0}]",
+   "why": "The range value u is a separate variable that receives a copy of each element. Incrementing u.Visits changes the copy, which is discarded at the end of the iteration; the slice is never written. The copy also costs time: every iteration copies the whole struct, which matters when elements are large.",
+   "fix": "Index the slice: for i := range users { users[i].Visits++ }. That writes the element in place and copies nothing. A []*User would also work, but changes who owns the values."
+  },
+  "compare": ["go.semantics.037"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://go.dev/ref/spec#Assignment_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "[{ann 0} {bob 0}]\n[{ann 1} {bob 1}]\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.126",
+  "revision": 1,
+  "title": "A pool of []byte still allocates",
+  "conceptId": "runtime.pool-ownership",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.pool-ownership",
+  "relatedLessonIds": ["runtime.gc-budget", "interfaces.empty"],
+  "kind": "debug",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The pool should make this allocation-free. Measured with AllocsPerRun, how many heap allocations does each Get, append, Put cycle make?",
+   "code": "var pool = sync.Pool{\n    New: func() any {\n        return make([]byte, 0, 1024)\n    },\n}\n\nbuf := pool.Get().([]byte)\nbuf = append(buf[:0], data...)\npool.Put(buf)"
+  },
+  "back": {
+   "answer": "1. Put(buf) copies the slice header into a new interface value every time.",
+   "why": "Put takes an any. A slice is a three-word header (pointer, length, capacity), too big to sit in an interface directly, so converting buf to any allocates a copy of the header on every Put. The 1 KB array is reused, but each cycle still allocates. A pointer fits in an interface without allocating, which is why pools usually hold *bytes.Buffer or *[]byte.",
+   "fix": "Pool a pointer: New returns &b for b := make([]byte, 0, 1024); Get yields bp := pool.Get().(*[]byte), you work on *bp and Put(bp) back. Store the possibly grown slice in *bp before Put."
+  },
+  "compare": ["go.semantics.087", "go.semantics.128"],
+  "references": ["https://pkg.go.dev/sync#Pool", "https://pkg.go.dev/testing#AllocsPerRun"],
+  "check": {
+   "mode": "run",
+   "stdout": "[]byte pool: 1\n*[]byte pool: 0\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.127",
+  "revision": 1,
+  "title": "b.Loop runs the setup once",
+  "conceptId": "testing.benchmarks",
+  "unitId": "modules",
+  "primaryLessonId": "modules.benchmark-load",
+  "relatedLessonIds": ["modules.profiles-contention", "modules.tests"],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "loadFixture is slow. How often does it run in this benchmark, and is its time measured? How would a for range b.N loop differ?",
+   "code": "func BenchmarkParse(b *testing.B) {\n    data := loadFixture()\n    for b.Loop() {\n        Parse(data)\n    }\n}"
+  },
+  "back": {
+   "answer": "Once, untimed. A b.N benchmark reruns the whole function, setup too, as N grows.",
+   "why": "With b.Loop (Go 1.24+) the benchmark function runs once per measurement: Loop resets the timer on its first call and stops it when it returns false, so setup and cleanup are not measured. A b.N benchmark is called again with growing N, repeating loadFixture each time and timing it unless b.ResetTimer is called. In a b.Loop body, call arguments and results are kept alive, so the compiler cannot delete the work.",
+   "fix": "Write new benchmarks as for b.Loop() { ... } with setup before the loop. Don't mix b.Loop and b.N in one benchmark. Run with -benchmem for allocs/op, and compare runs with benchstat."
+  },
+  "references": ["https://pkg.go.dev/testing#B.Loop", "https://pkg.go.dev/testing#hdr-Benchmarks", "https://pkg.go.dev/testing#Benchmark"],
+  "versionNote": "testing.B.Loop is available since Go 1.24.",
+  "check": {
+   "mode": "run",
+   "stdout": "b.Loop: setup ran 1 time(s)\nb.N: setup ran more than once: true\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.128",
+  "revision": 1,
+  "title": "Boxing an int into any",
+  "conceptId": "interfaces.boxing",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.empty",
+  "relatedLessonIds": ["runtime.stack-and-heap", "runtime.gc-budget"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "small and big are package variables. How many heap allocations does each assignment to sink make, as measured by AllocsPerRun?",
+   "code": "var small, big = 7, 1000\nvar sink any\n\nsink = small // A\nsink = big   // B"
+  },
+  "back": {
+   "answer": "A: 0, B: 1. Only the int outside 0 to 255 needs a heap copy.",
+   "why": "An interface value holds a type and a pointer to the data. A pointer-shaped value (pointer, map, channel, func) is stored directly, but an int must be copied to memory the interface can point to; when the interface escapes, as sink does, that copy is on the heap. The gc runtime skips it for zero-sized values, constants and integers 0 to 255, served from a static table. An implementation detail, not a language rule.",
+   "fix": "On hot paths, avoid converting values to any: prefer concrete types or generics over any parameters, and use strconv.AppendInt instead of fmt for numbers. Confirm with -benchmem before changing code."
+  },
+  "compare": ["go.semantics.126"],
+  "references": ["https://go.dev/ref/spec#Interface_types", "https://pkg.go.dev/testing#AllocsPerRun", "https://go.dev/doc/faq#stack_or_heap"],
+  "check": {
+   "mode": "run",
+   "stdout": "small: 0\nbig: 1\npointer: 0\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.129",
+  "revision": 1,
+  "title": "Which string(b) conversion copies",
+  "conceptId": "strings.byte-conversion",
+  "unitId": "collections",
+  "primaryLessonId": "collections.runes-not-bytes",
+  "relatedLessonIds": ["runtime.stack-and-heap", "stdlib.borrowed-buffers"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "sink is a package variable. Which conversion allocates a new copy of b on the heap: A, B or both?",
+   "code": "m := map[string]int{\"go\": 1}\nb := []byte(\"go\")\n\nn := m[string(b)] // A\ns := string(b)    // B\nsink = s"
+  },
+  "back": {
+   "answer": "Only B. A map lookup with m[string(b)] does not copy the bytes.",
+   "why": "A string must never change, so converting a []byte to a string normally copies it. The gc compiler skips the copy where the string cannot outlive the expression: the key in m[string(b)], comparisons such as string(b) == \"go\", and concatenation operands. B is stored in a package variable, so it needs its own heap copy. A short result that does not escape can also use a stack buffer.",
+   "fix": "Look up maps with m[string(b)] directly instead of converting first into a variable. Convert once and reuse the string when you need it more than once. Don't use unsafe to avoid the copy unless b can never change afterwards."
+  },
+  "compare": ["go.semantics.024"],
+  "references": ["https://go.dev/ref/spec#Conversions_to_and_from_a_string_type", "https://pkg.go.dev/testing#AllocsPerRun"],
+  "check": {
+   "mode": "run",
+   "stdout": "A m[string(b)]: 0\nB s := string(b): 1\ncompare string(b) == \"go\": 0\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.130",
+  "revision": 1,
+  "title": "clear keeps a map's storage",
+  "conceptId": "maps.growth",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.gc-reachability",
+  "relatedLessonIds": ["collections.make-and-new", "runtime.gc-budget"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "m already held 1,000 entries. How many heap allocations does refilling it after clear make, compared with filling a new make(map[int]int)?",
+   "code": "m := make(map[int]int)\nfill(m, 1000)\n\nclear(m)\nfill(m, 1000) // allocations?"
+  },
+  "back": {
+   "answer": "None after clear; the empty map keeps its grown table. A new map allocates as it grows.",
+   "why": "clear deletes every entry but keeps the storage the map grew into, so the same number of keys fits again without allocating. A fresh map starts small and allocates repeatedly while it grows. The flip side: Go maps never shrink. A map that once held a million entries keeps that memory after clear or delete until the map itself becomes unreachable.",
+   "fix": "Reuse a map with clear when it will be refilled to a similar size. Give make a size hint, make(map[K]V, n), when you know n. To release memory of a map that grew too large, replace it with a new map."
+  },
+  "compare": ["go.semantics.030"],
+  "references": ["https://go.dev/ref/spec#Clear", "https://go.dev/ref/spec#Making_slices_maps_and_channels", "https://go.dev/blog/swisstable"],
+  "check": {
+   "mode": "run",
+   "stdout": "after clear: 0 allocs\nfresh map allocates: true\nsize hint allocates less: true\n"
+  },
+  "app": "run"
+ }
+]

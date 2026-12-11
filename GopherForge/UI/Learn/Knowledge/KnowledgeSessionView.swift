@@ -4,12 +4,12 @@ import SwiftUI
 /// open the card's lesson. Every gesture has a visible button.
 ///
 /// Rules the gestures keep:
-/// - A rating needs the answer to have been seen. Swiping the question side
-///   springs back and says so; nothing is recorded.
+/// - A swipe rates from either side and from anywhere on the card, code
+///   included: card code is sized to fit and never scrolls sideways.
 /// - A drag commits to one axis after a few points of movement, so a diagonal
 ///   wobble is neither a rating nor a lesson jump, and nothing flips mid-drag.
-/// - Code inside the card scrolls sideways on its own; buttons and links inside
-///   the card take their taps before the card's flip does.
+/// - The card turns over in 3D, and a rated card flies off the way it was
+///   swiped (a fade with Reduce Motion).
 struct KnowledgeSessionView: View {
     @State private var session: KnowledgeSession
     @State private var drag: CGSize = .zero
@@ -18,9 +18,12 @@ struct KnowledgeSessionView: View {
     @State private var openedLesson: String?
     @State private var showsDetail = false
     @State private var feedback = 0
-    @State private var codeFrame: CGRect = .zero
     @State private var atTop = true
     @State private var viewport: CGFloat = 0
+    /// Keeps the answer side built while it turns away, so the back of the
+    /// card is not blank mid-turn. The answer is not built before the flip,
+    /// so neither VoiceOver nor a quick glance can reach it early.
+    @State private var backMounted = false
     @State private var ignoresDrag = false
     /// True while a drag is under way and briefly after it ends. A swipe that
     /// starts on a link inside the card must not also press that link.
@@ -113,19 +116,31 @@ struct KnowledgeSessionView: View {
 
     private func cardStack(_ card: KnowledgeCard) -> some View {
         let deck = KnowledgeCatalog.go?.decks.first { $0.id == card.deckId }?.title ?? ""
+        let angle = session.isFlipped ? 180.0 : 0
         return ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color(.systemBackground))
-                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(edgeColor, lineWidth: 2))
-            ScrollView {
-                KnowledgeCardFace(card: card, isBack: session.isFlipped, deckTitle: deck,
-                                  onMore: { if !dragging { showsDetail = true } }, onCodeFrame: { codeFrame = $0 })
-                    .frame(minHeight: viewport)
+            ZStack {
+                side(card, deck: deck, isBack: false)
+                    .modifier(FlipFace(angle: angle, isBack: false))
+                if session.isFlipped || backMounted {
+                    side(card, deck: deck, isBack: true)
+                        .modifier(FlipFace(angle: angle, isBack: true))
+                }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= $0.contentInsets.top + 1 } action: { atTop = $1 }
+            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.45, bounce: 0.15), value: session.isFlipped)
+            .offset(drag)
+            .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.width / 25)), anchor: .bottom)
+            .contentShape(Rectangle())
+            .onTapGesture { flip() }
+            .simultaneousGesture(dragGesture)
+            .id(card.id)
+            .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.92).combined(with: .opacity), removal: .opacity))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("knowledge.card")
+            .accessibilityAction(named: session.isFlipped ? "Show question" : "Show answer") { flip() }
+            .accessibilityAction(named: "Again") { Task { await rate(.again) } }
+            .accessibilityAction(named: "Good") { Task { await rate(.good) } }
+            .accessibilityAction(named: "Read lesson") { openedLesson = card.primaryLessonId }
+
             if let hint {
                 Text(hint)
                     .font(.callout.weight(.semibold))
@@ -136,83 +151,107 @@ struct KnowledgeSessionView: View {
                     .transition(.opacity)
             }
         }
-        .offset(x: axis == .horizontal ? drag.width : 0, y: axis == .vertical ? max(0, drag.height) : 0)
-        .rotationEffect(.degrees(reduceMotion || axis != .horizontal ? 0 : Double(drag.width / 30)))
-        .coordinateSpace(.named(KnowledgeCardFace.space))
-        .contentShape(Rectangle())
-        .onTapGesture { flip() }
-        // Simultaneous, so the card's own vertical scrolling keeps working;
-        // the axis lock and the code-frame check decide what a drag means.
-        .simultaneousGesture(dragGesture)
-        .id(card.id + (session.isFlipped ? "#back" : "#front"))
-        .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity, removal: .opacity))
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: session.isFlipped)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("knowledge.card")
-        .accessibilityAction(named: session.isFlipped ? "Show question" : "Show answer") { flip() }
-        .accessibilityAction(named: "Again") { Task { await rate(.again) } }
-        .accessibilityAction(named: "Good") { Task { await rate(.good) } }
-        .accessibilityAction(named: "Read lesson") { openedLesson = card.primaryLessonId }
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.2), value: card.id)
+        .onChange(of: session.isFlipped) { _, flipped in
+            if flipped { backMounted = true; return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                if !session.isFlipped { backMounted = false }
+            }
+        }
+        .onChange(of: card.id) { backMounted = false }
+    }
+
+    /// One face of the card with its own paper, so the whole card turns.
+    /// Short content sits in the card without a scroll view, so nothing
+    /// competes with the swipe; only a long answer scrolls.
+    private func side(_ card: KnowledgeCard, deck: String, isBack: Bool) -> some View {
+        let face = KnowledgeCardFace(card: card, isBack: isBack, deckTitle: deck,
+                                     onMore: { if !dragging { showsDetail = true } })
+        return ZStack {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Color(.systemBackground))
+                .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(edgeColor, lineWidth: 2))
+            ViewThatFits(in: .vertical) {
+                face
+                ScrollView {
+                    face.frame(minHeight: viewport)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= $0.contentInsets.top + 1 } action: { atTop = $1 }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
     }
 
     private var edgeColor: Color {
-        guard axis == .horizontal, session.isFlipped else { return Color(.separator).opacity(0.5) }
         if drag.width > 30 { return .green.opacity(min(1, Double(drag.width) / Double(rateDistance))) }
         if drag.width < -30 { return GopherForgeTheme.berry.opacity(min(1, Double(-drag.width) / Double(rateDistance))) }
         return Color(.separator).opacity(0.5)
     }
 
     private var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 18, coordinateSpace: .named(KnowledgeCardFace.space))
+        DragGesture(minimumDistance: 14)
             .onChanged { value in
                 if !dragging, max(abs(value.translation.width), abs(value.translation.height)) > 10 { dragging = true }
                 guard !ignoresDrag else { return }
                 if axis == nil {
                     let dx = abs(value.translation.width), dy = abs(value.translation.height)
-                    guard max(dx, dy) > 14 else { return }
-                    axis = dx > dy * 1.2 ? .horizontal : (dy > dx * 1.2 ? .vertical : nil)
-                    // Sideways on code scrolls the code; a vertical drag is a
-                    // lesson jump only from the top of the card, never while
-                    // the learner is scrolling a long answer back up.
-                    if axis == .horizontal, codeFrame.contains(value.startLocation) { ignoresDrag = true; axis = nil; return }
+                    guard max(dx, dy) > 12 else { return }
+                    axis = dx > dy ? .horizontal : .vertical
+                    // A vertical drag is a lesson jump only downwards from the
+                    // top of the card, never while scrolling a long answer.
                     if axis == .vertical, !atTop || value.translation.height < 0 { ignoresDrag = true; axis = nil; return }
                 }
-                drag = value.translation
-                if axis == .horizontal, !session.isFlipped { hint = "Flip the card first" }
+                // Only the committed axis moves the card.
+                drag = axis == .horizontal
+                    ? CGSize(width: value.translation.width, height: 0)
+                    : CGSize(width: 0, height: max(0, value.translation.height))
             }
             .onEnded { value in
+                let committedAxis = axis
+                axis = nil
                 defer {
-                    withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { drag = .zero }
-                    axis = nil
                     ignoresDrag = false
                     Task { try? await Task.sleep(for: .milliseconds(350)); dragging = false }
-                    Task { try? await Task.sleep(for: .seconds(1)); hint = nil }
                 }
                 guard !ignoresDrag else { return }
                 let dx = value.translation.width, predicted = value.predictedEndTranslation.width
-                if axis == .horizontal, session.isFlipped {
-                    if dx > rateDistance || predicted > rateDistance * 1.8 { Task { await rate(.good) } }
-                    else if dx < -rateDistance || predicted < -rateDistance * 1.8 { Task { await rate(.again) } }
-                } else if axis == .vertical, atTop, value.translation.height > lessonDistance, let card = session.current {
+                if committedAxis == .horizontal {
+                    if dx > rateDistance || predicted > rateDistance * 1.8 { Task { await rate(.good) }; return }
+                    if dx < -rateDistance || predicted < -rateDistance * 1.8 { Task { await rate(.again) }; return }
+                } else if committedAxis == .vertical, atTop, value.translation.height > lessonDistance, let card = session.current {
                     openedLesson = card.primaryLessonId
                 }
+                withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { drag = .zero }
             }
     }
 
     private func flip() {
         guard axis == nil, !dragging else { return }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { session.flip() }
+        session.flip()
     }
 
+    /// The card flies off the way it was rated, then the next one comes in.
     private func rate(_ rating: KnowledgeReviewEvent.Rating) async {
-        guard session.isFlipped else {
-            hint = "Flip the card first"
-            return
+        let direction: CGFloat = rating == .good ? 1 : -1
+        if !reduceMotion {
+            await withCheckedContinuation { done in
+                withAnimation(.easeIn(duration: 0.2)) {
+                    drag = CGSize(width: direction * 700, height: 0)
+                } completion: { done.resume() }
+            }
         }
-        if await session.rate(rating) {
+        let saved = await session.rate(rating)
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        withTransaction(plain) { drag = .zero }
+        if saved {
             feedback += 1
         } else if session.lastSaveFailed {
             hint = "Could not save. Try again."
+            Task { try? await Task.sleep(for: .seconds(1.5)); hint = nil }
         }
     }
 
@@ -357,6 +396,30 @@ struct KnowledgeSessionView: View {
         }
         .frame(maxHeight: .infinity)
         .accessibilityIdentifier("knowledge.session.summary")
+    }
+}
+
+/// One face of a turning card. The face shows only while it is turned
+/// towards the reader: the swap happens at 90 degrees, mid-turn, so neither
+/// side is ever seen mirrored. The hidden face is out of reach of taps and
+/// VoiceOver.
+private struct FlipFace: @MainActor ViewModifier, @MainActor Animatable {
+    var angle: Double
+    let isBack: Bool
+
+    var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+
+    private var visible: Bool { isBack ? angle >= 90 : angle < 90 }
+
+    func body(content: Content) -> some View {
+        content
+            .rotation3DEffect(.degrees(isBack ? angle - 180 : angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+            .opacity(visible ? 1 : 0)
+            .allowsHitTesting(visible)
+            .accessibilityHidden(!visible)
     }
 }
 

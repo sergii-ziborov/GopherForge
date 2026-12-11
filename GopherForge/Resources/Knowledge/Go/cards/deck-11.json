@@ -1,0 +1,274 @@
+[
+ {
+  "id": "go.semantics.101",
+  "revision": 1,
+  "title": "A bare return under a shadowed err",
+  "conceptId": "scope.shadowed-result",
+  "unitId": "core",
+  "primaryLessonId": "core.named-results",
+  "relatedLessonIds": ["core.short-declaration", "core.declarations-walkthrough"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "save has a named result err. Does this compile, and if so what does save() return when write fails?",
+   "code": "func save() (err error) {\n    if err := write(); err != nil {\n        return\n    }\n    return nil\n}"
+  },
+  "back": {
+   "answer": "It does not compile: result parameter err is not in scope at the return.",
+   "why": "The := in the if header declares a new err that hides the named result inside the if. A bare return returns the named results, so here it would silently return the outer, still-nil err. The spec lets a compiler reject a bare return when a different entity with a result's name is in scope, and gc does: \"result parameter err not in scope at return\".",
+   "fix": "Assign instead of declaring: if err = write(); err != nil { return }. Or return the error explicitly: return err."
+  },
+  "compare": ["go.semantics.008"],
+  "references": ["https://go.dev/ref/spec#Return_statements", "https://go.dev/ref/spec#Declarations_and_scope"],
+  "check": {
+   "mode": "compile-error",
+   "category": "shadowed-result",
+   "match": "result parameter err not in scope at return|inner declaration of var err",
+   "contrasts": [{"dir": "assign", "check": {"mode": "run", "stdout": "disk full\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.102",
+  "revision": 1,
+  "title": "append in a callee: room or no room",
+  "conceptId": "slices.append-aliasing",
+  "unitId": "collections",
+  "primaryLessonId": "collections.append-aliasing",
+  "relatedLessonIds": ["collections.length-capacity", "collections.slice-walkthrough"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "add appends to its parameter and then writes s[0]. What do a, b and len(b) print?",
+   "code": "func add(s []int) {\n    s = append(s, 4)\n    s[0] = 9\n}\n\na := []int{1, 2, 3}\nb := make([]int, 3, 4)\nadd(a)\nadd(b)\nfmt.Println(a, b, len(b))"
+  },
+  "back": {
+   "answer": "[1 2 3] [9 0 0] 3",
+   "why": "add gets a copy of the slice header. a is full (cap 3), so append allocates a new array and s[0] = 9 writes there; a is untouched. b has room (cap 4), so append writes element 3 into b's array and s still shares it: s[0] = 9 shows up in b. The caller's length never changes, so the appended 4 stays invisible in b.",
+   "fix": "Return the slice and let the caller assign it (b = add(b)), the way append itself works. Copy first (slices.Clone) if the callee must not write the caller's array."
+  },
+  "compare": ["go.semantics.013"],
+  "references": ["https://go.dev/ref/spec#Appending_and_copying_slices", "https://go.dev/blog/slices-intro"],
+  "check": {
+   "mode": "run",
+   "stdout": "[1 2 3] [9 0 0] 3\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.103",
+  "revision": 1,
+  "title": "i, s[i] = 1, 99: which index?",
+  "conceptId": "evaluation.assignment-order",
+  "unitId": "core",
+  "primaryLessonId": "core.declarations-walkthrough",
+  "relatedLessonIds": ["core.short-declaration", "collections.slice-walkthrough"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "One tuple assignment changes i and indexes s with i. What does it print?",
+   "code": "i := 0\ns := []int{10, 20, 30}\ni, s[i] = 1, 99\nfmt.Println(i, s)"
+  },
+  "back": {
+   "answer": "1 [99 20 30]",
+   "why": "A tuple assignment runs in two phases. First the index operands on the left and all expressions on the right are evaluated, so s[i] is fixed as s[0] while i is still 0. Then the assignments happen left to right: i = 1, then s[0] = 99. The new i is never used to pick the element.",
+   "fix": "Split it into two statements when the index should use the new value: i = 1, then s[i] = 99."
+  },
+  "references": ["https://go.dev/ref/spec#Assignment_statements", "https://go.dev/ref/spec#Order_of_evaluation"],
+  "check": {
+   "mode": "run",
+   "stdout": "1 [99 20 30]\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.104",
+  "revision": 1,
+  "title": "range over an array iterates a copy",
+  "conceptId": "range.array-copy",
+  "unitId": "collections",
+  "primaryLessonId": "collections.arrays",
+  "relatedLessonIds": ["collections.slice-walkthrough", "core.declarations-walkthrough"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "a is an array, and the first iteration overwrites a[1] and a[2]. What is printed?",
+   "code": "a := [3]int{1, 2, 3}\nfor i, v := range a {\n    if i == 0 {\n        a[1], a[2] = 20, 30\n    }\n    fmt.Print(v, \" \")\n}\nfmt.Println(a)"
+  },
+  "back": {
+   "answer": "1 2 3 [1 20 30]",
+   "why": "The range expression is evaluated once, before the loop. For an array that value is the whole array, so v reads from a copy taken at the start; writes to a during the loop change a but not the copy. A slice is only a header over shared storage, so ranging over a[:] or over a pointer &a would see the writes and print 1 20 30.",
+   "fix": "Range over a[:] or &a when the loop must see updates, or index a[i] directly. Ranging over a pointer also avoids copying a large array."
+  },
+  "compare": ["go.semantics.049"],
+  "references": ["https://go.dev/ref/spec#For_range", "https://go.dev/ref/spec#Array_types"],
+  "check": {
+   "mode": "run",
+   "stdout": "1 2 3 [1 20 30]\n",
+   "contrasts": [{"dir": "slice", "check": {"mode": "run", "stdout": "1 20 30 [1 20 30]\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.105",
+  "revision": 1,
+  "title": "iota keeps counting past a string",
+  "conceptId": "constants.iota",
+  "unitId": "core",
+  "primaryLessonId": "core.constants",
+  "relatedLessonIds": ["core.conversions"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "One constant in the block is a string and the next one omits its value. What does the Println show?",
+   "code": "const (\n    A = iota\n    B\n    C = \"x\"\n    D\n    E = iota\n)\n\nfmt.Println(A, B, C, D, E)"
+  },
+  "back": {
+   "answer": "0 1 x x 4",
+   "why": "iota is the index of the spec line inside the const block, whatever the line contains. A line with no expression repeats the previous line's expression text: B repeats iota (1) and D repeats \"x\". iota still advanced on the C and D lines, so E = iota is 4, not 2."
+  },
+  "references": ["https://go.dev/ref/spec#Iota", "https://go.dev/ref/spec#Constant_declarations"],
+  "check": {
+   "mode": "run",
+   "stdout": "0 1 x x 4\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.106",
+  "revision": 1,
+  "title": "fallthrough skips the next condition",
+  "conceptId": "control.fallthrough",
+  "unitId": "core",
+  "primaryLessonId": "core.switch",
+  "relatedLessonIds": ["core.declarations-walkthrough"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "x is 5, so the second case is false. Which letters are printed?",
+   "code": "x := 5\nswitch {\ncase x > 3:\n    fmt.Print(\"a\")\n    fallthrough\ncase x > 10:\n    fmt.Print(\"b\")\ncase x > 0:\n    fmt.Print(\"c\")\n}"
+  },
+  "back": {
+   "answer": "ab",
+   "why": "fallthrough transfers control to the first statement of the next case clause. It does not evaluate that clause's expression, so \"b\" prints even though x > 10 is false. That clause has no fallthrough of its own, so the switch ends there and the true x > 0 case never runs.",
+   "fix": "If the next case must still be tested, do not use fallthrough: write separate if statements or a second switch."
+  },
+  "compare": ["go.semantics.050"],
+  "references": ["https://go.dev/ref/spec#Fallthrough_statements", "https://go.dev/ref/spec#Expression_switches"],
+  "check": {
+   "mode": "run",
+   "stdout": "ab\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.107",
+  "revision": 1,
+  "title": "defer trace(\"main\")(): what runs now",
+  "conceptId": "defer.call-evaluation",
+  "unitId": "core",
+  "primaryLessonId": "core.defer-stack",
+  "relatedLessonIds": ["errors.defer", "structs.closures"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "trace prints a line and returns a closure. In what order do the three lines appear?",
+   "code": "func trace(name string) func() {\n    fmt.Println(\"enter\", name)\n    return func() {\n        fmt.Println(\"exit\", name)\n    }\n}\n\nfunc main() {\n    defer trace(\"main\")()\n    fmt.Println(\"body\")\n}"
+  },
+  "back": {
+   "answer": "enter main, body, exit main",
+   "why": "A defer statement evaluates the function value and its arguments immediately and postpones only the final call. Here the function value is the result of trace(\"main\"), so trace runs at the defer line and prints \"enter main\". The closure it returns is what runs when main returns.",
+   "fix": "This is the intended idiom for enter/exit tracing. If you wanted all of trace to run at the end, write defer trace(\"main\") without the trailing ()."
+  },
+  "compare": ["go.semantics.041"],
+  "references": ["https://go.dev/ref/spec#Defer_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "enter main\nbody\nexit main\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.108",
+  "revision": 1,
+  "title": "break inside a switch inside a loop",
+  "conceptId": "control.break-target",
+  "unitId": "core",
+  "primaryLessonId": "core.switch",
+  "relatedLessonIds": ["core.declarations-walkthrough"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The intent is to stop the loop when i reaches 2. What is n?",
+   "code": "n := 0\nfor i := 0; i < 5; i++ {\n    switch {\n    case i == 2:\n        break\n    }\n    n++\n}\nfmt.Println(n)"
+  },
+  "back": {
+   "answer": "5",
+   "why": "An unlabeled break ends the innermost for, switch or select statement. Here that is the switch, so break only leaves the case and the loop carries on: every iteration increments n. The same trap applies to break inside a select in a for loop.",
+   "fix": "Label the loop and break the label: loop: for ... { switch { case i == 2: break loop } }. That version prints 2. A return or a plain if also works."
+  },
+  "references": ["https://go.dev/ref/spec#Break_statements"],
+  "check": {
+   "mode": "run",
+   "stdout": "5\n",
+   "contrasts": [{"dir": "labeled", "check": {"mode": "run", "stdout": "2\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.109",
+  "revision": 1,
+  "title": "Method value from a nil pointer",
+  "conceptId": "methods.method-value-evaluation",
+  "unitId": "structs",
+  "primaryLessonId": "structs.methods",
+  "relatedLessonIds": ["structs.pointers", "interfaces.nil"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "Get has a value receiver and p is nil. What does the program print?",
+   "code": "type T struct{ n int }\n\nfunc (t T) Get() int { return t.n }\n\nvar p *T\nf := p.Get\nfmt.Println(\"bound\")\nfmt.Println(f())"
+  },
+  "back": {
+   "answer": "Nothing. It panics at f := p.Get with a nil pointer dereference.",
+   "why": "A method value evaluates and saves its receiver when it is created. For a value-receiver method reached through a pointer, p.Get means (*p).Get, so creating f copies *p right there, and dereferencing nil panics before \"bound\" prints. A pointer-receiver method would save p itself and only fail if the body touched a field.",
+   "fix": "Check p for nil before taking the method value, or bind a closure: f := func() int { return p.Get() } defers the dereference to the call."
+  },
+  "compare": ["go.semantics.040"],
+  "references": ["https://go.dev/ref/spec#Method_values", "https://go.dev/ref/spec#Selectors"],
+  "check": {
+   "mode": "panic",
+   "match": "invalid memory address or nil pointer dereference",
+   "stdout": ""
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.110",
+  "revision": 1,
+  "title": "Two embedded types, one method name",
+  "conceptId": "embedding.ambiguous-selector",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.embedding",
+  "relatedLessonIds": ["structs.methods", "interfaces.method-sets"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "File and Conn each have a Close() error method, and Pipe embeds both. Does the call compile?",
+   "code": "type Pipe struct {\n    File\n    Conn\n}\n\nvar p Pipe\nfmt.Println(p.Close())"
+  },
+  "back": {
+   "answer": "No: ambiguous selector p.Close.",
+   "why": "A promoted name is resolved at its shallowest depth, and it must be unique there. Both Close methods sit at depth 1, so p.Close is illegal. The struct type itself is fine; the error appears only when the selector is used. For the same reason Pipe's method set has no Close, so Pipe does not implement io.Closer.",
+   "fix": "Declare Close on Pipe itself (depth 0 wins) and decide which embedded Close, or both, it calls. Or call p.File.Close() explicitly."
+  },
+  "references": ["https://go.dev/ref/spec#Selectors", "https://go.dev/ref/spec#Struct_types"],
+  "check": {
+   "mode": "compile-error",
+   "category": "ambiguous-selector",
+   "match": "ambiguous selector p\\.Close",
+   "contrasts": [{"dir": "outer-method", "check": {"mode": "run", "stdout": "<nil>\n"}}]
+  },
+  "app": "run"
+ }
+]

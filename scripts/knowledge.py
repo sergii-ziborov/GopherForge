@@ -3,7 +3,7 @@
 
 The authored source lives in GopherForge/Resources/Knowledge/Go:
 
-  decks.json            ten decks, in order
+  decks.json            the decks, in order (ten or more)
   cards/deck-NN.json    ten cards per deck
   boards.json           Connect the Rules boards
   traces.json           Trace the Code scenarios
@@ -33,7 +33,7 @@ DEFAULT_GO = pathlib.Path.home() / 'go/pkg/mod/golang.org/toolchain@v0.0.1-go1.2
 GO = os.environ.get('GO', str(DEFAULT_GO))
 TOOLCHAIN = 'go1.27.1'
 MODULE_GO = '1.27'
-CORPUS_REVISION = '2026-12-07.1'
+CORPUS_REVISION = '2026-12-11.1'
 
 KINDS = {'predict', 'explain', 'debug', 'contract'}
 DIFFICULTIES = {'foundation', 'intermediate', 'advanced'}
@@ -118,8 +118,8 @@ def validate(quiet=False, partial=False):
     lessons, quiz_prompts = lesson_index()
     decks, cards, boards, traces = load_corpus()
 
-    if len(decks) != 10 or [d['number'] for d in decks] != list(range(1, 11)):
-        errors.append('decks.json must list decks 1…10 in order')
+    if len(decks) < 10 or [d['number'] for d in decks] != list(range(1, len(decks) + 1)):
+        errors.append('decks.json must list decks 1…N in order (N >= 10)')
     if len({d['id'] for d in decks}) != len(decks):
         errors.append('deck IDs are not unique')
     deck_by_id = {d['id']: d for d in decks}
@@ -127,11 +127,11 @@ def validate(quiet=False, partial=False):
     ids = [c.get('id') for c in cards]
     if len(set(ids)) != len(ids):
         errors.append('card IDs are not unique')
-    expected = [f'go.semantics.{n:03d}' for n in range(1, 101)]
+    expected = [f'go.semantics.{n:03d}' for n in range(1, len(decks) * 10 + 1)]
     if sorted(ids) != expected and not partial:
         missing = sorted(set(expected) - set(ids))
         extra = sorted(set(ids) - set(expected))
-        errors.append(f'expected exactly go.semantics.001…100; missing {missing[:12]}{"…" if len(missing) > 12 else ""} extra {extra}')
+        errors.append(f'expected exactly go.semantics.001…{len(decks) * 10:03d}; missing {missing[:12]}{"…" if len(missing) > 12 else ""} extra {extra}')
 
     fronts = {}
     for card in cards:
@@ -625,7 +625,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('command', choices=['validate', 'verify', 'assemble', 'report', 'references'])
     parser.add_argument('ids', nargs='*')
-    parser.add_argument('--partial', action='store_true', help='skip the 100-card count while decks are being written')
+    parser.add_argument('--partial', action='store_true', help='skip the card count while decks are being written')
     parser.add_argument('--draft', action='store_true', help='assemble only what passes, for development builds')
     args = parser.parse_args()
     if args.command == 'validate':

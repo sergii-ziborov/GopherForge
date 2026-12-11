@@ -79,7 +79,7 @@ struct InterviewPrepView: View {
             NavigationLink {
                 AlgorithmLibraryView()
             } label: {
-                LearningToolCard(symbol: "point.3.connected.trianglepath.dotted", title: "Algorithms",
+                LearningToolCard(symbol: "function", title: "Algorithms",
                                  detail: "\(bank.demonstrations.count) interactive walkthroughs", tint: GopherForgeTheme.berry)
             }
             .buttonStyle(.plain)
@@ -88,7 +88,7 @@ struct InterviewPrepView: View {
             NavigationLink {
                 InterviewGuideCollectionView(title: "Revisit", summary: "Explain these concepts again, then update your study mark.", selection: .marked("revisit"))
             } label: {
-                LearningToolCard(symbol: "figure.mind.and.body", title: "Revisit",
+                LearningToolCard(symbol: "arrow.counterclockwise", title: "Revisit",
                                  detail: "\(revisitCount) guides to revisit", tint: GopherForgeTheme.aqua)
             }
             .buttonStyle(.plain)
@@ -97,7 +97,7 @@ struct InterviewPrepView: View {
             NavigationLink {
                 InterviewGuideCollectionView(title: "Understood", summary: "Return to the answers you have already worked through.", selection: .marked("understood"))
             } label: {
-                LearningToolCard(symbol: "checkmark.circle", title: "Understood",
+                LearningToolCard(symbol: "checkmark.seal.fill", title: "Understood",
                                  detail: "\(understoodCount) guides marked", tint: Color(hex: 0xB07B00))
             }
             .buttonStyle(.plain)

@@ -1,0 +1,364 @@
+[
+ {
+  "id": "go.semantics.181",
+  "revision": 1,
+  "title": "Method and wildcard in one pattern",
+  "conceptId": "http.servemux-patterns",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http",
+  "relatedLessonIds": [
+   "services.http-lifecycle",
+   "services.gin-routing"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Both requests go to /items/42, one with GET and one with POST. What does each line print?",
+   "code": "mux := http.NewServeMux()\nmux.HandleFunc(\"GET /items/{id}\",\n    func(w http.ResponseWriter, r *http.Request) {\n        fmt.Fprint(w, \"item \", r.PathValue(\"id\"))\n    })\nfor _, m := range []string{\"GET\", \"POST\"} {\n    rec := httptest.NewRecorder()\n    req := httptest.NewRequest(m, \"/items/42\", nil)\n    mux.ServeHTTP(rec, req)\n    body := strings.TrimSpace(rec.Body.String())\n    fmt.Println(m, rec.Code, body)\n}"
+  },
+  "back": {
+   "answer": "GET 200 item 42, then POST 405 Method Not Allowed.",
+   "why": "Since Go 1.22 a ServeMux pattern may start with a method and contain {name} wildcards, each matching one path segment; r.PathValue returns what that segment matched. A path that matches only with another method gets 405 Method Not Allowed plus an Allow header, not 404. A GET pattern also matches HEAD requests.",
+   "fix": "Register \"POST /items/{id}\" separately if the endpoint should accept it. Calling mux.ServeHTTP with httptest.NewRecorder tests routing without opening a socket."
+  },
+  "references": [
+   "https://pkg.go.dev/net/http#hdr-Patterns-ServeMux",
+   "https://pkg.go.dev/net/http#Request.PathValue",
+   "https://go.dev/blog/routing-enhancements"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "GET 200 item 42\nPOST 405 Method Not Allowed\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.182",
+  "revision": 1,
+  "title": "The most specific pattern wins",
+  "conceptId": "http.servemux-precedence",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http",
+  "relatedLessonIds": [
+   "services.gin-routing"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The wildcard pattern is registered first. What do GET /items/new and GET /items/7 write?",
+   "code": "mux := http.NewServeMux()\nmux.HandleFunc(\"/items/{id}\",\n    func(w http.ResponseWriter, r *http.Request) {\n        fmt.Fprint(w, \"id=\", r.PathValue(\"id\"))\n    })\nmux.HandleFunc(\"/items/new\",\n    func(w http.ResponseWriter, r *http.Request) {\n        fmt.Fprint(w, \"new form\")\n    })"
+  },
+  "back": {
+   "answer": "\"new form\" for /items/new and \"id=7\" for /items/7.",
+   "why": "When several patterns match a request, ServeMux picks the most specific one: the pattern whose matching requests are a strict subset of the other's. /items/new matches a single path while /items/{id} matches every one-segment item path, so the literal pattern wins wherever it was registered. Registration order never decides which handler runs."
+  },
+  "compare": [
+   "go.semantics.184"
+  ],
+  "references": [
+   "https://pkg.go.dev/net/http#hdr-Precedence-ServeMux",
+   "https://go.dev/blog/routing-enhancements"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "/items/new -> new form\n/items/7 -> id=7\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.183",
+  "revision": 1,
+  "title": "\"/\" catches every unclaimed path",
+  "conceptId": "http.servemux-subtree",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http",
+  "relatedLessonIds": [
+   "services.http-lifecycle"
+  ],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Only these two patterns are registered. What status and body do GET /missing and GET /api/v1/users get?",
+   "code": "mux := http.NewServeMux()\n// home writes \"home page\", api writes \"api\"\nmux.HandleFunc(\"/\", home)\nmux.HandleFunc(\"/api/\", api)"
+  },
+  "back": {
+   "answer": "Both get 200: /missing gets \"home page\", /api/v1/users gets \"api\".",
+   "why": "A pattern that ends in a slash matches every path with that prefix, so /api/ serves the whole /api/ subtree and / matches every path no more specific pattern claims. An unknown URL therefore gets the home page with 200 instead of a 404. The special wildcard {$} anchors a pattern at its trailing slash: /{$} matches only the root path.",
+   "fix": "Register the home page as \"/{$}\" (or \"GET /{$}\"). Unmatched paths then get 404 page not found, while /api/ still serves its subtree."
+  },
+  "references": [
+   "https://pkg.go.dev/net/http#hdr-Patterns-ServeMux",
+   "https://pkg.go.dev/net/http#ServeMux"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "/missing 200 home page\n/api/v1/users 200 api\n",
+   "contrasts": [
+    {
+     "dir": "exact-root",
+     "check": {
+      "mode": "run",
+      "stdout": "/missing 404 404 page not found\n/api/v1/users 200 api\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.184",
+  "revision": 1,
+  "title": "Overlapping patterns panic at startup",
+  "conceptId": "http.servemux-conflict",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http",
+  "relatedLessonIds": [
+   "errors.panic",
+   "services.gin-routing"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "No pattern is registered twice. What happens when the second HandleFunc call runs?",
+   "code": "mux := http.NewServeMux()\nmux.HandleFunc(\"GET /items/{id}\", getItem)\nmux.HandleFunc(\"/items/new\", newItemForm)"
+  },
+  "back": {
+   "answer": "It panics: the two patterns conflict and neither is more specific.",
+   "why": "GET /items/new matches both patterns. The first is more specific in method (GET only), the second in path (one literal path), so neither matches a strict subset of the other's requests. Rather than guess at request time, ServeMux rejects the pair when the second pattern is registered, panicking with both patterns and where each was registered.",
+   "fix": "Make one pattern more specific in every respect: \"GET /items/new\" is, so it registers next to \"GET /items/{id}\" and wins for that path. A test that builds the real mux catches conflicts before deployment."
+  },
+  "compare": [
+   "go.semantics.182"
+  ],
+  "references": [
+   "https://pkg.go.dev/net/http#hdr-Precedence-ServeMux",
+   "https://go.dev/blog/routing-enhancements"
+  ],
+  "check": {
+   "mode": "panic",
+   "match": "pattern \"/items/new\" .*conflicts with pattern \"GET /items/\\{id\\}\"",
+   "stdout": "registered GET /items/{id}\n",
+   "contrasts": [
+    {
+     "dir": "both-get",
+     "check": {
+      "mode": "run",
+      "stdout": "/items/new -> new form\n/items/7 -> item 7\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.185",
+  "revision": 1,
+  "title": "WriteHeader after Write is too late",
+  "conceptId": "http.response-status",
+  "unitId": "services",
+  "primaryLessonId": "services.http-lifecycle",
+  "relatedLessonIds": [
+   "stdlib.http"
+  ],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The handler notices a failure after it started writing. What status does the client see?",
+   "code": "func handler(w http.ResponseWriter,\n    r *http.Request) {\n    fmt.Fprint(w, \"partial result\")\n    w.WriteHeader(\n        http.StatusInternalServerError)\n}"
+  },
+  "back": {
+   "answer": "200 OK. The first Write already sent the status.",
+   "why": "If WriteHeader has not been called, the first Write calls WriteHeader(http.StatusOK) and the status line goes out with the headers. A later WriteHeader cannot take that back: it is ignored, and a real server logs \"http: superfluous response.WriteHeader call\". httptest.ResponseRecorder behaves the same and keeps Code 200.",
+   "fix": "Decide the status before writing anything: finish the work or buffer the body, check the error, then call WriteHeader with the final status and write the body."
+  },
+  "compare": [
+   "go.semantics.186"
+  ],
+  "references": [
+   "https://pkg.go.dev/net/http#ResponseWriter"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "200 partial result\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.186",
+  "revision": 1,
+  "title": "Headers set after WriteHeader are lost",
+  "conceptId": "http.response-headers",
+  "unitId": "services",
+  "primaryLessonId": "services.http-lifecycle",
+  "relatedLessonIds": [
+   "stdlib.http",
+   "modules.tests"
+  ],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The handler sets Location after choosing the status. Does the client receive that header?",
+   "code": "w.WriteHeader(http.StatusCreated)\nw.Header().Set(\"Location\", \"/items/7\")\nfmt.Fprint(w, \"created\")"
+  },
+  "back": {
+   "answer": "No. The client gets 201 with no Location header.",
+   "why": "WriteHeader sends the status line together with the header map as it is at that moment. Changing the map afterwards has no effect, apart from 1xx statuses and declared trailers. In tests, read rec.Result(): it shows what was sent. rec.Header() is the live map and would still show the late Location.",
+   "fix": "Set every header first, then call WriteHeader (or Write, which calls it implicitly): w.Header().Set(\"Location\", ...) before w.WriteHeader(http.StatusCreated)."
+  },
+  "compare": [
+   "go.semantics.185"
+  ],
+  "references": [
+   "https://pkg.go.dev/net/http#ResponseWriter",
+   "https://pkg.go.dev/net/http/httptest#ResponseRecorder.Result"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "201 Location=\"\"\n",
+   "contrasts": [
+    {
+     "dir": "headers-first",
+     "check": {
+      "mode": "run",
+      "stdout": "201 Location=\"/items/7\"\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.187",
+  "revision": 1,
+  "title": "http.Error does not end the handler",
+  "conceptId": "http.error-return",
+  "unitId": "services",
+  "primaryLessonId": "services.http-lifecycle",
+  "relatedLessonIds": [
+   "stdlib.http",
+   "services.gin-validation"
+  ],
+  "kind": "debug",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "The DELETE request has no id parameter. What status and body does the client get?",
+   "code": "if r.URL.Query().Get(\"id\") == \"\" {\n    http.Error(w, \"missing id\",\n        http.StatusBadRequest)\n}\nfmt.Fprintln(w, \"deleted item\")"
+  },
+  "back": {
+   "answer": "400 with the body \"missing id\" followed by \"deleted item\".",
+   "why": "http.Error is an ordinary function: it sets Content-Type, writes the status and the message, and returns. Its documentation says it does not otherwise end the request. The code after it still runs, so a success message is appended to an error response, and in real code the delete would happen too.",
+   "fix": "Return immediately after http.Error and after every other early response."
+  },
+  "references": [
+   "https://pkg.go.dev/net/http#Error"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "400 \"missing id\\ndeleted item\\n\"\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.188",
+  "revision": 1,
+  "title": "The default HTTP client never times out",
+  "conceptId": "http.client-timeout",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.http-client-budgets",
+  "relatedLessonIds": [
+   "stdlib.context",
+   "services.http-lifecycle"
+  ],
+  "kind": "contract",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The server accepts the connection and never answers. How long does http.Get wait? What does the handler's r.Context() do when a client gives up?",
+   "code": "resp, err := http.Get(url) // DefaultClient\n\nclient := &http.Client{\n    Timeout: 100 * time.Millisecond,\n}\nresp, err = client.Get(url)\n\n// in the handler:\n<-r.Context().Done()"
+  },
+  "back": {
+   "answer": "http.Get waits indefinitely: Timeout 0 means no limit. r.Context() is canceled.",
+   "why": "http.Get uses http.DefaultClient, whose Timeout is zero, which means no limit: a server that never responds blocks the call. Client.Timeout bounds the whole exchange, body included, and ends with an error mentioning Client.Timeout exceeded. On the server, r.Context() is canceled when the client's connection closes or ServeHTTP returns, so a handler that watches it can stop work.",
+   "fix": "Use your own *http.Client with a Timeout, or give each request a deadline with http.NewRequestWithContext. In handlers, pass r.Context() to every slow call."
+  },
+  "compare": [
+   "go.semantics.096"
+  ],
+  "references": [
+   "https://pkg.go.dev/net/http#Client",
+   "https://pkg.go.dev/net/http#Request.Context"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "DefaultClient.Timeout: 0s\nclient error mentions timeout: true\nhandler context: context canceled | is Canceled: true\n"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "Needs a real loopback listener (httptest.NewServer) and a client timeout; the iPhone Playground has no network sockets."
+ },
+ {
+  "id": "go.semantics.189",
+  "revision": 1,
+  "title": "The last middleware wrapped runs first",
+  "conceptId": "http.middleware-order",
+  "unitId": "patterns-structural",
+  "primaryLessonId": "patterns.decorator",
+  "relatedLessonIds": [
+   "stdlib.http",
+   "patterns.chain"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "auth is listed before log. In what order do the lines print for one request?",
+   "code": "// tag(name) prints \"name in\", calls next,\n// then prints \"name out\".\nh := handler // prints \"handler\"\nfor _, m := range []Middleware{\n    tag(\"auth\"), tag(\"log\"),\n} {\n    h = m(h)\n}\nh.ServeHTTP(rec, req)"
+  },
+  "back": {
+   "answer": "log in, auth in, handler, auth out, log out.",
+   "why": "Each iteration wraps the handler built so far, so the middleware applied last becomes the outermost layer: h is log(auth(handler)). A request enters the outermost layer first and leaves it last. To make the list read in execution order, apply it in reverse.",
+   "fix": "Iterate backwards (for i := len(mws) - 1; i >= 0; i--) so the first middleware listed is outermost, and keep a test that asserts the order, since auth before logging or recovery outermost often matters."
+  },
+  "references": [
+   "https://pkg.go.dev/net/http#Handler",
+   "https://pkg.go.dev/net/http#HandlerFunc"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "log in\nauth in\nhandler\nauth out\nlog out\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.190",
+  "revision": 1,
+  "title": "MaxBytesReader rejects, not truncates",
+  "conceptId": "http.request-body-limit",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json-input-policy",
+  "relatedLessonIds": [
+   "services.http-lifecycle",
+   "stdlib.io"
+  ],
+  "kind": "contract",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The limit is 8 bytes. What do a 4-byte body \"tiny\" and a 13-byte body get back?",
+   "code": "r.Body = http.MaxBytesReader(w, r.Body, 8)\ndata, err := io.ReadAll(r.Body)\nvar tooBig *http.MaxBytesError\nif errors.As(err, &tooBig) {\n    http.Error(w, err.Error(),\n        http.StatusRequestEntityTooLarge)\n    return\n}\nfmt.Fprintf(w, \"got %q\", data)"
+  },
+  "back": {
+   "answer": "200 got \"tiny\", and 413 http: request body too large.",
+   "why": "MaxBytesReader passes reads through up to the limit and then returns a *MaxBytesError instead of EOF, so ReadAll fails rather than returning a silently truncated body, unlike io.LimitReader. It also asks the server to close the connection after the response. Choosing the 413 status is still the handler's job.",
+   "fix": "Wrap r.Body before any decoder reads it and size the limit per endpoint. Without the wrapper, a handler reads whatever the client is willing to send."
+  },
+  "compare": [
+   "go.semantics.097"
+  ],
+  "references": [
+   "https://pkg.go.dev/net/http#MaxBytesReader",
+   "https://pkg.go.dev/net/http#MaxBytesError"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "200 got \"tiny\"\n413 http: request body too large\n"
+  },
+  "app": "run"
+ }
+]

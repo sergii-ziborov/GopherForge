@@ -21,7 +21,7 @@ struct PracticeReviewSection: View {
 
             NavigationLink { KnowledgeCardsHomeView() } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: "rectangle.stack.badge.play")
+                    Image(systemName: "calendar.badge.clock")
                         .font(.title2)
                         .foregroundStyle(GopherForgeTheme.accent)
                         .frame(width: 36)
@@ -46,11 +46,11 @@ struct PracticeReviewSection: View {
             .accessibilityIdentifier("learn.reviewToday")
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
-                entry("Cards", detail: cards.isEmpty ? "With the Go course" : "\(cards.count) Go cards · 10 topics",
-                      symbol: "square.stack.3d.up", tint: GopherForgeTheme.accent, id: "learn.cards") { KnowledgeCardsHomeView() }
-                entry("Connect the Rules", detail: boardsText, symbol: "point.3.connected.trianglepath.dotted",
+                entry("Cards", detail: cards.isEmpty ? "With the Go course" : "\(cards.count) Go cards · \(KnowledgeCatalog.go?.decks.count ?? 0) topics",
+                      symbol: "rectangle.on.rectangle.angled.fill", tint: GopherForgeTheme.accent, id: "learn.cards") { KnowledgeCardsHomeView() }
+                entry("Connect the Rules", detail: boardsText, symbol: "point.3.filled.connected.trianglepath.dotted",
                       tint: GopherForgeTheme.berry, id: "learn.connectRules") { ConnectRulesHomeView() }
-                entry("Trace the Code", detail: tracesText, symbol: "list.bullet.indent",
+                entry("Trace the Code", detail: tracesText, symbol: "text.line.first.and.arrowtriangle.forward",
                       tint: GopherForgeTheme.aqua, id: "learn.traceCode") { TraceCodeHomeView() }
             }
         }

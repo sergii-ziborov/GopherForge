@@ -143,7 +143,7 @@ struct LearnToolRow: View {
                 ReviewView()
             } label: {
                 LearningToolCard(
-                    symbol: "arrow.trianglehead.counterclockwise",
+                    symbol: "rectangle.2.swap",
                     title: "Match terms",
                     detail: "Terms from what you know",
                     tint: GopherForgeTheme.berry
@@ -156,7 +156,7 @@ struct LearnToolRow: View {
                 PracticeHomeView()
             } label: {
                 LearningToolCard(
-                    symbol: "figure.mind.and.body",
+                    symbol: "wrench.and.screwdriver.fill",
                     title: "Fix mistakes",
                     detail: mistakesCount == 0 ? "Check what you know" : "\(mistakesCount) concepts to revisit",
                     tint: GopherForgeTheme.aqua
@@ -169,7 +169,7 @@ struct LearnToolRow: View {
                 AchievementsView(stats: stats)
             } label: {
                 LearningToolCard(
-                    symbol: "rosette",
+                    symbol: "trophy.fill",
                     title: "Achievements",
                     detail: "\(badgesEarned) / \(badgesTotal) earned",
                     tint: Color(hex: 0xB07B00)

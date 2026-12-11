@@ -4,8 +4,8 @@ import Foundation
 ///
 /// Every action writes the checkpoint, so leaving for a lesson, rotating the
 /// device or force-quitting comes back to the same card, side and queue. A
-/// rating is accepted only once the answer has been seen: swiping before the
-/// flip changes nothing.
+/// rating counts from either side: a learner who knows the answer can swipe
+/// the question away without flipping first.
 @MainActor
 @Observable
 final class KnowledgeSession {
@@ -53,10 +53,10 @@ final class KnowledgeSession {
         persist()
     }
 
-    /// Again or Good. Returns false (and changes nothing) before the flip.
+    /// Again or Good, from either side. Returns false only if the save failed.
     @discardableResult
     func rate(_ rating: KnowledgeReviewEvent.Rating) async -> Bool {
-        guard checkpoint.flipped, let card = current else { return false }
+        guard let card = current else { return false }
         await pendingSave?.value
         let eventID = UUID()
         let before = KnowledgeSessionCheckpoint.UndoEntry(

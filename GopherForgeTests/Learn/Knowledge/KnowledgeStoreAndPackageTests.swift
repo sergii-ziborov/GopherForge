@@ -41,18 +41,14 @@ final class KnowledgeStoreAndPackageTests: XCTestCase {
     }
 
     @MainActor
-    func testASessionIgnoresRatingsBeforeTheFlipRequeuesAgainAndUndoesExactly() async throws {
+    func testASessionRatesFromEitherSideRequeuesAgainAndUndoesExactly() async throws {
         let store = KnowledgeReviewStore(storageURL: root.appending(path: "k.json"))
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "knowledge-\(UUID().uuidString)"))
         let progress = KnowledgeProgress(store: store, defaults: defaults)
         let cards = (1...5).map { number in Self.card(number) }
         let session = KnowledgeSession.start(mode: .review, scope: "Review", queue: cards.map(\.id), cards: cards, progress: progress)
 
-        let refused = await session.rate(.good)
-        XCTAssertFalse(refused, "a swipe on the question side records nothing")
-        XCTAssertTrue(progress.stored.events.isEmpty)
-
-        session.flip()
+        // A swipe on the question side rates the card without the flip.
         let forgot = await session.rate(.again)
         XCTAssertTrue(forgot)
         XCTAssertEqual(session.checkpoint.queue, ["go.semantics.002", "go.semantics.003", "go.semantics.004",
@@ -112,9 +108,9 @@ final class KnowledgeStoreAndPackageTests: XCTestCase {
         let bundle = try XCTUnwrap(package.knowledge)
         let lessons = Set(package.units.flatMap(\.lessons).map(\.id))
         XCTAssertEqual(bundle.validationProblems(lessonIDs: lessons), [])
-        XCTAssertEqual(bundle.decks.count, 10)
-        XCTAssertEqual(bundle.cards.count, 100)
-        XCTAssertEqual(bundle.cards.map(\.id), (1...100).map { String(format: "go.semantics.%03d", $0) })
+        XCTAssertGreaterThanOrEqual(bundle.decks.count, 20)
+        XCTAssertEqual(bundle.cards.count, bundle.decks.count * 10)
+        XCTAssertEqual(bundle.cards.map(\.id), (1...bundle.cards.count).map { String(format: "go.semantics.%03d", $0) })
         for deck in bundle.decks {
             XCTAssertEqual(bundle.cards(inDeck: deck.id).count, 10, deck.id)
         }

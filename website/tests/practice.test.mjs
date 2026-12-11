@@ -57,7 +57,7 @@ test("only the shared document is imported for practice content", async () => {
 test("decks, cards, boards and traces have stable unique identities", () => {
   assert.equal(bundle.schemaVersion, 1);
   assert.equal(bundle.courseId, "go");
-  assert.equal(bundle.decks.length, 10);
+  assert.ok(bundle.decks.length >= 10);
   const slugs = bundle.decks.map((d) => deckSlug(d.id));
   assert.equal(new Set(slugs).size, slugs.length);
   for (const slug of slugs) assert.match(slug, /^[a-z0-9-]+$/);
@@ -71,11 +71,11 @@ test("decks, cards, boards and traces have stable unique identities", () => {
     assert.ok(card.front.prompt && card.back.answer && card.back.why, card.id);
     for (const ref of card.references) assert.match(ref, /^https:\/\/(go\.dev|pkg\.go\.dev)\//, card.id);
   }
-  // The first release is ten decks of ten; a partial draft is only ever smaller.
-  if (bundle.cards.length === 100)
+  // Every deck holds ten cards; a partial draft is only ever smaller.
+  if (bundle.cards.length === bundle.decks.length * 10)
     for (const deck of bundle.decks)
       assert.equal(bundle.cards.filter((c) => c.deckId === deck.id).length, 10, deck.id);
-  assert.ok(bundle.cards.length <= 100);
+  assert.ok(bundle.cards.length <= bundle.decks.length * 10);
   const traceIDs = bundle.traces.map((t) => t.id);
   assert.equal(new Set(traceIDs).size, traceIDs.length);
   for (const id of traceIDs) assert.match(traceURL(id), /^\/practice\/trace-the-code\/t\d{2}$/);

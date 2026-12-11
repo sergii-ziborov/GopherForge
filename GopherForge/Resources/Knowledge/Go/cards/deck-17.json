@@ -1,0 +1,341 @@
+[
+ {
+  "id": "go.semantics.161",
+  "revision": 1,
+  "title": "Unexported fields vanish from JSON",
+  "conceptId": "stdlib.json-struct-tags",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json",
+  "relatedLessonIds": [
+   "structs.literals"
+  ],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "With encoding/json (v1), what does this print? Note the tag on age.",
+   "code": "type User struct {\n    Name string `json:\"name\"`\n    age  int    `json:\"age\"`\n}\n\nb, err := json.Marshal(User{\"Ann\", 30})\nfmt.Println(string(b), err)"
+  },
+  "back": {
+   "answer": "{\"name\":\"Ann\"} <nil>: age is skipped silently, tag or not.",
+   "why": "encoding/json works through reflection and may only touch exported fields, so Marshal and Unmarshal ignore unexported ones without an error. A json tag does not change that: the tag on age is dead text. go vet notices it and reports \"struct field age has json tag but is not exported\", but go build and go run do not.",
+   "fix": "Export the field and keep the lowercase wire name with the tag: Age int `json:\"age\"`. Run go vet in CI so tags on unexported fields are caught."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/json#Marshal",
+   "https://pkg.go.dev/cmd/vet"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "{\"name\":\"Ann\"} <nil>\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.162",
+  "revision": 1,
+  "title": "omitempty cannot omit a struct",
+  "conceptId": "stdlib.json-presence",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json-presence",
+  "relatedLessonIds": [
+   "stdlib.json",
+   "clean-production.time-money"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Both fields hold the zero time.Time. With encoding/json (v1) in Go 1.24 or later, what does this print?",
+   "code": "type Event struct {\n    A time.Time `json:\"a,omitempty\"`\n    B time.Time `json:\"b,omitzero\"`\n}\n\nb, _ := json.Marshal(Event{})\nfmt.Println(string(b))"
+  },
+  "back": {
+   "answer": "{\"a\":\"0001-01-01T00:00:00Z\"}: omitempty keeps the zero Time; omitzero drops b.",
+   "why": "omitempty omits only empty values: false, 0, a nil pointer or interface, and an empty array, slice, map or string. A struct is never empty, so the zero Time is encoded. omitzero, added in Go 1.24, omits a field whose value is zero, or whose IsZero() bool method returns true, as time.Time's does.",
+   "fix": "Use omitzero for struct fields such as time.Time. Before Go 1.24, use *time.Time with omitempty. If both options are given, the field is omitted when either one applies."
+  },
+  "compare": [
+   "go.semantics.092"
+  ],
+  "references": [
+   "https://pkg.go.dev/encoding/json#Marshal",
+   "https://go.dev/doc/go1.24#encodingjsonpkgencodingjson"
+  ],
+  "versionNote": "omitzero needs Go 1.24 or later; encoding/json (v1) rules.",
+  "check": {
+   "mode": "run",
+   "stdout": "{\"a\":\"0001-01-01T00:00:00Z\"}\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.163",
+  "revision": 1,
+  "title": "Pointer-receiver MarshalJSON on a value",
+  "conceptId": "stdlib.json-marshaler",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.method-sets",
+  "relatedLessonIds": [
+   "stdlib.json",
+   "structs.pointers"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "MarshalJSON has a pointer receiver. What do the two Marshal calls print?",
+   "code": "type Money struct{ Cents int }\n\nfunc (m *Money) MarshalJSON() ([]byte, error) {\n    s := fmt.Sprintf(\"%.2f\", float64(m.Cents)/100)\n    return json.Marshal(s)\n}\n\na, _ := json.Marshal(Money{250})\nb, _ := json.Marshal(&Money{250})\nfmt.Println(string(a), string(b))"
+  },
+  "back": {
+   "answer": "{\"Cents\":250} \"2.50\": only the pointer gets the custom encoding.",
+   "why": "Marshal uses MarshalJSON only when the value it reaches implements json.Marshaler. The method set of Money lacks pointer methods, and the copy Marshal receives is not addressable, so it falls back to the default struct encoding. The same silent fallback hits a Money field inside a struct passed by value, or a map value.",
+   "fix": "Give MarshalJSON a value receiver, func (m Money) MarshalJSON(); then Money and *Money both implement json.Marshaler. Keep UnmarshalJSON on a pointer receiver, since it must modify the value."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/json#Marshaler",
+   "https://pkg.go.dev/encoding/json#Marshal",
+   "https://go.dev/ref/spec#Method_sets"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "{\"Cents\":250} \"2.50\"\n",
+   "contrasts": [
+    {
+     "dir": "value-receiver",
+     "check": {
+      "mode": "run",
+      "stdout": "\"2.50\" \"2.50\"\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.164",
+  "revision": 1,
+  "title": "JSON keys match case-insensitively",
+  "conceptId": "stdlib.json-input-policy",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json-input-policy",
+  "relatedLessonIds": [
+   "stdlib.json",
+   "stdlib.json-v2-contracts"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The field is tagged \"name\". With encoding/json (v1), what does this print?",
+   "code": "type User struct {\n    Name string `json:\"name\"`\n}\n\nin := `{\"name\":\"Ann\",\"NAME\":\"Bob\"}`\nvar u User\nerr := json.Unmarshal([]byte(in), &u)\nfmt.Println(u.Name, err)"
+  },
+  "back": {
+   "answer": "Bob <nil>: \"NAME\" matches the field too, and the later key wins.",
+   "why": "Unmarshal matches each object key to a field name or tag, preferring an exact match but also accepting a case-insensitive one. Both keys therefore set Name, in order, and the second silently overwrites the first. A validator that checked only the exact spelling \"name\" can be bypassed with \"NAME\" or \"Name\".",
+   "fix": "v1 has no case-sensitive option. To be strict, decode into map[string]json.RawMessage first and reject unexpected spellings and duplicate keys. encoding/json/v2 matches names case-sensitively and rejects duplicate names by default."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/json#Unmarshal"
+  ],
+  "versionNote": "encoding/json (v1) with default settings; encoding/json/v2 behaves differently.",
+  "check": {
+   "mode": "run",
+   "stdout": "Bob <nil>\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.165",
+  "revision": 1,
+  "title": "[]byte becomes a base64 string",
+  "conceptId": "stdlib.json-bytes",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json",
+  "relatedLessonIds": [
+   "collections.runes-not-bytes"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "One field is a []byte, the other an []int. What JSON does Marshal produce?",
+   "code": "type Msg struct {\n    Text []byte\n    IDs  []int\n}\n\nb, _ := json.Marshal(Msg{[]byte(\"hi\"), []int{1, 2}})\nfmt.Println(string(b))"
+  },
+  "back": {
+   "answer": "{\"Text\":\"aGk=\",\"IDs\":[1,2]}",
+   "why": "Slices encode as JSON arrays, except []byte, which encodes as a base64 string (standard alphabet, with padding). \"hi\" is the bytes 0x68 0x69, which become aGk=. Unmarshal expects that same base64 string back in a []byte field. json.RawMessage is the one []byte type copied verbatim instead.",
+   "fix": "If the bytes are text, use a string field. If clients expect numbers, use []int or a custom type. To embed JSON that is already encoded, use json.RawMessage."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/json#Marshal",
+   "https://pkg.go.dev/encoding/json#RawMessage"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "{\"Text\":\"aGk=\",\"IDs\":[1,2]}\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.166",
+  "revision": 1,
+  "title": "Marshal sorts map keys as strings",
+  "conceptId": "stdlib.json-map-keys",
+  "unitId": "collections",
+  "primaryLessonId": "collections.map-order",
+  "relatedLessonIds": [
+   "stdlib.json"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Map iteration order is unspecified. Is this output stable, and what is it?",
+   "code": "m := map[int]string{10: \"x\", 9: \"y\", 100: \"z\"}\nb, _ := json.Marshal(m)\nfmt.Println(string(b))"
+  },
+  "back": {
+   "answer": "Stable: {\"10\":\"x\",\"100\":\"z\",\"9\":\"y\"}. Keys are sorted as strings.",
+   "why": "Marshal sorts map keys, so its output is deterministic even though range order is not. JSON object keys are strings, so integer keys are first converted to their decimal text, and the sort compares that text: \"100\" comes before \"9\".",
+   "fix": "Don't rely on key order in a JSON object; many consumers ignore it. If order matters, encode a slice of {key, value} objects sorted the way you need."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/json#Marshal",
+   "https://go.dev/ref/spec#For_range"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "{\"10\":\"x\",\"100\":\"z\",\"9\":\"y\"}\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.167",
+  "revision": 1,
+  "title": "The ,string option quotes numbers",
+  "conceptId": "stdlib.json-struct-tags",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json",
+  "relatedLessonIds": [
+   "stdlib.strconv",
+   "stdlib.json-input-policy"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What does Marshal print, and does Unmarshal of a plain number fail?",
+   "code": "type Order struct {\n    ID int64 `json:\"id,string\"`\n}\n\nb, _ := json.Marshal(Order{ID: 42})\nfmt.Println(string(b))\n\nvar o Order\nerr := json.Unmarshal([]byte(`{\"id\":42}`), &o)\nfmt.Println(err != nil)"
+  },
+  "back": {
+   "answer": "{\"id\":\"42\"}, then true: the unquoted 42 is rejected.",
+   "why": "The string option stores a number, bool or string field as JSON text inside a JSON string. It is used for 64-bit IDs, which JavaScript would round above 2^53. It works both ways: Unmarshal then requires the quoted form, so a client sending a plain 42 gets an error. The option applies only to string, float, integer and bool fields.",
+   "fix": "Use it only when both sides agree on quoted numbers. To accept either form, give the field a small type with its own UnmarshalJSON."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/json#Marshal"
+  ],
+  "versionNote": "encoding/json (v1) with default settings; encoding/json/v2 behaves differently.",
+  "check": {
+   "mode": "run",
+   "stdout": "{\"id\":\"42\"}\ntrue\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.168",
+  "revision": 1,
+  "title": "Conflicting embedded fields disappear",
+  "conceptId": "stdlib.json-embedding",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.embedding",
+  "relatedLessonIds": [
+   "stdlib.json",
+   "structs.literals"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "A and B are embedded, and both have an ID field. What does Marshal print?",
+   "code": "type A struct{ ID int }\ntype B struct{ ID int }\ntype Item struct {\n    A\n    B\n    Name string\n}\n\nb, _ := json.Marshal(Item{A{1}, B{2}, \"pen\"})\nfmt.Println(string(b))"
+  },
+  "back": {
+   "answer": "{\"Name\":\"pen\"}: both IDs are dropped, without an error.",
+   "why": "Fields of an embedded struct are promoted into the outer object, so embedding only A gives {\"ID\":1,\"Name\":\"pen\"}. When two fields at the same depth share a JSON name, Marshal applies Go's selector rules: if exactly one is tagged, it wins; otherwise the name is ambiguous and all of them are ignored. No error is reported.",
+   "fix": "Declare ID on Item itself (a shallower field wins), tag the one that should win, or name the embedded fields (A A `json:\"a\"`) so they nest instead of merging."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/json#Marshal",
+   "https://go.dev/ref/spec#Selectors"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "{\"Name\":\"pen\"}\n",
+   "contrasts": [
+    {
+     "dir": "single",
+     "check": {
+      "mode": "run",
+      "stdout": "{\"ID\":1,\"Name\":\"pen\"}\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.169",
+  "revision": 1,
+  "title": "Byte order decides the number",
+  "conceptId": "stdlib.binary-byte-order",
+  "unitId": "core",
+  "primaryLessonId": "core.conversions",
+  "relatedLessonIds": [
+   "stdlib.strconv",
+   "stdlib.io"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The same two bytes are read with two byte orders. What does this print?",
+   "code": "b := []byte{0x00, 0x01}\nbig := binary.BigEndian.Uint16(b)\nlittle := binary.LittleEndian.Uint16(b)\nfmt.Println(big, little)"
+  },
+  "back": {
+   "answer": "1 256",
+   "why": "Bytes carry no byte order; the format defines it. BigEndian treats the first byte as most significant: 0x0001 is 1. LittleEndian treats it as least significant: 0x0100 is 256. Network protocols are usually big-endian, while most CPUs and many file formats are little-endian. Uint16 panics if b has fewer than 2 bytes.",
+   "fix": "Take the byte order from the format's spec and use the same ByteOrder to write (PutUint16) and to read (Uint16). binary.NativeEndian is right only for data that never leaves the machine."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/binary#ByteOrder",
+   "https://pkg.go.dev/encoding/binary#pkg-variables"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "1 256\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.170",
+  "revision": 1,
+  "title": "Standard and URL base64 differ",
+  "conceptId": "stdlib.base64-variants",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.strconv",
+  "relatedLessonIds": [
+   "stdlib.json"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Two bytes, two base64 encodings. What is printed on the first line, and can StdEncoding decode url?",
+   "code": "b := []byte{0xfb, 0xff}\nstd := base64.StdEncoding.EncodeToString(b)\nurl := base64.RawURLEncoding.EncodeToString(b)\nfmt.Println(std, url)\n\n_, err := base64.StdEncoding.DecodeString(url)\nfmt.Println(err != nil)"
+  },
+  "back": {
+   "answer": "+/8= -_8, then true: StdEncoding rejects the URL alphabet.",
+   "why": "StdEncoding (RFC 4648) uses + and / and pads with = to a multiple of 4 characters. URLEncoding replaces them with - and _ so the text is safe in URLs and file names, and the Raw variants omit the padding. Each encoding decodes only its own form: StdEncoding reports illegal base64 data for \"-_8\".",
+   "fix": "Agree on one variant with the other side and decode with exactly that encoding. JWTs, for example, use unpadded URL-safe base64: RawURLEncoding."
+  },
+  "references": [
+   "https://pkg.go.dev/encoding/base64#pkg-variables",
+   "https://pkg.go.dev/encoding/base64#Encoding.DecodeString"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "+/8= -_8\ntrue\n"
+  },
+  "app": "run"
+ }
+]

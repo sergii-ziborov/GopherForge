@@ -9,9 +9,6 @@ struct KnowledgeCardFace: View {
     let isBack: Bool
     let deckTitle: String
     var onMore: () -> Void = {}
-    /// Where the code block sits in the card's coordinate space, so a drag
-    /// that starts on code scrolls the code instead of rating the card.
-    var onCodeFrame: (CGRect) -> Void = { _ in }
 
     /// Header at the top, the question or answer in the middle, a quiet hint
     /// at the bottom. The session gives the face at least the card's height,
@@ -61,7 +58,6 @@ struct KnowledgeCardFace: View {
                     .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .accessibilityLabel("Code")
                     .accessibilityValue(code)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(KnowledgeCardFace.space)) } action: { onCodeFrame($0) }
             }
             if let note = card.versionNote {
                 Label(note, systemImage: "number").font(.caption).foregroundStyle(.secondary)
@@ -71,7 +67,7 @@ struct KnowledgeCardFace: View {
 
     @ViewBuilder private var footer: some View {
         if !isBack {
-            Label("Tap the card to see the answer", systemImage: "hand.tap")
+            Label("Tap to flip · swipe to rate", systemImage: "hand.tap")
                 .font(.caption).foregroundStyle(.tertiary)
                 .frame(maxWidth: .infinity)
                 .accessibilityHidden(true)
@@ -114,26 +110,30 @@ struct KnowledgeCardFace: View {
     }
 }
 
-/// Card code at the largest size, between 15 and 12 points, at which its
-/// longest line fits the card. Only lines too long even at 12 points scroll
-/// sideways, so a short snippet is never cut off at the edge.
+/// Card code at the largest size, between 15 and 10 points, at which its
+/// longest line fits the card. It never scrolls sideways, so a swipe that
+/// starts on code still rates the card; a line too long even at 10 points
+/// wraps rather than disappearing past the edge.
 struct FittedCode: View {
     let code: String
     @State private var width: CGFloat = 0
 
     var body: some View {
-        GoCodeText(code: code, fontSize: fontSize)
+        Text(AttributedString(SyntaxAttributedStringBuilder(fileKind: .go, fontSize: fontSize).build(code)))
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     private var fontSize: CGFloat {
-        guard width > 0 else { return 14 }
+        guard width > 0 else { return 13 }
         let columns = code.split(separator: "\n", omittingEmptySubsequences: false)
             .map { $0.replacingOccurrences(of: "\t", with: "    ").count }.max() ?? 1
         // The width of one monospaced column, per point of font size.
         let advance = ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 100, weight: .regular)]).width / 100
-        let fitting = (width - 10) / (CGFloat(max(columns, 1)) * advance)
-        return min(15, max(12, fitting.rounded(.down)))
+        let fitting = (width - 4) / (CGFloat(max(columns, 1)) * advance)
+        return min(15, max(10, (fitting * 2).rounded(.down) / 2))
     }
 }
 

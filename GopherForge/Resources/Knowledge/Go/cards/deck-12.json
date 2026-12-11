@@ -1,0 +1,268 @@
+[
+ {
+  "id": "go.semantics.111",
+  "revision": 1,
+  "title": "Waiting before draining results",
+  "conceptId": "patterns.worker-pool",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.worker-pool",
+  "relatedLessonIds": ["patterns.worker-pool", "concurrency.range-and-close"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Two workers square jobs 1, 2, 3 (a buffered, closed channel) into an unbuffered results channel. What happens?",
+   "code": "for range 2 {\n    wg.Go(func() {\n        for j := range jobs {\n            results <- j * j\n        }\n    })\n}\nwg.Wait()\nclose(results)\nfor r := range results {\n    sum += r\n}"
+  },
+  "back": {
+   "answer": "Deadlock: fatal error, all goroutines are asleep.",
+   "why": "Each worker blocks on its first send, because nobody receives from results until wg.Wait returns. Wait in turn waits for workers that can never finish. With every goroutine blocked, the runtime aborts with \"all goroutines are asleep - deadlock!\". A buffer big enough for every result would hide the bug only until the job count grows.",
+   "fix": "Wait and close in a separate goroutine, go func() { wg.Wait(); close(results) }(), and drain results in main. The sum is then 14."
+  },
+  "references": ["https://go.dev/blog/pipelines", "https://pkg.go.dev/sync#WaitGroup"],
+  "check": {
+   "mode": "panic",
+   "match": "all goroutines are asleep - deadlock",
+   "contrasts": [{"dir": "closer", "check": {"mode": "run", "stdout": "14\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.112",
+  "revision": 1,
+  "title": "Does a pipeline keep order?",
+  "conceptId": "patterns.pipeline",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.range-and-close",
+  "relatedLessonIds": ["patterns.fan-in", "concurrency.direction"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "gen sends 1, 2, 3 on a channel and closes it. Each sq stage is one goroutine. What does got hold?",
+   "code": "func sq(in <-chan int) <-chan int {\n    out := make(chan int)\n    go func() {\n        defer close(out)\n        for n := range in {\n            out <- n * n\n        }\n    }()\n    return out\n}\n\nfor v := range sq(sq(gen(1, 2, 3))) { got = append(got, v) }"
+  },
+  "back": {
+   "answer": "[1 16 81], always in this order.",
+   "why": "A channel delivers values in the order they were sent, and each stage is a single goroutine that receives, transforms and sends one value at a time. So order is preserved end to end. Each stage closes its output when its input is drained (defer close(out)), which ends the next stage's range and finally the loop in main. Order is lost only when a stage fans out to several goroutines."
+  },
+  "compare": ["go.semantics.113"],
+  "references": ["https://go.dev/blog/pipelines", "https://go.dev/ref/spec#Channel_types"],
+  "check": {
+   "mode": "run",
+   "stdout": "[1 16 81]\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.113",
+  "revision": 1,
+  "title": "Fan-out writing results by index",
+  "conceptId": "patterns.fan-out",
+  "unitId": "patterns-go",
+  "primaryLessonId": "patterns.fan-in",
+  "relatedLessonIds": ["concurrency.waitgroup-go", "collections.concurrent-slices"],
+  "kind": "contract",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "Four goroutines write into one shared slice with no mutex. Is this a data race, and what is printed?",
+   "code": "in := []int{1, 2, 3, 4}\nout := make([]int, len(in))\nvar wg sync.WaitGroup\nfor i, v := range in {\n    wg.Go(func() {\n        out[i] = v * v\n    })\n}\nwg.Wait()\nfmt.Println(out)"
+  },
+  "back": {
+   "answer": "No race. It prints [1 4 9 16], in input order.",
+   "why": "Each slice element is its own variable, and each goroutine writes a different one, so no two accesses conflict. Since Go 1.22 i and v are per iteration. The return of each function synchronizes before wg.Wait returns, so main sees all writes. Writing by index keeps input order even though the workers finish in any order. Appending to out from the goroutines would race."
+  },
+  "compare": ["go.semantics.112"],
+  "references": ["https://go.dev/ref/spec#Variables", "https://pkg.go.dev/sync#WaitGroup.Go", "https://go.dev/ref/mem"],
+  "check": {
+   "mode": "run",
+   "stdout": "[1 4 9 16]\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.114",
+  "revision": 1,
+  "title": "First error wins and cancels the rest",
+  "conceptId": "patterns.errgroup",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.errgroup",
+  "relatedLessonIds": ["patterns.cancellation", "concurrency.once"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "g is a stdlib-only errgroup: Go records the first non-nil error once and cancels ctx. What does Wait return?",
+   "code": "g, ctx := WithContext(context.Background())\ng.Go(func() error {\n    <-ctx.Done()\n    return ctx.Err()\n})\ng.Go(func() error {\n    return errors.New(\"boom\")\n})\nfmt.Println(g.Wait())"
+  },
+  "back": {
+   "answer": "boom",
+   "why": "The first task cannot finish until ctx is cancelled, and only the second task's error cancels it. So \"boom\" is always recorded first, inside a sync.Once that stores it and calls cancel. The first task then returns context.Canceled, but Once has already run and that error is dropped. Wait waits for both tasks and returns the stored first error.",
+   "fix": "golang.org/x/sync/errgroup implements the same contract, plus SetLimit for bounded parallelism."
+  },
+  "references": ["https://pkg.go.dev/context#WithCancel", "https://pkg.go.dev/sync#Once", "https://pkg.go.dev/sync#WaitGroup.Go"],
+  "check": {
+   "mode": "run",
+   "stdout": "boom\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.115",
+  "revision": 1,
+  "title": "A semaphore slot lost on an error path",
+  "conceptId": "patterns.semaphore",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.bounded-work",
+  "relatedLessonIds": ["concurrency.buffered", "errors.defer"],
+  "kind": "debug",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "sem is a buffered channel of capacity 2 used as a semaphore. work fails for i 0 and 1. What happens?",
+   "code": "sem := make(chan struct{}, 2)\nfor i := range 3 {\n    sem <- struct{}{}\n    wg.Go(func() {\n        if err := work(i); err != nil {\n            return\n        }\n        <-sem\n    })\n}\nwg.Wait()"
+  },
+  "back": {
+   "answer": "Deadlock: the third acquire waits forever for a slot no one releases.",
+   "why": "Sending into sem takes a slot and receiving gives it back; the buffer size caps how many run at once. Both failing tasks return without receiving, so both slots stay taken. The third send in main blocks, the finished goroutines cannot help, and the runtime reports \"all goroutines are asleep - deadlock!\". In a server the same bug just slowly stalls all work.",
+   "fix": "Release with defer right after acquiring: wg.Go(func() { defer func() { <-sem }(); ... }). Every path then frees the slot."
+  },
+  "references": ["https://go.dev/doc/effective_go#channels", "https://go.dev/ref/spec#Defer_statements"],
+  "check": {
+   "mode": "panic",
+   "match": "all goroutines are asleep - deadlock",
+   "contrasts": [{"dir": "defer-release", "check": {"mode": "run", "stdout": "done\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.116",
+  "revision": 1,
+  "title": "Closing a receive-only channel",
+  "conceptId": "channels.close-ownership",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.channel-close",
+  "relatedLessonIds": ["concurrency.direction", "concurrency.range-and-close"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The consumer tidies up by closing its input after the loop. Does this compile?",
+   "code": "func consume(in <-chan int) {\n    for v := range in {\n        fmt.Println(v)\n    }\n    close(in)\n}"
+  },
+  "back": {
+   "answer": "No: cannot close receive-only channel in.",
+   "why": "Closing means \"no more values will be sent\", so it is the sender's job. The type system enforces that: close on a receive-only channel is a compile error. A receiver that closes a bidirectional channel would make a still-running sender panic with \"send on closed channel\".",
+   "fix": "Drop the close. The goroutine that owns the sending side, usually the one that created the channel, closes it once all sends are done."
+  },
+  "compare": ["go.semantics.073"],
+  "references": ["https://go.dev/ref/spec#Close", "https://go.dev/ref/spec#Channel_types"],
+  "check": {
+   "mode": "compile-error",
+   "category": "close-receive-only",
+   "match": "cannot close receive-only channel"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.117",
+  "revision": 1,
+  "title": "Losers of a first-result race leak",
+  "conceptId": "goroutines.leak",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.profiles-and-leaks",
+  "relatedLessonIds": ["concurrency.buffered", "concurrency.cancel-and-join"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "first takes the first of three answers and returns. How many goroutines does main report afterwards?",
+   "code": "func first() int {\n    ch := make(chan int)\n    for i := range 3 {\n        go func() { ch <- i }()\n    }\n    return <-ch\n}\n\nfirst()\nfmt.Println(runtime.NumGoroutine())"
+  },
+  "back": {
+   "answer": "At least 3: main plus two senders blocked forever.",
+   "why": "ch is unbuffered, so each send waits for a receiver. first receives once, so one sender finishes and the other two wait on a channel nobody will ever read. They are never collected: a blocked goroutine is not garbage, and it keeps everything it references alive. A goroutine counts from its go statement, so 3 is the floor; 4 appears if the winning sender has not quite exited yet.",
+   "fix": "Give the channel room for every sender, make(chan int, 3), so the losers can finish. Or have each sender select on ctx.Done() and cancel once you have your answer."
+  },
+  "compare": ["go.semantics.080"],
+  "references": ["https://go.dev/ref/spec#Channel_types", "https://pkg.go.dev/runtime#NumGoroutine"],
+  "check": {
+   "mode": "run",
+   "stdoutOneOf": ["3\n", "4\n"]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.118",
+  "revision": 1,
+  "title": "Cancellation flows down, never up",
+  "conceptId": "context.propagation",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.context",
+  "relatedLessonIds": ["patterns.cancellation", "clean-production.context-contracts"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Three contexts form a chain root, mid, leaf. Only mid is cancelled. What do root.Err() and leaf.Err() return?",
+   "code": "bg := context.Background()\nroot, stop := context.WithCancel(bg)\ndefer stop()\nmid, cancelMid := context.WithCancel(root)\nleaf, cancelLeaf := context.WithTimeout(\n    mid, time.Hour)\ndefer cancelLeaf()\ncancelMid()\nfmt.Println(root.Err(), leaf.Err())"
+  },
+  "back": {
+   "answer": "<nil> context canceled",
+   "why": "Cancelling a context cancels everything derived from it, so leaf is done immediately. Its error is context.Canceled, inherited from mid, not DeadlineExceeded: its own hour has not passed. The parent is unaffected; a child can never cancel or extend anything above it."
+  },
+  "compare": ["go.semantics.068"],
+  "references": ["https://pkg.go.dev/context#WithCancel", "https://go.dev/blog/context"],
+  "check": {
+   "mode": "run",
+   "stdout": "<nil> context canceled\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.119",
+  "revision": 1,
+  "title": "A panic inside wg.Go",
+  "conceptId": "sync.waitgroup-go",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.waitgroup-go",
+  "relatedLessonIds": ["errors.recover", "errors.panic"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "main defers a recover and starts a task with wg.Go that panics. What happens?",
+   "code": "defer func() {\n    if r := recover(); r != nil {\n        fmt.Println(\"recovered:\", r)\n    }\n}()\nvar wg sync.WaitGroup\nwg.Go(func() { panic(\"boom\") })\nwg.Wait()\nfmt.Println(\"done\")"
+  },
+  "back": {
+   "answer": "The program crashes with panic: boom. main recovers nothing and prints nothing.",
+   "why": "recover only stops a panic in its own goroutine, and the task runs in a new goroutine. An unrecovered panic there ends the whole program. wg.Go's docs say f must not panic; its wrapper deliberately skips Done on a panic and re-panics, so Wait cannot return and let main exit first.",
+   "fix": "Recover inside the task itself and turn the panic into an error, for example a deferred recover at the top of f that stores the error for the caller."
+  },
+  "compare": ["go.semantics.045"],
+  "references": ["https://pkg.go.dev/sync#WaitGroup.Go", "https://go.dev/ref/spec#Handling_panics"],
+  "check": {
+   "mode": "panic",
+   "match": "panic: boom",
+   "stdout": ""
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.120",
+  "revision": 1,
+  "title": "close as a broadcast",
+  "conceptId": "channels.close-broadcast",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.channel-close",
+  "relatedLessonIds": ["concurrency.unbuffered-rendezvous", "concurrency.waitgroup-go"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Three goroutines wait on <-start. main calls close(start). How many get past the receive?",
+   "code": "start := make(chan struct{})\nvar passed atomic.Int32\nfor range 3 {\n    wg.Go(func() {\n        <-start\n        passed.Add(1)\n    })\n}\nclose(start)\nwg.Wait()\nfmt.Println(passed.Load())"
+  },
+  "back": {
+   "answer": "All 3.",
+   "why": "A receive from a closed channel never blocks; it returns the zero value at once. So close wakes every current and future receiver, which makes it a one-shot broadcast, the mechanism behind ctx.Done(). A single send start <- struct{}{} would release exactly one goroutine, and wg.Wait would then deadlock on the other two."
+  },
+  "references": ["https://go.dev/ref/spec#Receive_operator", "https://go.dev/ref/mem#chan"],
+  "check": {
+   "mode": "run",
+   "stdout": "3\n"
+  },
+  "app": "run"
+ }
+]

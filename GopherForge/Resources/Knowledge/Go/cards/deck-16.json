@@ -1,0 +1,269 @@
+[
+ {
+  "id": "go.semantics.151",
+  "revision": 1,
+  "title": "A tight loop cannot starve main",
+  "conceptId": "runtime.preemption",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.goroutines-and-threads",
+  "relatedLessonIds": ["concurrency.no-handle"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "Only one goroutine can run Go code at a time, and the spinning loop makes no calls. Does main ever print?",
+   "code": "runtime.GOMAXPROCS(1)\n\ngo func() {\n    for {\n    }\n}()\n\ntime.Sleep(10 * time.Millisecond)\nfmt.Println(\"main woke up\")"
+  },
+  "back": {
+   "answer": "Yes. Since Go 1.14 the runtime preempts the loop asynchronously.",
+   "why": "Before Go 1.14 a goroutine yielded only at safe points such as function calls, so a call-free loop on the single P could hold it forever and main never woke. Go 1.14 added asynchronous preemption: the scheduler interrupts a goroutine that has run about 10 ms, so the sleeping main gets its turn. Platforms without it, such as WebAssembly, still behave the old way.",
+   "fix": "Do not rely on busy loops either way: wait on a channel, a sync primitive or a context instead of spinning."
+  },
+  "references": ["https://go.dev/doc/go1.14#runtime", "https://pkg.go.dev/runtime#GOMAXPROCS"],
+  "check": {
+   "mode": "run",
+   "stdout": "main woke up\n"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "Asynchronous preemption is not implemented for WebAssembly, so in the iPhone Playground the spinning goroutine would never give up the thread."
+ },
+ {
+  "id": "go.semantics.152",
+  "revision": 1,
+  "title": "Stacks grow, until they overflow",
+  "conceptId": "runtime.stack-growth",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.stack-and-heap",
+  "relatedLessonIds": ["errors.recover", "errors.panic"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "depth has no base case. main defers a recover. What happens?",
+   "code": "func depth(n int) int {\n    return depth(n+1) + 1\n}\n\nfunc main() {\n    defer func() {\n        if r := recover(); r != nil {\n            fmt.Println(\"recovered:\", r)\n        }\n    }()\n    fmt.Println(depth(0))\n}"
+  },
+  "back": {
+   "answer": "fatal error: stack overflow. The program dies; recover never runs.",
+   "why": "Goroutine stacks start at a few KB and the runtime grows them by copying, so deep recursion that is finite simply works. Growth stops at the maximum stack size (1 GB on 64-bit, settable with debug.SetMaxStack). Exceeding it is a fatal runtime error, not a panic: deferred calls do not run and recover cannot intercept it. The fixture lowers the limit to 1 MB only to fail fast.",
+   "fix": "Give the recursion a base case, or turn unbounded depth (deep trees, user-controlled input) into a loop with an explicit stack slice."
+  },
+  "references": ["https://pkg.go.dev/runtime/debug#SetMaxStack", "https://go.dev/doc/faq#goroutines"],
+  "check": {
+   "mode": "panic",
+   "match": "fatal error: stack overflow",
+   "stdout": ""
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.153",
+  "revision": 1,
+  "title": "Locking a Mutex twice",
+  "conceptId": "runtime.fatal-deadlock",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.mutex",
+  "relatedLessonIds": ["concurrency.lock-ownership", "errors.recover"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "This goroutine already holds mu and locks it again. What does the program print?",
+   "code": "var mu sync.Mutex\ndefer func() {\n    fmt.Println(\"recovered:\", recover())\n}()\n\nmu.Lock()\nmu.Lock()\nfmt.Println(\"unreachable\")"
+  },
+  "back": {
+   "answer": "Only fatal error: all goroutines are asleep - deadlock! The deferred call never runs.",
+   "why": "sync.Mutex is not reentrant and not tied to a goroutine, so the second Lock waits for an Unlock that can never come. With every goroutine blocked, the runtime reports the deadlock as a fatal error and exits with status 2. Fatal errors are not panics: deferred functions are skipped and recover cannot stop them. With any other goroutine still running, it would just hang.",
+   "fix": "Lock once per critical section. If a locked method must call another, split out an unexported helper that assumes the lock is already held."
+  },
+  "references": ["https://pkg.go.dev/sync#Mutex.Lock", "https://go.dev/ref/spec#Handling_panics"],
+  "check": {
+   "mode": "panic",
+   "match": "fatal error: all goroutines are asleep - deadlock!",
+   "stdout": ""
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.154",
+  "revision": 1,
+  "title": "Concurrent map writes are fatal",
+  "conceptId": "runtime.fatal-map-race",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.lock-ownership",
+  "relatedLessonIds": ["collections.map-zero-value", "errors.recover"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Two goroutines fill the same map without a lock, each behind a deferred recover. What happens?",
+   "code": "m := map[int]int{}\nvar wg sync.WaitGroup\nfor range 2 {\n    wg.Go(func() {\n        defer func() { recover() }()\n        for i := range 1_000_000 {\n            m[i] = i\n        }\n    })\n}\nwg.Wait()\nfmt.Println(len(m))"
+  },
+  "back": {
+   "answer": "fatal error: concurrent map writes. The recover cannot stop it.",
+   "why": "Maps are not safe for concurrent use when any goroutine writes. The runtime makes a best-effort check and, when it catches two writers at once, stops the whole process with a fatal error rather than a panic, because the map may already be corrupt. recover does not see fatal errors. The check is not guaranteed to fire; use -race to find the race reliably.",
+   "fix": "Guard the map with a sync.Mutex, give it a single owning goroutine, or use sync.Map for its narrow use cases."
+  },
+  "references": ["https://go.dev/doc/faq#atomic_maps", "https://go.dev/doc/go1.6#runtime"],
+  "check": {
+   "mode": "panic",
+   "match": "fatal error: concurrent map writes"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The check needs two goroutines writing in parallel. The Playground's WebAssembly runtime has one thread and no preemption, so each loop finishes alone."
+ },
+ {
+  "id": "go.semantics.155",
+  "revision": 1,
+  "title": "runtime.Goexit still runs defers",
+  "conceptId": "runtime.goexit",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.goroutines-and-threads",
+  "relatedLessonIds": ["core.defer-stack", "errors.recover"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The goroutine calls runtime.Goexit. What does the program print?",
+   "code": "var wg sync.WaitGroup\nwg.Add(1)\ngo func() {\n    defer wg.Done()\n    defer func() {\n        fmt.Println(\"recover:\", recover())\n    }()\n    runtime.Goexit()\n    fmt.Println(\"after Goexit\")\n}()\nwg.Wait()\nfmt.Println(\"main continues\")"
+  },
+  "back": {
+   "answer": "recover: <nil>, then main continues",
+   "why": "Goexit ends only the calling goroutine. It runs all of that goroutine's deferred calls first, so Done is called and Wait returns. It is not a panic: recover in those deferred calls returns nil and cannot cancel it. testing's t.FailNow and t.Fatal stop a test this way. Called from the main goroutine, Goexit lets other goroutines run, then the program crashes once none are left.",
+   "fix": "Prefer returning from the goroutine's function; reserve Goexit for code that must unwind a goroutine from deep inside, like t.FailNow."
+  },
+  "references": ["https://pkg.go.dev/runtime#Goexit", "https://pkg.go.dev/testing#T.FailNow"],
+  "check": {
+   "mode": "run",
+   "stdout": "recover: <nil>\nmain continues\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.156",
+  "revision": 1,
+  "title": "os.Exit skips deferred Flush",
+  "conceptId": "runtime.os-exit",
+  "unitId": "core",
+  "primaryLessonId": "core.defer-stack",
+  "relatedLessonIds": ["modules.startup-ownership", "stdlib.io"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The exit status is 0. What does the program write to stdout?",
+   "code": "w := bufio.NewWriter(os.Stdout)\ndefer w.Flush()\n\nfmt.Fprintln(w, \"report ready\")\nos.Exit(0)"
+  },
+  "back": {
+   "answer": "Nothing. os.Exit never runs the deferred Flush, so the buffered line is lost.",
+   "why": "os.Exit ends the process immediately with the given status; deferred functions are not run. The line sits in bufio.Writer's buffer and is discarded. log.Fatal and log.Fatalf call os.Exit(1) too, so they skip defers in the same way. Panics differ: they do run the deferred calls while unwinding.",
+   "fix": "Move the work into func run() int, whose defers complete when it returns, and call os.Exit(run()) as the only line of main."
+  },
+  "references": ["https://pkg.go.dev/os#Exit", "https://pkg.go.dev/bufio#Writer.Flush", "https://pkg.go.dev/log#Fatal"],
+  "check": {
+   "mode": "run",
+   "stdout": "",
+   "contrasts": [{"dir": "return-code", "check": {"mode": "run", "stdout": "report ready\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.157",
+  "revision": 1,
+  "title": "Cleanups are not destructors",
+  "conceptId": "runtime.cleanups",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.gc-reachability",
+  "relatedLessonIds": ["clean.ownership", "runtime.gc-budget"],
+  "kind": "contract",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "c is unreachable before the program ends. Is the cleanup guaranteed to print closing conn 1?",
+   "code": "c := &Conn{id: 1, buf: make([]byte, 64)}\nruntime.AddCleanup(c, func(id int) {\n    fmt.Println(\"closing conn\", id)\n}, c.id)\nc = nil\nfmt.Println(\"exiting\")"
+  },
+  "back": {
+   "answer": "No. Here it prints only exiting: no GC cycle ran, and cleanups never run at exit.",
+   "why": "runtime.AddCleanup (Go 1.24), like SetFinalizer, runs a function some time after a garbage collection finds the object unreachable, on a runtime goroutine. Nothing forces a collection, and the docs state cleanups are not guaranteed to run before the program exits. They suit releasing memory-like resources as a backstop, never work that must happen, such as flushing or closing files.",
+   "fix": "Give the resource an explicit Close and defer it at the owner. A cleanup may log that Close was forgotten; it must not be the only path."
+  },
+  "references": ["https://pkg.go.dev/runtime#AddCleanup", "https://pkg.go.dev/runtime#SetFinalizer"],
+  "check": {
+   "mode": "run",
+   "stdout": "exiting\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.158",
+  "revision": 1,
+  "title": "The memory limit is soft",
+  "conceptId": "runtime.memory-limit",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.gc-budget",
+  "relatedLessonIds": ["runtime.gc-reachability", "runtime.profiles-and-leaks"],
+  "kind": "contract",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The limit is set to 16 MiB, then 32 MiB stays live. What happens?",
+   "code": "debug.SetMemoryLimit(16 << 20)\n\ndata := make([]byte, 32<<20)\nfor i := range data {\n    data[i] = 1\n}\nruntime.GC()\nfmt.Println(len(data)>>20, \"MiB live\")"
+  },
+  "back": {
+   "answer": "It keeps running and prints 32 MiB live. Allocation never fails on the limit.",
+   "why": "SetMemoryLimit (and GOMEMLIMIT) sets a soft target for total Go runtime memory. Near it the GC runs more often and returns memory to the OS sooner, but live data above the limit is simply kept; the GC also caps its own CPU use, so the program can thrash rather than crash. The default is math.MaxInt64, no limit; a negative argument only reads the current value.",
+   "fix": "Use the limit to make the GC use available memory well (often with GOGC=off in a container). To bound memory, bound the work: limit input sizes, queues and concurrency."
+  },
+  "references": ["https://pkg.go.dev/runtime/debug#SetMemoryLimit", "https://go.dev/doc/gc-guide#Memory_limit"],
+  "check": {
+   "mode": "run",
+   "stdout": "32 MiB live\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.159",
+  "revision": 1,
+  "title": "Counting leaked goroutines",
+  "conceptId": "runtime.goroutine-leak",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.profiles-and-leaks",
+  "relatedLessonIds": ["concurrency.buffered", "concurrency.cancel-and-join"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "fetch returns immediately. After first returns and a short pause, what does the last line print?",
+   "code": "func first(urls []string) string {\n    ch := make(chan string)\n    for _, u := range urls {\n        go func() { ch <- fetch(u) }()\n    }\n    return <-ch\n}\n\nfirst([]string{\"a\", \"b\", \"c\"})\ntime.Sleep(20 * time.Millisecond)\nfmt.Println(runtime.NumGoroutine())"
+  },
+  "back": {
+   "answer": "3: main plus two senders blocked forever on the unbuffered channel.",
+   "why": "runtime.NumGoroutine counts goroutines that currently exist. Only one send is received; the other two senders wait on ch with no receiver left, and a blocked goroutine is never collected, so each one leaks along with everything it references. A rising NumGoroutine, or the goroutine profile, is how such leaks show up in production.",
+   "fix": "Give every sender a place to finish: make(chan string, len(urls)), or select on ctx.Done() next to the send and cancel when first returns."
+  },
+  "references": ["https://pkg.go.dev/runtime#NumGoroutine", "https://pkg.go.dev/runtime/pprof#Profile"],
+  "check": {
+   "mode": "run",
+   "stdout": "3\n",
+   "contrasts": [{"dir": "buffered", "check": {"mode": "run", "stdout": "1\n"}}]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.160",
+  "revision": 1,
+  "title": "One goroutine's panic ends the process",
+  "conceptId": "runtime.goroutine-panic",
+  "unitId": "errors",
+  "primaryLessonId": "errors.panic",
+  "relatedLessonIds": ["errors.recover", "concurrency.errgroup"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "main defers a recover and then waits. Does it print recovered: worker failed?",
+   "code": "defer func() {\n    if r := recover(); r != nil {\n        fmt.Println(\"recovered:\", r)\n    }\n}()\n\ndone := make(chan struct{})\ngo func() {\n    panic(\"worker failed\")\n}()\n<-done"
+  },
+  "back": {
+   "answer": "No. The panic kills the whole program; main's recover never sees it.",
+   "why": "A panic unwinds only the goroutine that raised it, running that goroutine's deferred calls. recover works only in a deferred call of the panicking goroutine. If none recovers, the runtime prints the panic and the stack and exits with status 2, ending every goroutine, main included, without running main's defers.",
+   "fix": "Recover at the top of each goroutine that runs untrusted or third-party code, and turn the panic into an error sent back to the owner. Otherwise let the crash surface the bug."
+  },
+  "references": ["https://go.dev/ref/spec#Handling_panics", "https://go.dev/blog/defer-panic-and-recover"],
+  "check": {
+   "mode": "panic",
+   "match": "panic: worker failed",
+   "stdout": ""
+  },
+  "app": "run"
+ }
+]

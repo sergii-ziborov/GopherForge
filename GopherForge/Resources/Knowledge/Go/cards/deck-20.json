@@ -1,0 +1,375 @@
+[
+ {
+  "id": "go.semantics.191",
+  "revision": 1,
+  "title": "ValueOf(x) is not settable",
+  "conceptId": "reflect.settability",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.empty",
+  "relatedLessonIds": [
+   "structs.pointers"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What happens when v.SetInt(2) runs?",
+   "code": "x := 1\nv := reflect.ValueOf(x)\nfmt.Println(\"CanSet:\", v.CanSet())\nv.SetInt(2)\nfmt.Println(x)"
+  },
+  "back": {
+   "answer": "It prints CanSet: false, then panics: SetInt using unaddressable value.",
+   "why": "reflect.ValueOf receives a copy of x inside an interface, so v describes that copy, not x. Setting it could never change x, so reflect panics instead of silently updating a copy. A Value is settable only when it is addressable, which you get by passing a pointer and calling Elem.",
+   "fix": "v := reflect.ValueOf(&x).Elem() refers to x itself; v.SetInt(2) then changes x. Check v.CanSet() first when the Value comes from elsewhere."
+  },
+  "references": [
+   "https://go.dev/blog/laws-of-reflection",
+   "https://pkg.go.dev/reflect#Value.CanSet",
+   "https://pkg.go.dev/reflect#Value.Elem"
+  ],
+  "check": {
+   "mode": "panic",
+   "match": "reflect: reflect\\.Value\\.SetInt using unaddressable value",
+   "stdout": "CanSet: false\n",
+   "contrasts": [
+    {
+     "dir": "through-pointer",
+     "check": {
+      "mode": "run",
+      "stdout": "CanSet: true\n2\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.192",
+  "revision": 1,
+  "title": "Kind is not Type for a defined type",
+  "conceptId": "reflect.kind-vs-type",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.type-switch",
+  "relatedLessonIds": [
+   "core.conversions",
+   "interfaces.empty"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "c holds a Celsius value. What do the assertion and reflect report?",
+   "code": "type Celsius float64\n\nvar c any = Celsius(21.5)\n_, ok := c.(float64)\nt := reflect.TypeOf(c)\nfmt.Println(ok, t, t.Kind())"
+  },
+  "back": {
+   "answer": "false main.Celsius float64",
+   "why": "The dynamic type of c is Celsius, a defined type distinct from float64, so the assertion to float64 fails. reflect.Type names that exact type, main.Celsius. Kind is only the category of the underlying representation, float64. Many distinct types share one Kind, but each has its own Type.",
+   "fix": "To accept every float-like type, test t.Kind() == reflect.Float64 and read the value with reflect.ValueOf(c).Float(). In generic code, a ~float64 constraint does the same at compile time."
+  },
+  "references": [
+   "https://pkg.go.dev/reflect#Kind",
+   "https://pkg.go.dev/reflect#Type",
+   "https://go.dev/blog/laws-of-reflection"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "false main.Celsius float64\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.193",
+  "revision": 1,
+  "title": "What StructTag.Get returns",
+  "conceptId": "reflect.struct-tags",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.json",
+  "relatedLessonIds": [
+   "interfaces.empty"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What do the three Get calls return?",
+   "code": "type User struct {\n    Name  string `json:\"name,omitempty\" db:\"user_name\"`\n    Email string `json: \"email\"`\n}\n\nt := reflect.TypeOf(User{})\nname, _ := t.FieldByName(\"Name\")\nemail, _ := t.FieldByName(\"Email\")\nfmt.Printf(\"%q %q\\n\",\n    name.Tag.Get(\"json\"), name.Tag.Get(\"db\"))\nfmt.Printf(\"%q\\n\", email.Tag.Get(\"json\"))"
+  },
+  "back": {
+   "answer": "\"name,omitempty\" \"user_name\", then \"\" because of the space after json:.",
+   "why": "A tag is one string of space-separated key:\"value\" pairs. Get returns the whole quoted value, options included; splitting on commas is the caller's job. The Email tag has a space after the colon, which is not the conventional format: the docs leave Get's result unspecified, this implementation returns \"\", and encoding/json silently falls back to the field name.",
+   "fix": "Write key:\"value\" with no spaces. go vet's structtag check reports \"bad syntax for struct tag value\". Use Tag.Lookup to tell a missing key from an empty value."
+  },
+  "references": [
+   "https://pkg.go.dev/reflect#StructTag.Get",
+   "https://pkg.go.dev/reflect#StructTag.Lookup",
+   "https://go.dev/ref/spec#Struct_types"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "\"name,omitempty\" \"user_name\"\n\"\"\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.194",
+  "revision": 1,
+  "title": "reflect cannot set an unexported field",
+  "conceptId": "reflect.unexported-fields",
+  "unitId": "modules",
+  "primaryLessonId": "modules.exported-by-case",
+  "relatedLessonIds": [
+   "interfaces.empty",
+   "structs.pointers"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "v comes from a pointer, so it is addressable. What happens on the last line?",
+   "code": "type Account struct {\n    Owner   string\n    balance int\n}\n\na := Account{Owner: \"ann\", balance: 10}\nv := reflect.ValueOf(&a).Elem()\nf := v.FieldByName(\"balance\")\nfmt.Println(f.Int(), f.CanSet())\nf.SetInt(1_000_000)"
+  },
+  "back": {
+   "answer": "It prints 10 false, then panics: value obtained using unexported field.",
+   "why": "reflect enforces export rules. A Value reached through an unexported field is flagged read-only: accessors such as Int may read it, but CanSet is false even though the struct is addressable, and every Set panics. Interface() on it panics too, one reason encoding/json ignores unexported fields. Only the declaring package can change balance.",
+   "fix": "Export the field, or give the type a method that changes it with its own validation. Reflection-based code should check CanSet before setting."
+  },
+  "compare": [
+   "go.semantics.191"
+  ],
+  "references": [
+   "https://pkg.go.dev/reflect#Value.CanSet",
+   "https://go.dev/ref/spec#Exported_identifiers"
+  ],
+  "check": {
+   "mode": "panic",
+   "match": "reflect: reflect\\.Value\\.SetInt using value obtained using unexported field",
+   "stdout": "10 false\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.195",
+  "revision": 1,
+  "title": "DeepEqual: nil slice is not empty slice",
+  "conceptId": "reflect.deepequal-nil",
+  "unitId": "collections",
+  "primaryLessonId": "collections.nil-slice",
+  "relatedLessonIds": [
+   "clean.table-tests",
+   "modules.tests"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "a and b both have length 0. What does this print?",
+   "code": "var a []int\nb := []int{}\nfmt.Println(len(a) == len(b),\n    reflect.DeepEqual(a, b),\n    slices.Equal(a, b))"
+  },
+  "back": {
+   "answer": "true false true",
+   "why": "reflect.DeepEqual documents that a nil slice and a non-nil empty slice are not deeply equal, and the same holds for a nil map and an empty map. slices.Equal compares length and elements only, so it calls them equal. A test that checks a result with DeepEqual can fail on this difference even though both values behave the same in range, len and append.",
+   "fix": "Use slices.Equal or maps.Equal when nil versus empty does not matter. When it does, for example in JSON output, decide which one the API returns and test that explicitly."
+  },
+  "compare": [
+   "go.semantics.091"
+  ],
+  "references": [
+   "https://pkg.go.dev/reflect#DeepEqual",
+   "https://pkg.go.dev/slices#Equal"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "true false true\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.196",
+  "revision": 1,
+  "title": "map[any] keys can panic at run time",
+  "conceptId": "types.comparable-keys",
+  "unitId": "interfaces",
+  "primaryLessonId": "interfaces.empty",
+  "relatedLessonIds": [
+   "collections.map-ok",
+   "generics.constraints"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The key type is any, so the map compiles. What happens on the third insert?",
+   "code": "seen := map[any]bool{}\nseen[\"go\"] = true\nseen[42] = true\nfmt.Println(len(seen))\nseen[[]string{\"go\"}] = true\nfmt.Println(len(seen))"
+  },
+  "back": {
+   "answer": "It prints 2, then panics: hash of unhashable type []string.",
+   "why": "Map keys must be comparable, and interface types are. But an interface key is hashed and compared by its dynamic value, and slices, maps and functions are not comparable. The compiler rejects map[[]string]bool outright; with an any key the check moves to run time, and the insert or a lookup panics. == on two interfaces holding slices panics the same way.",
+   "fix": "Use a key whose dynamic types are all comparable: a string built from the slice, an array, or a struct of comparable fields. Note that a K comparable type parameter still accepts any, so it does not catch this."
+  },
+  "references": [
+   "https://go.dev/ref/spec#Map_types",
+   "https://go.dev/ref/spec#Comparison_operators"
+  ],
+  "check": {
+   "mode": "panic",
+   "match": "hash of unhashable type \\[\\]string",
+   "stdout": "2\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.197",
+  "revision": 1,
+  "title": "Field order changes a struct's size",
+  "conceptId": "unsafe.sizeof-padding",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.gc-budget",
+  "relatedLessonIds": [
+   "structs.literals",
+   "runtime.stack-and-heap"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "Same three fields in two orders. What does Sizeof report on a 64-bit platform?",
+   "code": "type Loose struct {\n    a bool\n    b int64\n    c bool\n}\ntype Tight struct {\n    b int64\n    a bool\n    c bool\n}\nfmt.Println(unsafe.Sizeof(Loose{}),\n    unsafe.Sizeof(Tight{}))"
+  },
+  "back": {
+   "answer": "24 16",
+   "why": "Each field sits at a multiple of its alignment, 8 for int64 on 64-bit platforms. In Loose, a takes 1 byte, 7 bytes of padding put b at offset 8, then c is followed by 7 more so the size is a multiple of the struct's alignment: 24. In Tight both bools share the 8 bytes after b: 16. The gc compiler keeps declaration order; it does not reorder fields for you.",
+   "fix": "For structs held in large numbers, order fields from largest to smallest alignment. The fieldalignment analyzer in golang.org/x/tools reports structs that could be smaller."
+  },
+  "references": [
+   "https://pkg.go.dev/unsafe#Sizeof",
+   "https://go.dev/ref/spec#Size_and_alignment_guarantees"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "24 16\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.198",
+  "revision": 1,
+  "title": "A uintptr in a variable is not a pointer",
+  "conceptId": "unsafe.pointer-rules",
+  "unitId": "runtime",
+  "primaryLessonId": "runtime.gc-reachability",
+  "relatedLessonIds": [
+   "runtime.stack-and-heap"
+  ],
+  "kind": "debug",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The program prints 20 today. Is this pointer arithmetic valid Go?",
+   "code": "arr := [3]int32{10, 20, 30}\naddr := uintptr(unsafe.Pointer(&arr[0]))\naddr += unsafe.Sizeof(arr[0])\np := (*int32)(unsafe.Pointer(addr))\nfmt.Println(*p)"
+  },
+  "back": {
+   "answer": "No. Turning a stored uintptr back into unsafe.Pointer is invalid, even when it works.",
+   "why": "A uintptr is just an integer: the garbage collector does not treat it as a reference, does not keep arr alive through it, and does not update it when a goroutine stack moves. The unsafe.Pointer rules allow this arithmetic only when the conversion to uintptr, the arithmetic and the conversion back are in one expression. go vet reports the code as \"possible misuse of unsafe.Pointer\".",
+   "fix": "Use unsafe.Add(unsafe.Pointer(&arr[0]), unsafe.Sizeof(arr[0])), which never leaves unsafe.Pointer, or better, index the array: arr[1]."
+  },
+  "references": [
+   "https://pkg.go.dev/unsafe#Pointer",
+   "https://pkg.go.dev/unsafe#Add",
+   "https://pkg.go.dev/cmd/vet"
+  ],
+  "check": {
+   "mode": "compile-error",
+   "vet": true,
+   "category": "unsafe-pointer-misuse",
+   "match": "possible misuse of unsafe\\.Pointer",
+   "contrasts": [
+    {
+     "dir": "unsafe-add",
+     "check": {
+      "mode": "run",
+      "stdout": "20\n"
+     }
+    }
+   ]
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The evidence is go vet's unsafeptr report. The program itself builds and prints 20, and the Playground does not run go vet."
+ },
+ {
+  "id": "go.semantics.199",
+  "revision": 1,
+  "title": "Named vs unnamed types in assignment",
+  "conceptId": "types.assignability",
+  "unitId": "core",
+  "primaryLessonId": "core.conversions",
+  "relatedLessonIds": [
+   "collections.slice-walkthrough"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Both declarations assign a value whose underlying type is []int. Which one fails to compile?",
+   "code": "type IDs []int\ntype Ports []int\n\nraw := []int{80, 443}\nvar ids IDs = raw\nvar ports Ports = ids"
+  },
+  "back": {
+   "answer": "Only the last: an IDs value is not assignable to Ports.",
+   "why": "Assignment needs identical types, or identical underlying types with at least one side not a named type. []int is an unnamed type literal, so raw is assignable to IDs. IDs and Ports are two distinct defined types; sharing the underlying type []int does not make them identical, so one cannot be assigned to the other without a conversion.",
+   "fix": "Convert explicitly: Ports(ids) is allowed because the underlying types are identical. The conversion copies only the slice header, so both values still share one backing array."
+  },
+  "compare": [
+   "go.semantics.006"
+  ],
+  "references": [
+   "https://go.dev/ref/spec#Assignability",
+   "https://go.dev/ref/spec#Type_identity"
+  ],
+  "check": {
+   "mode": "compile-error",
+   "category": "not-assignable",
+   "match": "cannot use ids \\(variable of (slice )?type IDs\\) as Ports value",
+   "contrasts": [
+    {
+     "dir": "conversion",
+     "check": {
+      "mode": "run",
+      "stdout": "[80 443] [80 443]\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.200",
+  "revision": 1,
+  "title": "Type switch on a type parameter",
+  "conceptId": "generics.type-switch",
+  "unitId": "generics",
+  "primaryLessonId": "generics.type-parameters",
+  "relatedLessonIds": [
+   "interfaces.type-switch",
+   "generics.constraints"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "T is constrained by any. Does describe compile?",
+   "code": "func describe[T any](x T) string {\n    switch x.(type) {\n    case int:\n        return \"int\"\n    case string:\n        return \"string\"\n    }\n    return \"other\"\n}"
+  },
+  "back": {
+   "answer": "No. x has type parameter type T, not an interface type.",
+   "why": "Inside the generic function, x's type is the type parameter T, even though its constraint is the interface any. A type switch, like a type assertion, needs an operand of interface type, so the compiler rejects x.(type). Converting with any(x) puts the value in an interface, and the run-time switch then works for every instantiation.",
+   "fix": "Write switch any(x).(type). If each type needs different behaviour, a method in the constraint or separate functions usually fit better than a switch that undoes the type parameter."
+  },
+  "references": [
+   "https://go.dev/ref/spec#Type_switches",
+   "https://go.dev/ref/spec#Type_assertions"
+  ],
+  "check": {
+   "mode": "compile-error",
+   "category": "type-parameter-type-switch",
+   "match": "cannot use type switch on type parameter value x",
+   "contrasts": [
+    {
+     "dir": "any-conversion",
+     "check": {
+      "mode": "run",
+      "stdout": "int string other\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ }
+]

@@ -4,7 +4,7 @@ enum GoLanguage { static func module(_ name:String)->String { "module \(name)\n\
 @main struct ExportCoursePacks {
  // A revision changes only when that course's document changes, so an
  // unchanged course keeps its published bytes and installed copies stay current.
- static let revisions = ["go": "2026-12-07.1", "devops": "2026-11-07.1", "interview": "2026-11-07.1",
+ static let revisions = ["go": "2026-12-11.1", "devops": "2026-11-07.1", "interview": "2026-11-07.1",
                          "gin": "2026-12-06.1", "blockchain": "2026-11-18.1", "security": "2026-11-18.1", "gamedev": "2026-11-18.1",
                          "sqlite": "2026-12-01.1", "kubernetes": "2026-12-06.1",
                          "drones": "2026-12-06.1"]

@@ -1,0 +1,299 @@
+[
+ {
+  "id": "go.semantics.131",
+  "revision": 1,
+  "title": "t.Fatalf inside a table loop",
+  "conceptId": "testing.table-tests",
+  "unitId": "clean-code",
+  "primaryLessonId": "clean.table-tests",
+  "relatedLessonIds": ["modules.tests"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "tests has three cases and only the second one fails. How many cases does one run of this test check?",
+   "code": "for _, tc := range tests {\n    got := Double(tc.in)\n    if got != tc.want {\n        t.Fatalf(\"Double(%d) = %d\",\n            tc.in, got)\n    }\n}"
+  },
+  "back": {
+   "answer": "Two. The failure in case two ends the whole test, so case three never runs.",
+   "why": "t.Fatalf is Errorf followed by FailNow, and FailNow stops the test function by calling runtime.Goexit. Without subtests, every case lives in that one function, so the first failure hides every later case, and fixing one bug only reveals the next.",
+   "fix": "Run each case as a subtest: t.Run(tc.name, func(t *testing.T) { ... }). Fatalf then ends only that subtest, each case is reported by name and can be rerun with -run 'TestDouble/name'. Or use t.Errorf when later checks still make sense."
+  },
+  "compare": ["go.semantics.135"],
+  "references": ["https://pkg.go.dev/testing#T.FailNow", "https://pkg.go.dev/testing#T.Run", "https://go.dev/wiki/TableDrivenTests"],
+  "check": {
+   "mode": "run",
+   "stdout": "checking 1\nchecking 2\n",
+   "contrasts": [
+    {
+     "dir": "subtests",
+     "check": {
+      "mode": "run",
+      "stdout": "checking 1\ncase 1 passed: true\nchecking 2\ncase 2 passed: false\nchecking 3\ncase 3 passed: true\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.132",
+  "revision": 1,
+  "title": "When t.Context is canceled",
+  "conceptId": "testing.context",
+  "unitId": "modules",
+  "primaryLessonId": "modules.tests",
+  "relatedLessonIds": ["stdlib.context", "concurrency.cancel-and-join"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What do the deferred function and the Cleanup function print, and in which order?",
+   "code": "ctx := t.Context()\nt.Cleanup(func() {\n    fmt.Println(\"cleanup:\", ctx.Err())\n})\ndefer func() {\n    fmt.Println(\"defer:\", ctx.Err())\n}()"
+  },
+  "back": {
+   "answer": "defer: <nil>, then cleanup: context canceled",
+   "why": "t.Context (Go 1.24+) returns a context that is canceled just before the Cleanup functions run. Deferred calls run while the test function returns, before that, so the context is still live there. By the time Cleanup runs it is canceled, so a cleanup can wait for goroutines that stop on ctx.Done().",
+   "fix": "Pass t.Context() to the code under test instead of context.Background(), so work started by the test is told to stop when it ends. Don't use it for shutdown work inside Cleanup itself: it is already canceled there."
+  },
+  "compare": ["go.semantics.133"],
+  "references": ["https://pkg.go.dev/testing#T.Context", "https://pkg.go.dev/testing#T.Cleanup"],
+  "versionNote": "testing.T.Context is available since Go 1.24.",
+  "check": {
+   "mode": "run",
+   "stdout": "defer: <nil>\ncleanup: context canceled\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.133",
+  "revision": 1,
+  "title": "defer, t.Cleanup and subtests",
+  "conceptId": "testing.cleanup",
+  "unitId": "modules",
+  "primaryLessonId": "modules.tests",
+  "relatedLessonIds": ["core.defer-stack", "errors.defer"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "In which order are the five lines printed?",
+   "code": "t.Cleanup(func() { fmt.Println(\"cleanup 1\") })\nt.Cleanup(func() { fmt.Println(\"cleanup 2\") })\ndefer fmt.Println(\"defer\")\nt.Run(\"sub\", func(t *testing.T) {\n    t.Cleanup(func() {\n        fmt.Println(\"sub cleanup\")\n    })\n})\nfmt.Println(\"body\")"
+  },
+  "back": {
+   "answer": "sub cleanup, body, defer, cleanup 2, cleanup 1",
+   "why": "A subtest's cleanups run when that subtest finishes, before t.Run returns. Deferred calls run as the test function returns. Cleanup functions run after that, once the test and all its subtests have completed, and they run last added, first called, like defers.",
+   "fix": "Register teardown with t.Cleanup right after acquiring each resource, especially in helpers: unlike defer, it runs when the test ends, not when the helper returns, and in the reverse order of setup."
+  },
+  "compare": ["go.semantics.043", "go.semantics.132"],
+  "references": ["https://pkg.go.dev/testing#T.Cleanup", "https://pkg.go.dev/testing#T.Run"],
+  "check": {
+   "mode": "run",
+   "stdout": "sub cleanup\nbody\ndefer\ncleanup 2\ncleanup 1\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.134",
+  "revision": 1,
+  "title": "t.Parallel and the loop variable",
+  "conceptId": "testing.parallel",
+  "unitId": "modules",
+  "primaryLessonId": "modules.parallel-tests",
+  "relatedLessonIds": ["structs.closures", "modules.tools-toolchain"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "go.mod says go 1.27. The parallel subtests resume only after the loop has finished. Which tc does each one check?",
+   "code": "for _, tc := range tests {\n    t.Run(tc.name, func(t *testing.T) {\n        t.Parallel()\n        check(t, tc)\n    })\n}"
+  },
+  "back": {
+   "answer": "Each its own case. Since Go 1.22 every iteration declares a new tc.",
+   "why": "t.Parallel pauses the subtest until the parent test function returns, so all bodies run after the loop. With go 1.21 or older in go.mod, tc was one variable shared by all iterations, and every subtest checked the last case; the tc := tc line was the workaround and vet's loopclosure check reported the bug. From go 1.22 each iteration has its own tc, the copy is unnecessary and loopclosure stays silent.",
+   "fix": "Keep go.mod at go 1.22 or later and delete tc := tc lines. Each parallel subtest must still own its data: don't share a mutable fixture between them without synchronization."
+  },
+  "compare": ["go.semantics.047"],
+  "references": ["https://pkg.go.dev/testing#T.Parallel", "https://go.dev/doc/go1.22#language", "https://go.dev/blog/loopvar-preview"],
+  "versionNote": "Go 1.22+ loop semantics (go.mod go 1.22 or later). With go 1.21 or older every subtest sees the last case.",
+  "check": {
+   "mode": "run",
+   "stdout": "loop done\na b c\n",
+   "languageChecks": [
+    {
+     "go": "1.21",
+     "check": {
+      "mode": "run",
+      "stdout": "loop done\nc c c\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.135",
+  "revision": 1,
+  "title": "t.Error continues, t.Fatal stops",
+  "conceptId": "testing.failnow",
+  "unitId": "modules",
+  "primaryLessonId": "modules.tests",
+  "relatedLessonIds": ["errors.defer", "clean.table-tests"],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Which of the three Println lines run, and in which order?",
+   "code": "defer fmt.Println(\"deferred\")\nt.Error(\"first\")\nfmt.Println(\"after Error\")\nt.Fatal(\"second\")\nfmt.Println(\"after Fatal\")"
+  },
+  "back": {
+   "answer": "after Error, then deferred. after Fatal never runs.",
+   "why": "t.Error is Log plus Fail: it marks the test failed and execution continues. t.Fatal is Log plus FailNow, and FailNow calls runtime.Goexit, which ends the test goroutine immediately but still runs its deferred calls; Cleanup functions run after that. The test reports both messages and fails.",
+   "fix": "Use t.Fatal when the rest of the test cannot work, such as a failed setup step or a nil result you are about to use. Use t.Error for independent checks so one run reports every mismatch."
+  },
+  "compare": ["go.semantics.131", "go.semantics.136"],
+  "references": ["https://pkg.go.dev/testing#T.Fatal", "https://pkg.go.dev/testing#T.FailNow", "https://pkg.go.dev/runtime#Goexit"],
+  "check": {
+   "mode": "run",
+   "stdout": "after Error\ndeferred\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.136",
+  "revision": 1,
+  "title": "t.Fatal from another goroutine",
+  "conceptId": "testing.failnow-goroutine",
+  "unitId": "modules",
+  "primaryLessonId": "modules.tests",
+  "relatedLessonIds": ["concurrency.no-handle", "modules.parallel-tests"],
+  "kind": "contract",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "fetch fails. Is it correct to call t.Fatal inside the goroutine here?",
+   "code": "func TestFetch(t *testing.T) {\n    done := make(chan struct{})\n    go func() {\n        defer close(done)\n        if _, err := fetch(); err != nil {\n            t.Fatal(err)\n        }\n    }()\n    <-done\n}"
+  },
+  "back": {
+   "answer": "No. FailNow must be called from the test goroutine; here it ends only the helper.",
+   "why": "t.Fatal calls FailNow, which calls runtime.Goexit, and Goexit ends the goroutine that calls it. Here that is the helper, not the test: the test function keeps running past the failure. The testing docs require FailNow, Fatal, SkipNow and Skip to be called from the goroutine running the test. go vet's testinggoroutine check reports this call; go test does not run that check by default.",
+   "fix": "In other goroutines use t.Error (safe from any goroutine) and return, or send the error back over a channel and call t.Fatal in the test goroutine after receiving it."
+  },
+  "compare": ["go.semantics.135"],
+  "references": ["https://pkg.go.dev/testing#T.FailNow", "https://pkg.go.dev/cmd/vet"],
+  "check": {
+   "mode": "compile-error",
+   "vet": true,
+   "category": "vet-testinggoroutine",
+   "match": "call to \\(\\*testing\\.T\\)\\.Fatal from a non-test goroutine"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The evidence is go vet's testinggoroutine report. The program builds and runs, and the Playground does not run go vet."
+ },
+ {
+  "id": "go.semantics.137",
+  "revision": 1,
+  "title": "An example without // Output:",
+  "conceptId": "testing.examples",
+  "unitId": "modules",
+  "primaryLessonId": "modules.tests",
+  "relatedLessonIds": ["modules.naming", "clean.table-tests"],
+  "kind": "explain",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "ExampleReverse prints the wrong value, yet go test passes. The function has no output comment. What does go test do with it?",
+   "code": "func ExampleReverse() {\n    fmt.Println(Reverse(\"abc\"))\n}"
+  },
+  "back": {
+   "answer": "It compiles the example but never runs it, so it cannot fail.",
+   "why": "go test runs an example only when it ends with an // Output: comment, then compares the example's standard output with that text, ignoring leading and trailing space. Without the comment the example is compiled and shown in the docs, nothing more. // Unordered output: accepts the lines in any order, for output such as map iteration.",
+   "fix": "End the example with // Output: followed by the exact expected lines, here // Output: cba. Name it after a real identifier (ExampleReverse, ExampleT_Method) so it appears in the docs; go vet reports names that refer to nothing."
+  },
+  "references": ["https://pkg.go.dev/testing#hdr-Examples", "https://go.dev/blog/examples"],
+  "check": {
+   "mode": "explain",
+   "reason": "Only go test executes examples and compares their output; the fixture runner builds and runs main packages, so it cannot show an example being skipped."
+  },
+  "app": "none"
+ },
+ {
+  "id": "go.semantics.138",
+  "revision": 1,
+  "title": "Fuzz seeds must match the target",
+  "conceptId": "testing.fuzzing",
+  "unitId": "modules",
+  "primaryLessonId": "modules.fuzz-vulnerability",
+  "relatedLessonIds": ["modules.tests"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "Plain go test is run, without -fuzz. What happens to this fuzz test?",
+   "code": "func FuzzReverse(f *testing.F) {\n    f.Add(42)\n    f.Fuzz(func(t *testing.T, s string) {\n        if Reverse(Reverse(s)) != s {\n            t.Errorf(\"changed %q\", s)\n        }\n    })\n}"
+  },
+  "back": {
+   "answer": "It fails vet before any test runs: the seed 42 is an int, the target takes a string.",
+   "why": "Every f.Add call must supply values of exactly the types the fuzz function takes after *testing.T, in order. go test runs vet's tests check first, and it reports \"mismatched type in call to (*testing.F).Add\". Once fixed, plain go test runs FuzzReverse as a normal test over the seed corpus only: the f.Add values and files in testdata/fuzz/FuzzReverse. Random inputs are generated only with -fuzz.",
+   "fix": "Seed with the right type: f.Add(\"gopher\"). Run go test -fuzz=FuzzReverse to search for new inputs, and commit the failing inputs it writes to testdata/fuzz so plain go test keeps checking them."
+  },
+  "references": ["https://pkg.go.dev/testing#F.Add", "https://go.dev/doc/security/fuzz/", "https://pkg.go.dev/cmd/go#hdr-Test_packages"],
+  "check": {
+   "mode": "compile-error",
+   "vet": true,
+   "category": "vet-tests",
+   "match": "mismatched type in call to \\(\\*testing\\.F\\)\\.Add: int, fuzz target expects string"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The evidence is go vet's report on main_test.go. The Playground runs only main.go and does not run go vet or go test."
+ },
+ {
+  "id": "go.semantics.139",
+  "revision": 1,
+  "title": "go test runs part of go vet",
+  "conceptId": "tooling.vet",
+  "unitId": "modules",
+  "primaryLessonId": "modules.tests",
+  "relatedLessonIds": ["modules.tools-toolchain"],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "The package compiles with go build, but go test ./... prints FAIL [build failed] and runs no tests. Why?",
+   "code": "func TestName(t *testing.T) {\n    got := Name(7)\n    if got != \"seven\" {\n        t.Errorf(\"Name(7) = %d\", got)\n    }\n}"
+  },
+  "back": {
+   "answer": "go test runs vet's printf check first, and %d with a string argument fails it.",
+   "why": "Before running tests, go test runs a high-confidence subset of go vet: atomic, bools, buildtag, directive, errorsas, ifaceassert, nilfunc, printf, stdversion, stringintconv and tests. Any report stops the test binary from running. printf knows that t.Errorf formats like fmt.Sprintf, and got is a string. Full go vet runs more checks, such as copylocks.",
+   "fix": "Use a verb that matches the type: %q for a string. Run go vet ./... in CI for the full set of checks. -vet=off disables the check but hides real bugs."
+  },
+  "references": ["https://pkg.go.dev/cmd/go#hdr-Test_packages", "https://pkg.go.dev/cmd/vet", "https://pkg.go.dev/golang.org/x/tools/go/analysis/passes/printf"],
+  "check": {
+   "mode": "compile-error",
+   "vet": true,
+   "category": "vet-printf",
+   "match": "Errorf format %d has arg got of wrong type string"
+  },
+  "app": "native-only",
+  "nativeOnlyReason": "The evidence is go vet's printf report. The program builds and runs, and the Playground does not run go vet."
+ },
+ {
+  "id": "go.semantics.140",
+  "revision": 1,
+  "title": "An hour of sleep inside synctest",
+  "conceptId": "testing.synctest",
+  "unitId": "concurrency",
+  "primaryLessonId": "concurrency.synctest",
+  "relatedLessonIds": ["modules.parallel-tests", "stdlib.time"],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "How much real time does this test take, and what does it log?",
+   "code": "synctest.Test(t, func(t *testing.T) {\n    start := time.Now()\n    time.Sleep(time.Hour)\n    t.Log(time.Since(start))\n})"
+  },
+  "back": {
+   "answer": "Almost none, and it logs exactly 1h0m0s.",
+   "why": "testing/synctest (Go 1.25+) runs f in a bubble with its own fake clock, starting at midnight UTC 2000-01-01. Time advances only when every goroutine in the bubble is durably blocked, and then jumps straight to the next timer. The Sleep is the only blocked goroutine, so the clock moves one hour at once and time.Since is exact.",
+   "fix": "Test timeouts, tickers and retries inside synctest.Test instead of sleeping on the wall clock. Use synctest.Wait to let goroutines in the bubble settle before asserting."
+  },
+  "compare": ["go.semantics.082"],
+  "references": ["https://pkg.go.dev/testing/synctest", "https://pkg.go.dev/testing/synctest#Test", "https://go.dev/blog/testing-time"],
+  "versionNote": "synctest.Test is available since Go 1.25.",
+  "check": {
+   "mode": "explain",
+   "reason": "synctest.Test needs the *testing.T that only go test provides, and the fixture runner builds and runs main packages."
+  },
+  "app": "none"
+ }
+]

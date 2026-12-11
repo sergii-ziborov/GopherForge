@@ -310,7 +310,7 @@ struct KnowledgeMissingCourseView: View {
                 Label("Cards come with the Go course", systemImage: "square.stack.3d.up")
                     .font(.title3.bold())
                 Text(downloads.library.isInstalled("go")
-                     ? "Update the Go course in Course downloads to get the 100 Go cards, Connect the Rules and Trace the Code. Your progress stays."
+                     ? "Update the Go course in Course downloads to get the Go cards, Connect the Rules and Trace the Code. Your progress stays."
                      : "Download the Go course once to study its cards, boards and traces offline.")
                     .foregroundStyle(.secondary)
                 if let go = downloads.library.catalog.first(where: { $0.id == "go" }) {

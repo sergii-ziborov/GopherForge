@@ -1,0 +1,365 @@
+[
+ {
+  "id": "go.semantics.171",
+  "revision": 1,
+  "title": "An int times time.Second",
+  "conceptId": "time.duration-types",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": [
+   "core.constants",
+   "core.conversions"
+  ],
+  "kind": "predict",
+  "difficulty": "foundation",
+  "front": {
+   "prompt": "n holds a number of seconds. Does this compile?",
+   "code": "n := 5\nd := n * time.Second\nfmt.Println(d)"
+  },
+  "back": {
+   "answer": "No. n is an int and time.Second is a Duration: mismatched types.",
+   "why": "time.Second is a typed constant of type time.Duration, and n is an int variable. A binary operator needs operands of identical type, and Go never converts implicitly. 5 * time.Second compiles because the literal 5 is an untyped constant, which takes the type Duration.",
+   "fix": "Convert the count: time.Duration(n) * time.Second, which prints 5s. time.Duration(n) on its own would be n nanoseconds."
+  },
+  "references": [
+   "https://pkg.go.dev/time#Duration",
+   "https://go.dev/ref/spec#Arithmetic_operators",
+   "https://go.dev/ref/spec#Constants"
+  ],
+  "check": {
+   "mode": "compile-error",
+   "category": "mismatched-types",
+   "match": "invalid operation: n \\* time\\.Second \\(mismatched types int and time\\.Duration\\)",
+   "contrasts": [
+    {
+     "dir": "converted",
+     "check": {
+      "mode": "run",
+      "stdout": "5s\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.172",
+  "revision": 1,
+  "title": "How a Duration prints",
+  "conceptId": "time.duration-format",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": [
+   "interfaces.stringer"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What do the Println and Printf lines show?",
+   "code": "a := 90 * time.Minute\nb := 1500 * time.Microsecond\nc := 2 * time.Hour\nfmt.Println(a, b, c)\nfmt.Printf(\"%d\\n\", a)"
+  },
+  "back": {
+   "answer": "1h30m0s 1.5ms 2h0m0s, then 5400000000000.",
+   "why": "Duration's String method writes hours, minutes and seconds, keeping zero units below the largest one (2h0m0s) and never using days. Below one second it switches to ms, µs or ns: 1.5ms. Println calls String, but %d is not a string verb, so Printf prints the underlying int64: the count of nanoseconds.",
+   "fix": "For a fixed format, compute it: a.Minutes() is the float64 90, and a.Round(time.Second) trims noise before printing. For machine-readable fields, store a.Milliseconds() or a.Seconds() with the unit in the name."
+  },
+  "references": [
+   "https://pkg.go.dev/time#Duration.String",
+   "https://pkg.go.dev/fmt"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "1h30m0s 1.5ms 2h0m0s\n5400000000000\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.173",
+  "revision": 1,
+  "title": "Layouts are 2006-01-02, not YYYY",
+  "conceptId": "time.format-layout",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": [
+   "clean-production.time-money"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "t is 17:30 on 9 July 2026, UTC. What do the two Format calls return?",
+   "code": "t := time.Date(2026, 7, 9, 17, 30, 0, 0, time.UTC)\nfmt.Println(t.Format(\"YYYY-MM-DD\"))\nfmt.Println(t.Format(\"2006-01-02 03:04\"))"
+  },
+  "back": {
+   "answer": "YYYY-MM-DD, then 2026-07-09 05:30: YYYY is no token, 03 is a 12-hour hour.",
+   "why": "A layout is the reference time Mon Jan 2 15:04:05 MST 2006 written the way yours should look. Only its parts are tokens: 2006 year, 01 month, 02 day, 15 hour (24h), 03 hour (12h), 04 minute, 05 second. YYYY, MM and DD match no token, so they are copied literally. 03 turns 17:30 into 05:30, and with no PM the afternoon is lost.",
+   "fix": "Write \"2006-01-02 15:04\", or use the constants time.DateTime, time.DateOnly and time.RFC3339. Test a layout with an afternoon hour and a day above 12."
+  },
+  "references": [
+   "https://pkg.go.dev/time#pkg-constants",
+   "https://pkg.go.dev/time#Time.Format"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "YYYY-MM-DD\n2026-07-09 05:30\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.174",
+  "revision": 1,
+  "title": "Parse without a zone means UTC",
+  "conceptId": "time.parse-location",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": [
+   "clean-production.time-money"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "A user in UTC+2 typed this local time. What does Println show for t?",
+   "code": "const layout = \"2006-01-02 15:04\"\nt, _ := time.Parse(layout, \"2026-03-01 09:00\")\nfmt.Println(t)"
+  },
+  "back": {
+   "answer": "2026-03-01 09:00:00 +0000 UTC: the wall time is taken as UTC.",
+   "why": "When the input has no time zone indicator, Parse returns a time in UTC. 09:00 is read as 09:00 UTC, which is 11:00 for this user: a two-hour error that no error value reveals. Parse never assumes the machine's local zone either.",
+   "fix": "Use time.ParseInLocation(layout, s, loc) with the user's location (time.FixedZone(\"UTC+2\", 2*60*60) here, or a time.LoadLocation result), or require an offset in the input, for example with time.RFC3339."
+  },
+  "references": [
+   "https://pkg.go.dev/time#Parse",
+   "https://pkg.go.dev/time#ParseInLocation"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "2026-03-01 09:00:00 +0000 UTC\n",
+   "contrasts": [
+    {
+     "dir": "in-location",
+     "check": {
+      "mode": "run",
+      "stdout": "2026-03-01 09:00:00 +0200 UTC+2\n2026-03-01 07:00:00 +0000 UTC\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.175",
+  "revision": 1,
+  "title": "Truncate(24h) is not local midnight",
+  "conceptId": "time.truncate-absolute",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": [
+   "clean-production.time-money"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "t is 10:00 in a UTC+5 zone. What does Truncate to a whole day print?",
+   "code": "zone := time.FixedZone(\"UTC+5\", 5*60*60)\nt := time.Date(2026, 3, 1, 10, 0, 0, 0, zone)\nfmt.Println(t.Truncate(24 * time.Hour))"
+  },
+  "back": {
+   "answer": "2026-03-01 05:00:00 +0500 UTC+5: midnight UTC, not local midnight.",
+   "why": "Time.Truncate and Time.Round operate on the time as an absolute duration since the zero time, not on its clock reading in t's location. Whole days are therefore counted in UTC: the result is 00:00 UTC, displayed as 05:00 in t's zone. The docs warn that even Truncate(time.Hour) can leave non-zero minutes in some zones.",
+   "fix": "For the start of a calendar day, build it from the fields: y, m, d := t.Date(), then time.Date(y, m, d, 0, 0, 0, 0, t.Location()). That respects the zone, including DST days that are not 24 hours long."
+  },
+  "compare": [
+   "go.semantics.176"
+  ],
+  "references": [
+   "https://pkg.go.dev/time#Time.Truncate",
+   "https://pkg.go.dev/time#Date"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "2026-03-01 05:00:00 +0500 UTC+5\n",
+   "contrasts": [
+    {
+     "dir": "date-fields",
+     "check": {
+      "mode": "run",
+      "stdout": "2026-03-01 00:00:00 +0500 UTC+5\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.176",
+  "revision": 1,
+  "title": "Rounding a Duration",
+  "conceptId": "time.duration-round",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": [
+   "core.conversions"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "d is 1.5 seconds. What do the four lines print?",
+   "code": "d := 1500 * time.Millisecond\nfmt.Println(d.Round(time.Second))\nfmt.Println(d.Truncate(time.Second))\nfmt.Println((-d).Round(time.Second))\nfmt.Println((-d).Truncate(time.Second))"
+  },
+  "back": {
+   "answer": "2s, 1s, -2s, -1s",
+   "why": "Duration.Round rounds to the nearest multiple of m and rounds halfway values away from zero, so 1.5s becomes 2s and -1.5s becomes -2s. Duration.Truncate rounds toward zero, like integer division, so -1.5s becomes -1s, not -2s: neither method is a floor. For m <= 0 both return d unchanged.",
+   "fix": "Choose by intent: Round for the nearest value, Truncate for whole units already elapsed. If negative durations need a floor, subtract m from the truncated value when d < 0 and d%m != 0."
+  },
+  "compare": [
+   "go.semantics.175"
+  ],
+  "references": [
+   "https://pkg.go.dev/time#Duration.Round",
+   "https://pkg.go.dev/time#Duration.Truncate"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "2s\n1s\n-2s\n-1s\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.177",
+  "revision": 1,
+  "title": "One month after January 31",
+  "conceptId": "time.adddate-normalize",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.time",
+  "relatedLessonIds": [
+   "clean-production.time-money"
+  ],
+  "kind": "predict",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "What date does AddDate produce?",
+   "code": "t := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)\nnext := t.AddDate(0, 1, 0)\nfmt.Println(next.Format(time.DateOnly))"
+  },
+  "back": {
+   "answer": "2026-03-03: \"31 February\" overflows into March.",
+   "why": "AddDate adds to the year, month and day fields and then normalizes the result the same way time.Date does. 31 January plus one month is 31 February, which does not exist, so the three surplus days roll into March: 3 March in 2026, 2 March in a leap year. It never clamps to the end of the month.",
+   "fix": "To clamp, find the last day of the target month first: time.Date(y, m+2, 0, 0, 0, 0, 0, loc) is the last day of month m+1, because day 0 means the day before day 1. Use the smaller of that day and the original one."
+  },
+  "references": [
+   "https://pkg.go.dev/time#Time.AddDate",
+   "https://pkg.go.dev/time#Date"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "2026-03-03\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.178",
+  "revision": 1,
+  "title": "An unstopped Ticker can be collected",
+  "conceptId": "time.timer-gc",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.timer-contracts",
+  "relatedLessonIds": [
+   "runtime.gc-reachability",
+   "stdlib.time"
+  ],
+  "kind": "contract",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "start returns without calling Stop, and nothing else refers to t. With Go 1.27, can the garbage collector free the Ticker?",
+   "code": "func start() {\n    t := time.NewTicker(time.Millisecond)\n    <-t.C\n    // returns without t.Stop()\n}"
+  },
+  "back": {
+   "answer": "Yes. Since Go 1.23 an unreferenced Timer or Ticker is collectable without Stop.",
+   "why": "Go 1.23 made Timers and Tickers that the program no longer refers to eligible for garbage collection at once, even if Stop was never called. Before, an unstopped Timer lived until it fired and an unstopped Ticker was never freed, so a forgotten Stop was a leak. The fixture attaches runtime.AddCleanup to t and sees it run after runtime.GC().",
+   "fix": "Still defer t.Stop() when a function owns a Ticker: it states ownership and stops the ticks while t is still referenced, such as in a long-lived loop. Code that must run on Go 1.22 or older needs the Stop to avoid the leak."
+  },
+  "references": [
+   "https://go.dev/doc/go1.23#timer-changes",
+   "https://pkg.go.dev/time#NewTicker",
+   "https://pkg.go.dev/runtime#AddCleanup"
+  ],
+  "versionNote": "Go 1.23 or later. In Go 1.23 to 1.26 this also required a go.mod go line of 1.23 or later.",
+  "check": {
+   "mode": "run",
+   "stdout": "unstopped ticker collected\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.179",
+  "revision": 1,
+  "title": "Reset leaves no stale tick",
+  "conceptId": "time.timer-reset",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.timer-contracts",
+  "relatedLessonIds": [
+   "stdlib.time",
+   "concurrency.select-default"
+  ],
+  "kind": "predict",
+  "difficulty": "advanced",
+  "front": {
+   "prompt": "The timer expired during the Sleep, and nobody received from t.C. With Go 1.27, which select case runs after Reset?",
+   "code": "t := time.NewTimer(time.Millisecond)\ntime.Sleep(20 * time.Millisecond)\nt.Reset(time.Hour)\nselect {\ncase <-t.C:\n    fmt.Println(\"stale tick\")\ndefault:\n    fmt.Println(\"nothing ready\")\n}"
+  },
+  "back": {
+   "answer": "default: it prints nothing ready, since Reset discarded the old expiry.",
+   "why": "Since Go 1.23 a timer channel is synchronous (cap(t.C) is 0), and Stop and Reset guarantee that no value from before the call is received afterwards. Before 1.23 the channel had a 1-element buffer, so the stale time stayed in it and this select printed stale tick unless the code drained t.C first. Go 1.27 removed the asynctimerchan setting that restored the old behavior.",
+   "fix": "Drop the old drain idiom, if !t.Stop() { <-t.C }: now that receive blocks forever, because no stale value is delivered. Give each timer one owning goroutine that calls Stop and Reset."
+  },
+  "references": [
+   "https://pkg.go.dev/time#Timer.Reset",
+   "https://go.dev/doc/go1.23#timer-changes",
+   "https://go.dev/doc/godebug#go-127"
+  ],
+  "versionNote": "Go 1.23 or later; Go 1.27 removed GODEBUG asynctimerchan.",
+  "check": {
+   "mode": "run",
+   "stdout": "nothing ready\ncap(t.C): 0\n"
+  },
+  "app": "run"
+ },
+ {
+  "id": "go.semantics.180",
+  "revision": 1,
+  "title": "time.After in a loop resets the clock",
+  "conceptId": "time.after-in-loop",
+  "unitId": "stdlib",
+  "primaryLessonId": "stdlib.timer-contracts",
+  "relatedLessonIds": [
+   "concurrency.select-context",
+   "stdlib.context"
+  ],
+  "kind": "debug",
+  "difficulty": "intermediate",
+  "front": {
+   "prompt": "msgs delivers 5 values 40 ms apart, then goes quiet. The loop should give up 100 ms after it starts. What does it print?",
+   "code": "for {\n    select {\n    case <-msgs:\n        n++\n    case <-time.After(100 * time.Millisecond):\n        fmt.Println(\"timeout after\", n)\n        return\n    }\n}"
+  },
+  "back": {
+   "answer": "timeout after 5: each pass through the loop starts a fresh 100 ms timer.",
+   "why": "A select evaluates its channel expressions every time it runs, so time.After creates a new timer on each iteration. The timeout measures silence since the last message, not total time, and a slow but steady stream keeps it from ever firing. Since Go 1.23 the discarded timers are collected promptly, so this is a logic bug but no longer a leak.",
+   "fix": "Create the deadline once, before the loop: deadline := time.After(100 * time.Millisecond), and select on deadline. Better, use context.WithTimeout and select on ctx.Done(). Keep the per-iteration form only when an idle timeout is what you mean."
+  },
+  "references": [
+   "https://go.dev/ref/spec#Select_statements",
+   "https://pkg.go.dev/time#After",
+   "https://go.dev/doc/go1.23#timer-changes"
+  ],
+  "check": {
+   "mode": "run",
+   "stdout": "timeout after 5\n",
+   "contrasts": [
+    {
+     "dir": "deadline",
+     "check": {
+      "mode": "run",
+      "stdout": "timeout after fewer than 5: true\n"
+     }
+    }
+   ]
+  },
+  "app": "run"
+ }
+]
