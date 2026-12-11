@@ -119,14 +119,14 @@ struct KnowledgeSessionView: View {
         let angle = session.isFlipped ? 180.0 : 0
         return ZStack {
             ZStack {
-                side(card, deck: deck, isBack: false)
+                // Both faces are always there, so the turn has a back to
+                // turn to; only the answer's words wait for the flip.
+                side(card, deck: deck, isBack: false, content: true)
                     .modifier(FlipFace(angle: angle, isBack: false))
-                if session.isFlipped || backMounted {
-                    side(card, deck: deck, isBack: true)
-                        .modifier(FlipFace(angle: angle, isBack: true))
-                }
+                side(card, deck: deck, isBack: true, content: session.isFlipped || backMounted)
+                    .modifier(FlipFace(angle: angle, isBack: true))
             }
-            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.45, bounce: 0.15), value: session.isFlipped)
+            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.55, bounce: 0.12), value: session.isFlipped)
             .offset(drag)
             .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.width / 25)), anchor: .bottom)
             .contentShape(Rectangle())
@@ -165,7 +165,7 @@ struct KnowledgeSessionView: View {
     /// One face of the card with its own paper, so the whole card turns.
     /// Short content sits in the card without a scroll view, so nothing
     /// competes with the swipe; only a long answer scrolls.
-    private func side(_ card: KnowledgeCard, deck: String, isBack: Bool) -> some View {
+    private func side(_ card: KnowledgeCard, deck: String, isBack: Bool, content: Bool) -> some View {
         let face = KnowledgeCardFace(card: card, isBack: isBack, deckTitle: deck,
                                      onMore: { if !dragging { showsDetail = true } })
         return ZStack {
@@ -173,13 +173,15 @@ struct KnowledgeSessionView: View {
                 .fill(Color(.systemBackground))
                 .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(edgeColor, lineWidth: 2))
-            ViewThatFits(in: .vertical) {
-                face
-                ScrollView {
-                    face.frame(minHeight: viewport)
+            if content {
+                ViewThatFits(in: .vertical) {
+                    face
+                    ScrollView {
+                        face.frame(minHeight: viewport)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= $0.contentInsets.top + 1 } action: { atTop = $1 }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y <= $0.contentInsets.top + 1 } action: { atTop = $1 }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
@@ -257,52 +259,39 @@ struct KnowledgeSessionView: View {
 
     // MARK: - Buttons
 
-    /// Before the flip there is one thing to do, so one wide button. After
-    /// it, two wide rating buttons that say what each choice does, with a
-    /// small button between them to look at the question again.
+    /// Again and Good are always there, like the swipes: a learner who
+    /// knows the answer rates the question without turning it. The small
+    /// button between them turns the card.
     private func controls(_ card: KnowledgeCard) -> some View {
         VStack(spacing: 12) {
-            Group {
-                if session.isFlipped {
-                    HStack(spacing: 10) {
-                        Button { Task { await rate(.again) } } label: {
-                            RateLabel(title: "Again", detail: "Later this session", symbol: "arrow.uturn.left")
-                        }
-                        .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.berry))
-                        .keyboardShortcut(.leftArrow, modifiers: [])
-                        .accessibilityHint("I forgot. The card comes back later in this session.")
-                        .accessibilityIdentifier("knowledge.again")
-
-                        Button(action: flip) {
-                            Image(systemName: "arrow.left.arrow.right")
-                                .font(.body.weight(.semibold))
-                                .frame(width: 48, height: 60)
-                        }
-                        .buttonStyle(RateButtonStyle(tint: .secondary))
-                        .keyboardShortcut(.space, modifiers: [])
-                        .accessibilityLabel("Show question")
-                        .accessibilityIdentifier("knowledge.flip")
-
-                        Button { Task { await rate(.good) } } label: {
-                            RateLabel(title: "Good", detail: goodDetail(card), symbol: "checkmark")
-                        }
-                        .buttonStyle(RateButtonStyle(tint: .green))
-                        .keyboardShortcut(.rightArrow, modifiers: [])
-                        .accessibilityHint("I remembered.")
-                        .accessibilityIdentifier("knowledge.good")
-                    }
-                } else {
-                    Button(action: flip) {
-                        Label("Show answer", systemImage: "arrow.left.arrow.right")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 60)
-                    }
-                    .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.accentSolid, filled: true))
-                    .keyboardShortcut(.space, modifiers: [])
-                    .accessibilityIdentifier("knowledge.flip")
+            HStack(spacing: 10) {
+                Button { Task { await rate(.again) } } label: {
+                    RateLabel(title: "Again", detail: "Later this session", symbol: "arrow.uturn.left")
                 }
+                .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.berry))
+                .keyboardShortcut(.leftArrow, modifiers: [])
+                .accessibilityHint("I forgot. The card comes back later in this session.")
+                .accessibilityIdentifier("knowledge.again")
+
+                Button(action: flip) {
+                    Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
+                        .font(.body.weight(.semibold))
+                        .rotationEffect(.degrees(session.isFlipped ? 180 : 0))
+                        .frame(width: 52, height: 60)
+                }
+                .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.accentSolid))
+                .keyboardShortcut(.space, modifiers: [])
+                .accessibilityLabel(session.isFlipped ? "Show question" : "Show answer")
+                .accessibilityIdentifier("knowledge.flip")
+
+                Button { Task { await rate(.good) } } label: {
+                    RateLabel(title: "Good", detail: goodDetail(card), symbol: "checkmark")
+                }
+                .buttonStyle(RateButtonStyle(tint: .green))
+                .keyboardShortcut(.rightArrow, modifiers: [])
+                .accessibilityHint("I remembered.")
+                .accessibilityIdentifier("knowledge.good")
             }
-            .transition(.opacity)
 
             HStack(spacing: 20) {
                 Button { openedLesson = card.primaryLessonId } label: {
@@ -416,6 +405,8 @@ private struct FlipFace: @MainActor ViewModifier, @MainActor Animatable {
 
     func body(content: Content) -> some View {
         content
+            // The card lifts a little as it turns, and settles flat again.
+            .scaleEffect(1 - 0.06 * sin(angle * .pi / 180))
             .rotation3DEffect(.degrees(isBack ? angle - 180 : angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
             .opacity(visible ? 1 : 0)
             .allowsHitTesting(visible)

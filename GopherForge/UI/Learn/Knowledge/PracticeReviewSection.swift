@@ -141,3 +141,27 @@ struct LessonReviewLinks: View {
         }
     }
 }
+
+/// Knowledge cards for interview practice: the hard-questions deck and
+/// every advanced card. They ship with the Go course, so this entry shows on
+/// the Interview tab whether or not the interview guides are downloaded.
+struct InterviewCardsEntry: View {
+    @State private var downloads = CourseDownloadsModel.shared
+
+    var body: some View {
+        let _ = downloads.revision
+        let count = KnowledgeCatalog.cards.count {
+            $0.deckId == KnowledgeCatalog.interviewDeckID || $0.difficulty == .advanced
+        }
+        NavigationLink { KnowledgeCardsHomeView(filter: .interview) } label: {
+            LearningToolCard(
+                symbol: "rectangle.on.rectangle.angled.fill",
+                title: "Interview cards",
+                detail: count == 0 ? "With the Go course" : "\(count) hard Go questions",
+                tint: GopherForgeTheme.accent
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("interview.cards")
+    }
+}

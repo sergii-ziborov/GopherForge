@@ -38,6 +38,9 @@ enum KnowledgeCatalog {
     /// The catalog's views of one set of cards. Each is a filter, never a copy.
     enum Filter: Hashable, Sendable {
         case learned, due, new, mistakes, bookmarked, all
+        /// Interview questions: the hard-questions deck and every advanced
+        /// card, learned or not.
+        case interview
         case deck(String)
         case course(String)
 
@@ -49,11 +52,14 @@ enum KnowledgeCatalog {
             case .mistakes: "Mistakes"
             case .bookmarked: "Bookmarked"
             case .all: "All Go cards"
+            case .interview: "Interview"
             case let .deck(id): KnowledgeCatalog.go?.decks.first { $0.id == id }?.title ?? "Deck"
             case let .course(id): id == "go" ? "Go" : id.capitalized
             }
         }
     }
+
+    static let interviewDeckID = "go.deck.hard"
 
     struct Context: Sendable {
         var eligible: Set<String>
@@ -74,6 +80,7 @@ enum KnowledgeCatalog {
                 return context.pendingConcepts.contains(card.conceptId) || state?.lastRating == .again
             case .bookmarked: return context.bookmarks.contains(card.id)
             case .all: return true
+            case .interview: return card.deckId == KnowledgeCatalog.interviewDeckID || card.difficulty == .advanced
             case let .deck(id): return card.deckId == id
             case let .course(id): return card.courseId == id
             }

@@ -79,7 +79,16 @@ struct LearnHomeView: View {
             }.padding(.bottom, 6).accessibilityIdentifier("learn.shareProgress")
             if learningTab == 2 { DevOpsHomeView() }
             else if learningTab == 1 {
-                if downloads.library.isInstalled("interview") { InterviewPrepView() } else { CourseDownloadPrompt(courseID: "interview") }
+                if downloads.library.isInstalled("interview") {
+                    InterviewPrepView()
+                } else {
+                    VStack(spacing: 0) {
+                        InterviewCardsEntry()
+                            .padding(.horizontal, 18).padding(.top, 8)
+                            .frame(maxWidth: 760)
+                        CourseDownloadPrompt(courseID: "interview")
+                    }
+                }
             } else if units.isEmpty { withoutGoCourse } else { course }
         }
         .toolbar(.hidden, for: .navigationBar)

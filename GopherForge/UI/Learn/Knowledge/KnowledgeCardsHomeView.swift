@@ -8,7 +8,11 @@ struct KnowledgeCardsHomeView: View {
     @Environment(LearnProgress.self) private var progress
     @State private var knowledge = KnowledgeProgress.shared
     @State private var downloads = CourseDownloadsModel.shared
-    @State private var filter: KnowledgeCatalog.Filter = .learned
+    @State private var filter: KnowledgeCatalog.Filter
+
+    init(filter: KnowledgeCatalog.Filter = .learned) {
+        _filter = State(initialValue: filter)
+    }
     @State private var openedSession: KnowledgeSessionRoute?
     @State private var confirmsDiscard = false
 
@@ -193,7 +197,7 @@ struct KnowledgeCardsHomeView: View {
         }
     }
 
-    private static let filters: [KnowledgeCatalog.Filter] = [.learned, .due, .new, .mistakes, .bookmarked, .all]
+    private static let filters: [KnowledgeCatalog.Filter] = [.learned, .due, .new, .mistakes, .bookmarked, .interview, .all]
 
     /// Chips with counts, so an empty filter is visible before it is tapped.
     /// A topic picked below shows as one more, selected chip.

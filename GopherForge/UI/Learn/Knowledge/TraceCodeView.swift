@@ -25,36 +25,86 @@ struct TraceCodeHomeView: View {
     private func list(_ bundle: KnowledgeBundle) -> some View {
         let eligible = knowledge.eligible(completed: progress.completed, cards: bundle.cards)
         let shown = bundle.traces.filter { explore || $0.cardIds.contains(where: eligible.contains) }
-        return List {
-            Section {
-                Picker("Scenarios", selection: $explore) {
-                    Text("Learned").tag(false)
-                    Text("Explore all").tag(true)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Picker("Scenarios", selection: $explore) {
+                        Text("Learned").tag(false)
+                        Text("Explore all").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("trace.mode")
+                    Label("Step through a real program line by line. Predict what happens at each checkpoint before the model shows it.",
+                          systemImage: "text.line.first.and.arrowtriangle.forward")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("trace.mode")
-                Text("Each trace is an authored step-by-step model of a real program, checked against that program. It is not a live debugger.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Scenarios") {
                 if shown.isEmpty {
                     Text("Finish a lesson these traces belong to, or switch to Explore all.")
-                        .foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .accessibilityIdentifier("trace.empty")
                 }
-                ForEach(shown) { trace in
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, trace in
                     NavigationLink {
                         TraceScenarioView(trace: trace, explore: explore || !trace.cardIds.contains(where: eligible.contains))
                     } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(trace.title).font(.callout.weight(.semibold))
-                            Text(trace.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        }
+                        scenarioCard(trace, number: (bundle.traces.firstIndex(of: trace) ?? index) + 1)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("trace.scenario.\(trace.id)")
                 }
             }
+            .padding(16)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
         }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func scenarioCard(_ trace: TraceScenario, number: Int) -> some View {
+        let results = knowledge.traceResults(trace.id)
+        let best = results.map(\.firstTry.count).max()
+        let input = trace.inputs.first
+        return HStack(alignment: .top, spacing: 14) {
+            Text("\(number)")
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(results.isEmpty ? GopherForgeTheme.aqua : Color.green, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(trace.title).font(.headline).foregroundStyle(.primary)
+                Text(trace.summary).font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    if let input {
+                        chip("\(input.steps.count) steps", symbol: "list.number")
+                        chip("\(input.checkpoints.count) checkpoints", symbol: "questionmark.circle")
+                    }
+                    if trace.inputs.count > 1 { chip("\(trace.inputs.count) inputs", symbol: "arrow.triangle.branch") }
+                }
+                if let best, let input {
+                    Label("Done · best \(best) of \(input.checkpoints.count) first try", systemImage: "checkmark.seal.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.green)
+                }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                .padding(.top, 10)
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func chip(_ text: String, symbol: String) -> some View {
+        Label(text, systemImage: symbol)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+            .lineLimit(1)
     }
 }
 
@@ -85,6 +135,8 @@ struct TraceScenarioView: View {
     }
     private var isFinished: Bool { step == input.steps.count - 1 && checkpoint == nil }
 
+    @State private var codeWidth: CGFloat = 0
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -99,6 +151,7 @@ struct TraceScenarioView: View {
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
         }
+        .background(Color(.systemGroupedBackground))
         .navigationTitle(trace.title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openedLesson) { id in
@@ -108,10 +161,9 @@ struct TraceScenarioView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Step-by-step model", systemImage: "list.bullet.indent")
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Text(trace.summary).font(.subheadline)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(trace.summary).font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if trace.inputs.count > 1 {
                 Picker("Input", selection: $inputIndex) {
                     ForEach(Array(trace.inputs.enumerated()), id: \.offset) { index, item in Text(item.label).tag(index) }
@@ -120,38 +172,89 @@ struct TraceScenarioView: View {
                 .onChange(of: inputIndex) { _, _ in restart() }
                 .accessibilityIdentifier("trace.input")
             }
+            VStack(alignment: .leading, spacing: 6) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color(.tertiarySystemFill))
+                        Capsule().fill(GopherForgeTheme.aqua)
+                            .frame(width: max(8, proxy.size.width * CGFloat(step + 1) / CGFloat(max(1, input.steps.count))))
+                    }
+                }
+                .frame(height: 6)
+                .animation(.easeOut(duration: 0.25), value: step)
+                .accessibilityHidden(true)
+                Text("Step \(step + 1) of \(input.steps.count)")
+                    .font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("trace.step")
+            }
         }
     }
 
+    /// The program at the largest size, 14 down to 10 points, at which its
+    /// longest line fits. It never makes the screen wider than the phone: a
+    /// line too long even at 10 points wraps under itself.
+    private var codeFontSize: CGFloat {
+        guard codeWidth > 0 else { return 12 }
+        let columns = lines.map { $0.replacingOccurrences(of: "\t", with: "    ").count }.max() ?? 1
+        let advance = ("0" as NSString).size(withAttributes: [.font: UIFont.monospacedSystemFont(ofSize: 100, weight: .regular)]).width / 100
+        let fitting = (codeWidth - 4) / (CGFloat(max(columns, 1)) * advance)
+        return min(14, max(10, (fitting * 2).rounded(.down) / 2))
+    }
+
     private var code: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let size = codeFontSize
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                HStack(spacing: 10) {
-                    Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22, alignment: .trailing)
-                    Text(AttributedString(SyntaxAttributedStringBuilder(fileKind: .go, fontSize: 14).build(line.isEmpty ? " " : line)))
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 0)
+                let isCurrent = index + 1 == current.line
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(isCurrent ? "▸" : "\(index + 1)")
+                        .font(.system(size: size - 2, weight: isCurrent ? .bold : .regular).monospacedDigit())
+                        .foregroundStyle(isCurrent ? GopherForgeTheme.aqua : Color.secondary)
+                        .frame(width: 20, alignment: .trailing)
+                    Text(AttributedString(SyntaxAttributedStringBuilder(fileKind: .go, fontSize: size).build(line.isEmpty ? " " : line)))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if index == 0 { codeWidth = $0 } }
                 }
                 .padding(.vertical, 3)
-                .background(index + 1 == current.line ? GopherForgeTheme.accentWash(0.25) : Color.clear)
+                .padding(.horizontal, 6)
+                .background(alignment: .leading) {
+                    if isCurrent {
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(GopherForgeTheme.aqua.opacity(0.16))
+                            Capsule().fill(GopherForgeTheme.aqua).frame(width: 3)
+                        }
+                    }
+                }
+                .animation(.easeOut(duration: 0.2), value: current.line)
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(index + 1 == current.line ? "current line" : "")
+                .accessibilityValue(isCurrent ? "current line" : "")
             }
         }
         .padding(10)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityIdentifier("trace.code")
     }
 
     private var state: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Step \(step + 1) of \(input.steps.count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                .accessibilityIdentifier("trace.step")
-            Text(KnowledgeText.inline(current.note)).font(.callout)
-            ForEach(Array(current.state.enumerated()), id: \.offset) { _, panel in
-                KnowledgeDiagramView(diagram: panel)
-                    .padding(10)
-                    .background(Color(.tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+        VStack(alignment: .leading, spacing: 12) {
+            Label {
+                Text(KnowledgeText.inline(current.note)).font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "lightbulb.fill").foregroundStyle(GopherForgeTheme.warning)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GopherForgeTheme.warning.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            if !current.state.isEmpty {
+                Text("State").font(.caption.weight(.semibold)).textCase(.uppercase).foregroundStyle(.secondary)
+                ForEach(Array(current.state.enumerated()), id: \.offset) { _, panel in
+                    KnowledgeDiagramView(diagram: panel)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
             }
         }
     }
@@ -183,8 +286,9 @@ struct TraceScenarioView: View {
                 }
             }
         }
-        .padding(14)
-        .background(GopherForgeTheme.accentWash(0.1), in: RoundedRectangle(cornerRadius: 14))
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(GopherForgeTheme.aqua.opacity(0.5), lineWidth: 1.5))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("trace.checkpoint")
     }
@@ -203,8 +307,8 @@ struct TraceScenarioView: View {
                     Text(KnowledgeText.inline(option.text))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
-                        .background(chosen.contains(option.id) ? GopherForgeTheme.accentWash(0.25) : Color(.secondarySystemBackground),
-                                    in: RoundedRectangle(cornerRadius: 10))
+                        .background(chosen.contains(option.id) ? GopherForgeTheme.aqua.opacity(0.2) : Color(.tertiarySystemFill),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("trace.option.\(option.id)")
@@ -258,15 +362,22 @@ struct TraceScenarioView: View {
     // MARK: - Stepping
 
     private var controls: some View {
-        HStack {
-            Button { step = max(0, step - 1); verdict = nil } label: { Label("Back", systemImage: "chevron.left") }
-                .disabled(step == 0)
-                .accessibilityIdentifier("trace.back")
-            Spacer()
-            Button { step += 1 } label: { Label("Next step", systemImage: "chevron.right") }
-                .buttonStyle(.borderedProminent)
-                .disabled(checkpoint != nil || step >= input.steps.count - 1)
-                .accessibilityIdentifier("trace.next")
+        HStack(spacing: 10) {
+            Button { step = max(0, step - 1); verdict = nil } label: {
+                Label("Back", systemImage: "chevron.left").font(.headline)
+                    .frame(width: 110, height: 52)
+            }
+            .buttonStyle(RateButtonStyle(tint: .secondary))
+            .disabled(step == 0)
+            .accessibilityIdentifier("trace.back")
+            Button { step += 1 } label: {
+                Label(checkpoint != nil ? "Answer to continue" : "Next step", systemImage: checkpoint != nil ? "questionmark.circle" : "chevron.right")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(RateButtonStyle(tint: GopherForgeTheme.aqua, filled: true))
+            .disabled(checkpoint != nil || step >= input.steps.count - 1)
+            .accessibilityIdentifier("trace.next")
         }
     }
 
@@ -293,9 +404,9 @@ struct TraceScenarioView: View {
                 .accessibilityIdentifier("trace.anotherInput")
             }
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func restart() {

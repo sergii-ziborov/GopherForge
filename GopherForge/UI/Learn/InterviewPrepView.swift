@@ -76,6 +76,8 @@ struct InterviewPrepView: View {
 
     private var tools: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 172), spacing: 10)], spacing: 10) {
+            InterviewCardsEntry()
+
             NavigationLink {
                 AlgorithmLibraryView()
             } label: {
