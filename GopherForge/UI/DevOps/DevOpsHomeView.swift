@@ -3,6 +3,7 @@ import SwiftUI
 struct DevOpsHomeView: View {
     @Environment(LearnProgress.self) private var progress
     @State private var downloads = CourseDownloadsModel.shared
+    @State private var labProgress = DevOpsLabProgress.shared
     static let scratchpad = DevOpsLab(
         id: "scratchpad", title: "Terminal playground",
         objective: "Run shell commands and scripts in your private /lab.",
@@ -64,13 +65,35 @@ struct DevOpsHomeView: View {
     var body: some View {
         let _ = downloads.revision
         let installed = downloads.library.isInstalled("devops")
-        let labs = downloads.library.packages.flatMap(\.labs)
+        let packLabs = downloads.library.packages.flatMap(\.labs)
+        let sections = TerminalLabCatalog.bundled.sections(packLabs: packLabs)
+        let allLabs = sections.flatMap(\.labs)
+        let done = allLabs.filter { labProgress.isDone($0.id) }.count
         // The shell ships inside the app, so the terminal and the cluster
         // open with or without the DevOps course; the course adds its
         // lessons and labs.
         List {
             Section {
-                Text("Learn the command line, delivery and reliability. Shell labs execute locally in a private filesystem and work offline after downloading the course.")
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Hands-on labs in a simulated server: Linux, Git, Docker, systemd, Kubernetes and Helm. Each lab checks your work as you type, with hints and a solution when you are stuck. Everything runs offline on this device.")
+                    if !allLabs.isEmpty {
+                        HStack {
+                            Text("\(done) of \(allLabs.count) labs done").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            if let next = allLabs.first(where: { !labProgress.isDone($0.id) }) {
+                                NavigationLink { DevOpsLabView(lab: next) } label: {
+                                    Text(done == 0 ? "Start" : "Continue").font(.subheadline.weight(.semibold))
+                                }
+                                .fixedSize()
+                                .accessibilityIdentifier("devops.continue")
+                            }
+                        }
+                        ProgressView(value: Double(done), total: Double(max(allLabs.count, 1)))
+                            .tint(.green)
+                            .accessibilityIdentifier("devops.progress")
+                    }
+                }
+                .padding(.vertical, 4)
             }
             if installed, let lesson = progress.resumeLesson, ["operations", "containers", "kubernetes", "devops"].contains(GoCourseCatalog.unit(containing: lesson.id)?.id ?? "") {
                 NavigationLink("Continue: " + lesson.title) { LessonDetailView(lesson: lesson) }
@@ -94,13 +117,22 @@ struct DevOpsHomeView: View {
                         .listRowBackground(Color.clear)
                 }
             }
-            if !labs.isEmpty {
-                Section("Terminal labs") {
-                    ForEach(labs) { lab in
-                        NavigationLink { DevOpsLabView(lab: lab) } label: {
-                            Label { VStack(alignment: .leading) { Text(lab.title); Text(lab.objective).font(.caption).foregroundStyle(.secondary) } } icon: { Image(systemName: "terminal") }
-                        }.accessibilityIdentifier("devops.lab.\(lab.id)")
+            ForEach(sections, id: \.track.id) { section in
+                let finished = section.labs.filter { labProgress.isDone($0.id) }.count
+                Section {
+                    ForEach(section.labs) { lab in
+                        NavigationLink { DevOpsLabView(lab: lab) } label: { labRow(lab) }
+                            .accessibilityIdentifier("devops.lab.\(lab.id)")
                     }
+                } header: {
+                    HStack {
+                        Label(section.track.title, systemImage: section.track.symbol)
+                        Spacer()
+                        Text("\(finished)/\(section.labs.count)").monospacedDigit()
+                    }
+                    .accessibilityIdentifier("devops.track.\(section.track.id)")
+                } footer: {
+                    Text(section.track.summary)
                 }
             }
             if installed {
@@ -114,6 +146,24 @@ struct DevOpsHomeView: View {
             }
         }
         .accessibilityIdentifier("devops.home")
+    }
+
+    private func labRow(_ lab: DevOpsLab) -> some View {
+        let done = labProgress.isDone(lab.id)
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(done ? Color.green : Color.secondary.opacity(0.5))
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(lab.title).font(.body.weight(.medium))
+                Text(lab.objective).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                LabMeta(lab: lab)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(done ? "Done" : "")
     }
 
     /// The cluster labs come with the Kubernetes course; until it is on the

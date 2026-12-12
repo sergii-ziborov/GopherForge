@@ -81,7 +81,7 @@ var usage = map[string]string{
 	"wc":         "wc [-l] [-w] [-c] [-m] [FILE...]   count lines, words, bytes, characters",
 	"grep":       "grep [-i] [-v] [-n] [-c] [-l] [-q] [-o] [-w] [-x] [-E] [-F] [-r] [-e PATTERN]\n     PATTERN [FILE...]   basic regular expressions; -E extended, -F literal",
 	"sed":        "sed [-n] [-E] [-i] SCRIPT [FILE...]\n  commands: s/RE/REPL/[g p i N]  d  p  q  =  y/abc/xyz/  a TEXT  i TEXT  c TEXT\n  addresses: N  $  /RE/  and ranges like 2,5 or /start/,/end/; ! negates",
-	"awk":        "awk [-F SEP] [-v NAME=VALUE] 'PROGRAM' [FILE...]\n  patterns: BEGIN END /RE/ expressions   actions: print printf if while for next exit\n  fields $0 $1 $NF, NR NF FS OFS, functions length substr index toupper tolower\n  int sprintf sub gsub sqrt. Arrays and getline are unavailable.",
+	"awk":        "awk [-F SEP] [-v NAME=VALUE] 'PROGRAM' [FILE...]\n  patterns: BEGIN END /RE/ expressions   actions: print printf if while for next exit delete\n  fields $0 $1 $NF, NR NF FS OFS SUBSEP, functions length substr index toupper tolower\n  int sprintf sub gsub sqrt split. Arrays: a[k]++  a[i,j]  for (k in a)  (k in a)\n  delete a[k]  length(a); for-in walks keys in sorted order. getline is unavailable.",
 	"cut":        "cut -f LIST [-d CHAR] [-s] | -c LIST [FILE...]   LIST like 1,3-5,7-",
 	"tr":         "tr [-d] [-s] [-c] SET1 [SET2]   translate characters; ranges a-z, [:upper:]",
 	"sort":       "sort [-r] [-n] [-u] [-f] [-h] [-k N] [-t SEP] [FILE...]",

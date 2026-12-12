@@ -855,6 +855,39 @@ func (s *Shell) gitLog(g *GitWorld, r *GitRepo, args []string) (outcome, error) 
 	return outcome{out: s.gitRender(g, r, commits, o)}, nil
 }
 
+// gitRevList prints the full hashes git log would walk, newest first, or
+// with --count only how many there are. Unlike log it needs a revision.
+func (s *Shell) gitRevList(g *GitWorld, r *GitRepo, args []string) (outcome, error) {
+	count := false
+	var rest []string
+	for _, a := range args {
+		if a == "--count" {
+			count = true
+			continue
+		}
+		rest = append(rest, a)
+	}
+	o, err := s.gitLogArgs(rest)
+	if err != nil {
+		return outcome{err: err.Error() + "\n", status: 128}, nil
+	}
+	if len(o.revs) == 0 && !o.all {
+		return outcome{err: "usage: git rev-list [<options>] <commit>... [--] [<path>...]\nfatal: rev-list requires a revision, e.g. git rev-list --count HEAD\n", status: 129}, nil
+	}
+	commits, err := s.gitWalk(g, r, o)
+	if err != nil {
+		return outcome{err: err.Error() + "\n", status: 128}, nil
+	}
+	if count {
+		return outcome{out: strconv.Itoa(len(commits)) + "\n"}, nil
+	}
+	var b strings.Builder
+	for _, c := range commits {
+		b.WriteString(c.ID + "\n")
+	}
+	return outcome{out: b.String()}, nil
+}
+
 // gitIsPath: a tracked file or directory, or a file in the work tree.
 func (s *Shell) gitIsPath(r *GitRepo, p string) bool {
 	rel := s.relPath(r, p)

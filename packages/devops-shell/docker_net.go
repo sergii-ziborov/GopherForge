@@ -319,6 +319,10 @@ func (w *World) dockerLookup(c *DContainer, cmd string, args []string) outcome {
 		case a == "-c" && i+1 < len(args):
 			count = asInt(args[i+1], 4)
 			i++
+		case strings.HasPrefix(a, "-c") && isNumber(a[2:]):
+			count = asInt(a[2:], 4)
+		case (a == "-W" || a == "-w" || a == "-i" || a == "-s" || a == "-t") && i+1 < len(args):
+			i++ // ping options that take a value
 		case a == "hosts" && cmd == "getent":
 		case strings.HasPrefix(a, "-"):
 		default:

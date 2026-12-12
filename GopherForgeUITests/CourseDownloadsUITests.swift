@@ -262,6 +262,50 @@ final class CourseDownloadsUITests: XCTestCase {
         let guide = XCTAttachment(screenshot: app.screenshot()); guide.name = "cluster-lab-guide"; guide.lifetime = .keepAlways; add(guide)
     }
 
+    /// A lab that ships in the app, without any download: it sits in its
+    /// track, offers hints and a solution, notices when every check passes,
+    /// and leads on to the next lab.
+    func testABundledLabGivesHintsCompletesAndLeadsOn() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GopherForgeSection", "learn", "-GopherForgeCourseFixtures", "-devops.labs.completed.v1", "()"]
+        app.launch()
+        let area = app.segmentedControls["learn.area"]
+        XCTAssertTrue(area.waitForExistence(timeout: 25))
+        area.buttons["DevOps"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["devops.progress"].waitForExistence(timeout: 10))
+        let lab = app.buttons["devops.lab.linux-count-errors"]
+        for _ in 0..<10 where !lab.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(lab.waitForExistence(timeout: 5))
+        let list = XCTAttachment(screenshot: app.screenshot()); list.name = "devops-tracks"; list.lifetime = .keepAlways; add(list)
+        lab.tap()
+
+        let input = app.textFields["devops.terminal.input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        app.buttons["devops.guide"].tap()
+        let hint = app.buttons["devops.hint"]
+        sleep(1)
+        for _ in 0..<6 where !hint.exists || !hint.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(hint.waitForExistence(timeout: 5), app.debugDescription)
+        hint.tap()
+        let reveal = app.buttons["devops.showSolution"]
+        for _ in 0..<4 where !reveal.isHittable { app.swipeUp(velocity: .slow) }
+        reveal.tap()
+        XCTAssertTrue(app.staticTexts["devops.solution"].waitForExistence(timeout: 5))
+        let guide = XCTAttachment(screenshot: app.screenshot()); guide.name = "devops-lab-guide"; guide.lifetime = .keepAlways; add(guide)
+        app.buttons["Done"].tap()
+
+        input.tap()
+        input.typeText("awk '$9 >= 500' access.log | wc -l > errors.txt\n")
+        let complete = app.descendants(matching: .any)["devops.complete"]
+        XCTAssertTrue(complete.waitForExistence(timeout: 20), app.debugDescription)
+        let done = XCTAttachment(screenshot: app.screenshot()); done.name = "devops-lab-complete"; done.lifetime = .keepAlways; add(done)
+        let next = app.buttons["devops.nextLab"]
+        XCTAssertTrue(next.exists)
+        next.tap()
+        XCTAssertTrue(app.navigationBars["Find the noisiest client"].waitForExistence(timeout: 10), app.debugDescription)
+    }
+
     private func output(in app: XCUIApplication, startingWith text: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "devops.output", text)).firstMatch
     }

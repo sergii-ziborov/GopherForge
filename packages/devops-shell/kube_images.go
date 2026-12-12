@@ -171,6 +171,12 @@ func imageKey(ref imageRef) string {
 		}
 		return strings.TrimPrefix(repo, "library/")
 	}
+	switch repo {
+	case "distroless/static", "distroless/base":
+		if ref.Registry == "gcr.io" {
+			return repo + "-debian12" // the unsuffixed names track the current Debian
+		}
+	}
 	if ref.Registry == "ghcr.io" || ref.Registry == "gcr.io" || ref.Registry == "us-docker.pkg.dev" || ref.Registry == "docker.io" || ref.Registry == "quay.io" {
 		return strings.TrimPrefix(strings.TrimPrefix(repo, "google-containers/"), "kubernetes-e2e-test-images/")
 	}

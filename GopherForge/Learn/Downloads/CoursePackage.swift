@@ -119,6 +119,17 @@ struct DevOpsLab: Codable, Identifiable, Sendable {
     /// Commands run once on a fresh or reset lab, unseen, to prepare it
     /// (for example creating a simulated cluster with a broken Deployment).
     var setup: String? = nil
+    /// The track the lab belongs to (linux, git, docker, …); older course
+    /// packs leave it out and TerminalLabs.json supplies it.
+    var track: String? = nil
+    /// Beginner, Intermediate or Advanced.
+    var level: String? = nil
+    /// About how long the lab takes.
+    var minutes: Int? = nil
+    /// Nudges revealed one at a time, before the solution.
+    var hints: [String]? = nil
+    /// Commands that solve the lab, shown only on request.
+    var solution: String? = nil
 }
 
 enum CourseContentError: LocalizedError {

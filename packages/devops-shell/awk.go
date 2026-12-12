@@ -1,13 +1,15 @@
 package main
 
 // A small awk: patterns, fields, variables, arithmetic, print and printf,
-// if/while/for and the common string functions. Arrays, getline and output
-// redirection are not part of it, and every loop counts against a budget.
+// if/while/for, associative arrays and the common string functions. getline
+// and output redirection are not part of it, and every loop counts against a
+// budget.
 import (
 	"errors"
 	"fmt"
 	"math"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -134,7 +136,8 @@ type awkNode struct {
 	pre  bool
 }
 type awkStmt struct {
-	kind  string // print printf expr if while for block next exit
+	kind  string // print printf expr if while for forin delete block next exit
+	name  string // forin: loop variable
 	exprs []*awkNode
 	body  []*awkStmt
 	els   []*awkStmt
@@ -301,13 +304,20 @@ func (p *awkParser) statement() (*awkStmt, error) {
 		if err := p.expect("("); err != nil {
 			return nil, err
 		}
+		if t := p.toks[p.i:]; len(t) >= 4 && t[0].kind == 'i' && !isAwkKeyword(t[0].text) && t[1].kind == 'i' && t[1].text == "in" && t[2].kind == 'i' && !isAwkKeyword(t[2].text) && t[3].kind == 'p' && t[3].text == ")" {
+			p.i += 4
+			st := &awkStmt{kind: "forin", name: t[0].text, exprs: []*awkNode{{kind: "var", str: t[2].text}}}
+			var err error
+			st.body, err = p.body()
+			return st, err
+		}
 		st := &awkStmt{kind: "for"}
 		var err error
 		if st.init, err = p.simple(); err != nil {
 			return nil, err
 		}
 		if p.peek().kind != ';' {
-			return nil, errors.New("for (k in array) is unavailable: awk arrays are not part of this lab")
+			return nil, errors.New("expected ';' in for")
 		}
 		p.i++
 		if p.peek().kind != ';' {
@@ -372,7 +382,27 @@ func (p *awkParser) statement() (*awkStmt, error) {
 			st.exprs = []*awkNode{x}
 		}
 		return st, nil
-	case p.is("getline"), p.is("delete"), p.is("function"):
+	case p.is("delete"):
+		p.i++
+		t := p.peek()
+		if t.kind != 'i' || isAwkKeyword(t.text) {
+			return nil, errors.New("delete needs an array name")
+		}
+		p.i++
+		target := &awkNode{kind: "var", str: t.text}
+		if p.is("[") {
+			p.i++
+			subs, err := p.list(false)
+			if err != nil {
+				return nil, err
+			}
+			if err := p.expect("]"); err != nil {
+				return nil, err
+			}
+			target = &awkNode{kind: "index", str: t.text, kids: subs}
+		}
+		return &awkStmt{kind: "delete", exprs: []*awkNode{target}}, nil
+	case p.is("getline"), p.is("function"):
 		return nil, errors.New(p.peek().text + " is unavailable in this awk")
 	}
 	return p.simple()
@@ -400,8 +430,8 @@ func (p *awkParser) expr(noGT bool) (*awkNode, error) {
 		return nil, err
 	}
 	if t := p.peek(); t.kind == 'p' && (t.text == "=" || strings.HasSuffix(t.text, "=") && len(t.text) == 2 && strings.Contains("+-*/%^", t.text[:1])) {
-		if left.kind != "var" && left.kind != "field" {
-			return nil, errors.New("assignment needs a variable or field")
+		if !isAwkLvalue(left) {
+			return nil, errors.New("assignment needs a variable, field or array element")
 		}
 		p.i++
 		value, err := p.expr(noGT)
@@ -429,7 +459,11 @@ func (p *awkParser) ternary(noGT bool) (*awkNode, error) {
 	return &awkNode{kind: "cond", kids: []*awkNode{cond, a, b}}, err
 }
 
-var awkLevels = [][]string{{"||"}, {"&&"}, {"~", "!~"}, {"<", "<=", "==", "!=", ">", ">="}}
+var awkLevels = [][]string{{"||"}, {"&&"}, {"in"}, {"~", "!~"}, {"<", "<=", "==", "!=", ">", ">="}}
+
+func isAwkLvalue(n *awkNode) bool {
+	return n.kind == "var" || n.kind == "field" || n.kind == "index"
+}
 
 func (p *awkParser) binary(level int, noGT bool) (*awkNode, error) {
 	if level == len(awkLevels) {
@@ -440,7 +474,7 @@ func (p *awkParser) binary(level int, noGT bool) (*awkNode, error) {
 		t := p.peek()
 		match := false
 		for _, op := range awkLevels[level] {
-			if t.kind == 'p' && t.text == op && !(noGT && op == ">") {
+			if (t.kind == 'p' || op == "in" && t.kind == 'i') && t.text == op && !(noGT && op == ">") {
 				match = true
 			}
 		}
@@ -448,6 +482,15 @@ func (p *awkParser) binary(level int, noGT bool) (*awkNode, error) {
 			break
 		}
 		p.i++
+		if op := t.text; op == "in" {
+			name := p.peek()
+			if name.kind != 'i' || isAwkKeyword(name.text) {
+				return nil, errors.New("in needs an array name")
+			}
+			p.i++
+			left = &awkNode{kind: "in", str: name.text, kids: []*awkNode{left}}
+			continue
+		}
 		if level < 2 {
 			p.newlines()
 		}
@@ -456,11 +499,11 @@ func (p *awkParser) binary(level int, noGT bool) (*awkNode, error) {
 			return nil, err
 		}
 		kind := "binary"
-		if level == 2 {
+		if level == 3 {
 			kind = "match"
 		}
 		left = &awkNode{kind: kind, op: t.text, kids: []*awkNode{left, right}}
-		if level == 3 {
+		if level == 4 {
 			break
 		}
 	}
@@ -534,7 +577,7 @@ func (p *awkParser) power() (*awkNode, error) {
 }
 func (p *awkParser) postfix() (*awkNode, error) {
 	x, err := p.primary()
-	if err == nil && (x.kind == "var" || x.kind == "field") && (p.is("++") || p.is("--")) {
+	if err == nil && isAwkLvalue(x) && (p.is("++") || p.is("--")) {
 		op := p.peek().text
 		p.i++
 		return &awkNode{kind: "incr", op: op, kids: []*awkNode{x}}, nil
@@ -560,7 +603,15 @@ func (p *awkParser) primary() (*awkNode, error) {
 		}
 		p.i++
 		if p.is("[") {
-			return nil, errors.New("awk arrays are unavailable in this lab")
+			p.i++
+			subs, err := p.list(false)
+			if err != nil {
+				return nil, err
+			}
+			if err := p.expect("]"); err != nil {
+				return nil, err
+			}
+			return &awkNode{kind: "index", str: t.text, kids: subs}, nil
 		}
 		if p.is("(") {
 			p.i++
@@ -596,7 +647,25 @@ func (p *awkParser) primary() (*awkNode, error) {
 				return nil, err
 			}
 			if p.is(",") {
-				return nil, errors.New("(a, b) in array is unavailable: awk arrays are not part of this lab")
+				subs := []*awkNode{x}
+				for p.is(",") {
+					p.i++
+					p.newlines()
+					y, err := p.expr(false)
+					if err != nil {
+						return nil, err
+					}
+					subs = append(subs, y)
+				}
+				if err := p.expect(")"); err != nil {
+					return nil, err
+				}
+				name := p.toks[p.i+1]
+				if !p.is("in") || name.kind != 'i' || isAwkKeyword(name.text) {
+					return nil, errors.New("(a, b) must be followed by: in ARRAY")
+				}
+				p.i += 2
+				return &awkNode{kind: "in", str: name.text, kids: subs}, nil
 			}
 			return &awkNode{kind: "group", kids: []*awkNode{x}}, p.expect(")")
 		case "++", "--":
@@ -605,7 +674,7 @@ func (p *awkParser) primary() (*awkNode, error) {
 			if err != nil {
 				return nil, err
 			}
-			if x.kind != "var" && x.kind != "field" {
+			if !isAwkLvalue(x) {
 				return nil, errors.New(t.text + " needs a variable")
 			}
 			return &awkNode{kind: "incr", op: t.text, pre: true, kids: []*awkNode{x}}, nil
@@ -674,6 +743,8 @@ func (v awkValue) truthy() bool {
 type awkVM struct {
 	s          *Shell
 	vars       map[string]awkValue
+	arrays     map[string]map[string]awkValue
+	elements   int
 	fields     []string
 	nr         int
 	out        strings.Builder
@@ -697,7 +768,9 @@ func (vm *awkVM) setRecord(line string) {
 	vm.fields = append([]string{line}, vm.split(line)...)
 }
 func (vm *awkVM) split(line string) []string {
-	fs := vm.vars["FS"].str()
+	return awkSplit(line, vm.vars["FS"].str())
+}
+func awkSplit(line, fs string) []string {
 	switch {
 	case fs == " ":
 		return strings.Fields(line)
@@ -737,6 +810,76 @@ func (vm *awkVM) setField(i int, v string) error {
 	return nil
 }
 
+// awkMaxElements caps the elements held across every array of one run.
+const awkMaxElements = 10000
+
+// array returns the named array, creating it on first use; a name already
+// holding a scalar cannot become an array.
+func (vm *awkVM) array(name string) (map[string]awkValue, error) {
+	if a, ok := vm.arrays[name]; ok {
+		return a, nil
+	}
+	if _, scalar := vm.vars[name]; scalar || name == "NR" || name == "NF" || name == "FNR" || name == "FILENAME" {
+		return nil, errors.New("can't use scalar " + name + " as an array")
+	}
+	if vm.arrays == nil {
+		vm.arrays = map[string]map[string]awkValue{}
+	}
+	if len(vm.arrays) > 256 {
+		return nil, errors.New("awk variable limit reached")
+	}
+	a := map[string]awkValue{}
+	vm.arrays[name] = a
+	return a, nil
+}
+
+// subscript joins a[i, j] into one key with SUBSEP, as awk does.
+func (vm *awkVM) subscript(subs []*awkNode) (string, error) {
+	parts := make([]string, len(subs))
+	for i, x := range subs {
+		v, err := vm.eval(x)
+		if err != nil {
+			return "", err
+		}
+		parts[i] = v.str()
+	}
+	return strings.Join(parts, vm.vars["SUBSEP"].str()), nil
+}
+
+func (vm *awkVM) setElement(a map[string]awkValue, key string, v awkValue) error {
+	if _, ok := a[key]; !ok {
+		if vm.elements >= awkMaxElements {
+			return fmt.Errorf("awk arrays are limited to %d elements in this lab", awkMaxElements)
+		}
+		vm.elements++
+	}
+	a[key] = v
+	return nil
+}
+
+// awkKeys orders keys for for-in: numerically when every key is a number,
+// otherwise as strings. Real awk leaves the order unspecified.
+func awkKeys(a map[string]awkValue) []string {
+	keys := make([]string, 0, len(a))
+	numeric := true
+	for k := range a {
+		keys = append(keys, k)
+		if _, err := strconv.ParseFloat(k, 64); err != nil {
+			numeric = false
+		}
+	}
+	if numeric {
+		sort.Slice(keys, func(i, j int) bool {
+			x, _ := strconv.ParseFloat(keys[i], 64)
+			y, _ := strconv.ParseFloat(keys[j], 64)
+			return x < y || x == y && keys[i] < keys[j]
+		})
+	} else {
+		sort.Strings(keys)
+	}
+	return keys
+}
+
 func (vm *awkVM) get(name string) awkValue {
 	switch name {
 	case "NR", "FNR":
@@ -760,7 +903,36 @@ func (vm *awkVM) eval(n *awkNode) (awkValue, error) {
 	case "group":
 		return vm.eval(n.kids[0])
 	case "var":
+		if _, ok := vm.arrays[n.str]; ok {
+			return awkValue{}, errors.New("can't use array " + n.str + " in a scalar context")
+		}
 		return vm.get(n.str), nil
+	case "index":
+		a, err := vm.array(n.str)
+		if err != nil {
+			return awkValue{}, err
+		}
+		key, err := vm.subscript(n.kids)
+		if err != nil {
+			return awkValue{}, err
+		}
+		v, ok := a[key]
+		if !ok {
+			// referencing an element creates it, as in awk
+			err = vm.setElement(a, key, awkValue{})
+		}
+		return v, err
+	case "in":
+		key, err := vm.subscript(n.kids)
+		if err != nil {
+			return awkValue{}, err
+		}
+		a, err := vm.array(n.str)
+		if err != nil {
+			return awkValue{}, err
+		}
+		_, ok := a[key]
+		return awkNum(boolNum(ok)), nil
 	case "field":
 		i, err := vm.eval(n.kids[0])
 		if err != nil {
@@ -919,6 +1091,20 @@ func (vm *awkVM) store(target *awkNode, v awkValue) error {
 		}
 		return vm.setField(int(i.num()), v.str())
 	}
+	if target.kind == "index" {
+		a, err := vm.array(target.str)
+		if err != nil {
+			return err
+		}
+		key, err := vm.subscript(target.kids)
+		if err != nil {
+			return err
+		}
+		return vm.setElement(a, key, v)
+	}
+	if _, ok := vm.arrays[target.str]; ok {
+		return errors.New("can't assign to " + target.str + "; it's an array name")
+	}
 	switch target.str {
 	case "NR", "NF", "FNR", "FILENAME":
 		return errors.New("assigning " + target.str + " is unavailable here")
@@ -931,6 +1117,14 @@ func (vm *awkVM) store(target *awkNode, v awkValue) error {
 }
 
 func (vm *awkVM) call(n *awkNode) (awkValue, error) {
+	if n.str == "length" && len(n.kids) == 1 && n.kids[0].kind == "var" {
+		if a, ok := vm.arrays[n.kids[0].str]; ok {
+			return awkNum(float64(len(a))), nil
+		}
+	}
+	if n.str == "split" {
+		return vm.splitCall(n)
+	}
 	args := make([]awkValue, len(n.kids))
 	for i, k := range n.kids {
 		if (n.str == "sub" || n.str == "gsub") && i == 0 && k.kind == "regex" {
@@ -996,8 +1190,8 @@ func (vm *awkVM) call(n *awkNode) (awkValue, error) {
 		target := &awkNode{kind: "field", kids: []*awkNode{{kind: "num"}}}
 		if len(n.kids) > 2 {
 			target = n.kids[2]
-			if target.kind != "var" && target.kind != "field" {
-				return awkValue{}, errors.New(n.str + ": the target must be a variable or field")
+			if !isAwkLvalue(target) {
+				return awkValue{}, errors.New(n.str + ": the target must be a variable, field or array element")
 			}
 		}
 		current, err := vm.eval(target)
@@ -1021,10 +1215,57 @@ func (vm *awkVM) call(n *awkNode) (awkValue, error) {
 			}
 		}
 		return awkNum(float64(count)), nil
-	case "split", "match", "system", "close", "srand", "rand":
+	case "match", "system", "close", "srand", "rand":
 		return awkValue{}, errors.New(n.str + "() is unavailable in this awk")
 	}
 	return awkValue{}, errors.New("function " + n.str + " never defined")
+}
+
+// splitCall runs split(s, a [, sep]): it empties a, fills a[1..n] and
+// returns n. sep defaults to FS; " " splits on runs of blanks.
+func (vm *awkVM) splitCall(n *awkNode) (awkValue, error) {
+	if len(n.kids) < 2 || len(n.kids) > 3 {
+		return awkValue{}, errors.New("split needs a string, an array and an optional separator")
+	}
+	if n.kids[1].kind != "var" {
+		return awkValue{}, errors.New("split: the second argument must be an array name")
+	}
+	s, err := vm.eval(n.kids[0])
+	if err != nil {
+		return awkValue{}, err
+	}
+	fs := vm.vars["FS"].str()
+	var re *regexp.Regexp
+	if len(n.kids) == 3 {
+		if n.kids[2].kind == "regex" {
+			re = n.kids[2].re
+		} else {
+			v, err := vm.eval(n.kids[2])
+			if err != nil {
+				return awkValue{}, err
+			}
+			fs = v.str()
+		}
+	}
+	a, err := vm.array(n.kids[1].str)
+	if err != nil {
+		return awkValue{}, err
+	}
+	vm.elements -= len(a)
+	clear(a)
+	var parts []string
+	switch {
+	case re != nil && s.str() != "":
+		parts = re.Split(s.str(), -1)
+	case re == nil:
+		parts = awkSplit(s.str(), fs)
+	}
+	for i, part := range parts {
+		if err := vm.setElement(a, strconv.Itoa(i+1), awkInput(part)); err != nil {
+			return awkValue{}, err
+		}
+	}
+	return awkNum(float64(len(parts))), nil
 }
 
 func awkFormat(format string, args []awkValue) (string, error) {
@@ -1159,6 +1400,47 @@ func (vm *awkVM) exec(stmts []*awkStmt) error {
 					}
 				}
 			}
+		case "forin":
+			a, err := vm.array(st.exprs[0].str)
+			if err != nil {
+				return err
+			}
+			for _, key := range awkKeys(a) {
+				if vm.next || vm.exit {
+					break
+				}
+				if err := vm.tick(); err != nil {
+					return err
+				}
+				if _, still := a[key]; !still {
+					continue
+				}
+				if err := vm.store(&awkNode{kind: "var", str: st.name}, awkStr(key)); err != nil {
+					return err
+				}
+				if err := vm.exec(st.body); err != nil {
+					return err
+				}
+			}
+		case "delete":
+			target := st.exprs[0]
+			a, err := vm.array(target.str)
+			if err != nil {
+				return err
+			}
+			if target.kind == "var" {
+				vm.elements -= len(a)
+				clear(a)
+				break
+			}
+			key, err := vm.subscript(target.kids)
+			if err != nil {
+				return err
+			}
+			if _, ok := a[key]; ok {
+				delete(a, key)
+				vm.elements--
+			}
 		case "next":
 			vm.next = true
 		case "exit":
@@ -1179,7 +1461,7 @@ func (vm *awkVM) exec(stmts []*awkStmt) error {
 }
 
 func (s *Shell) awk(cmd string, args []string, in *stream) (outcome, error) {
-	vm := &awkVM{s: s, vars: map[string]awkValue{"FS": awkStr(" "), "OFS": awkStr(" ")}}
+	vm := &awkVM{s: s, vars: map[string]awkValue{"FS": awkStr(" "), "OFS": awkStr(" "), "SUBSEP": awkStr("\x1c")}}
 	var operands []string
 	program, hasProgram := "", false
 	for i := 0; i < len(args); i++ {

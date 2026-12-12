@@ -10,8 +10,11 @@ import Observation
 @Observable
 final class AppNavigation {
     var section: AppSection
-    /// Full-screen tools (the terminal) hide the tab bar while they are open.
-    var hidesTabBar = false
+    /// Full-screen tools (the terminal) on show; while any is, the tab bar
+    /// hides. A count, because pushing one lab onto another shows the new
+    /// screen before the old one disappears.
+    var tabBarHiders = 0
+    var hidesTabBar: Bool { tabBarHiders > 0 }
 
     init(section: AppSection = LaunchOptions.initialSection) {
         self.section = section

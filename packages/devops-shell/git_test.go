@@ -249,3 +249,49 @@ func TestGitShowPathsDiffNamesAndRestoreSource(t *testing.T) {
 	l.ok("git checkout HEAD -- f.txt && git status --short")
 	l.ok("git show --name-only --oneline HEAD", "second", "f.txt", "n.txt")
 }
+
+func TestGitRevList(t *testing.T) {
+	l := gitRepo(t)
+	l.ok("echo more >> f.txt && git commit -qam second && echo again >> f.txt && git commit -qam third")
+	if out := l.ok("git rev-list --count HEAD"); out != "3\n" {
+		t.Fatalf("count: %q", out)
+	}
+	hashes := strings.Fields(l.ok("git rev-list HEAD"))
+	if len(hashes) != 3 || len(hashes[0]) != 40 {
+		t.Fatalf("rev-list: %q", hashes)
+	}
+	if head := strings.TrimSpace(l.ok("git rev-parse HEAD")); hashes[0] != head {
+		t.Fatalf("newest first: %s vs HEAD %s", hashes[0], head)
+	}
+	if out := l.ok("git rev-list -n 1 HEAD"); out != hashes[0]+"\n" {
+		t.Fatalf("-n 1: %q", out)
+	}
+	if out := l.ok("git rev-list --max-count=2 --count HEAD"); out != "2\n" {
+		t.Fatalf("--max-count: %q", out)
+	}
+	if out := l.ok("git rev-list --count HEAD~2..HEAD"); out != "2\n" {
+		t.Fatalf("range: %q", out)
+	}
+	l.fails("git rev-list --count", "requires a revision")
+}
+
+func TestGitBranchMergedTakesACommit(t *testing.T) {
+	l := newLab(t)
+	l.ok("git init -q app && cd app && echo a>a && git add . && git commit -qm one && git switch -c feature/health && echo b>b && git add b && git commit -qm two && git switch main && git merge feature/health")
+	if out := l.ok("git branch --merged main"); out != "  feature/health\n* main\n" {
+		t.Fatalf("--merged main: %q", out)
+	}
+	if out := l.ok("git branch --merged"); out != "  feature/health\n* main\n" {
+		t.Fatalf("--merged: %q", out)
+	}
+	l.ok("git switch -q -c wip && echo c>c && git add c && git commit -qm three && git switch -q main")
+	if out := l.ok("git branch --no-merged main"); out != "  wip\n" {
+		t.Fatalf("--no-merged main: %q", out)
+	}
+	if out := l.ok("git branch --merged main 'feat*'"); out != "  feature/health\n" {
+		t.Fatalf("--merged with pattern: %q", out)
+	}
+	if out := l.ok("git branch --merged wip"); out != "  feature/health\n* main\n  wip\n" {
+		t.Fatalf("--merged wip: %q", out)
+	}
+}

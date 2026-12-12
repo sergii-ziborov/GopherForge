@@ -105,6 +105,7 @@
 		2D1AE355A7472A955CBE57AA /* AccessibilityID.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D8A9DB51F5D7DCFCFC61644 /* AccessibilityID.swift */; };
 		2D39F3A79AF11CD81D822709 /* EncryptedPlaygroundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 923A8AE0B81CD4E35E6DB6B8 /* EncryptedPlaygroundTests.swift */; };
 		2E087EF86D0A5A79A85F7067 /* IdiomRule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00269E9F5B21B1C09CA747DE /* IdiomRule.swift */; };
+		2E13D57D9CA5CB58B0BD0005 /* TerminalLabCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2508E2E915EC4FF344866FE0 /* TerminalLabCatalog.swift */; };
 		308D25F5FB8697DA4344A590 /* NavigatorFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B67F371C72CE619591EF4C1 /* NavigatorFlowUITests.swift */; };
 		31F0D3343824ED19E7D584D2 /* HighlightedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F66F99C7652968163E6FA4B /* HighlightedText.swift */; };
 		32303CA960857F9EC3961DC3 /* LearningText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14D9A1BEF32790583736C27F /* LearningText.swift */; };
@@ -374,6 +375,7 @@
 		AD590EA43CFED84D63C11491 /* GoPackageGraphTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B30F42EF52D42A6102046B /* GoPackageGraphTests.swift */; };
 		AD9F9B0F160E3E1AAAB87B3C /* LessonModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0345606C5E4B90C99859400 /* LessonModel.swift */; };
 		AE3CB3EAD2580BE5F6AAE199 /* DevOpsLabSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBD602EEDFFB7DAB1774367 /* DevOpsLabSession.swift */; };
+		AEAE96B8D814B4E886395E78 /* TerminalLabs.json in Resources */ = {isa = PBXBuildFile; fileRef = C5C0181EF6F3ABC9EB5F37EF /* TerminalLabs.json */; };
 		B02ADC9264694580FFF0B5AB /* LessonInfographicView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7F5FC2DA2E48DEA466D4FD /* LessonInfographicView.swift */; };
 		B0B0329E63AD3A7C005B7599 /* ProjectLibraryLocationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858781A01DD9C70AAC7EDAE3 /* ProjectLibraryLocationTests.swift */; };
 		B0CD5C971694D1378F70ADCF /* JavaScriptSyntaxHighlighter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C9F707DAC452A5F30A664E /* JavaScriptSyntaxHighlighter.swift */; };
@@ -418,6 +420,7 @@
 		C1CA794183C4C5A4E9AB85B2 /* ProjectTemplateCatalogTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8D2E0B1CCECFE10940F1DBB /* ProjectTemplateCatalogTools.swift */; };
 		C21C66BBF199A1C2CD819F91 /* KnowledgeScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FAD4121EC41607890A2DB66 /* KnowledgeScheduleTests.swift */; };
 		C34C5C6CEADD9A9326F17C02 /* KnowledgeReviewStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 747844590C7C54546CFF7A40 /* KnowledgeReviewStore.swift */; };
+		C3B719D4C0C27255B96B4AE1 /* TerminalLabCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D45ED726667D459CE688AA62 /* TerminalLabCatalogTests.swift */; };
 		C42DFA969271207BCAFF011B /* ReadingLessonSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79D281FFA297EFAE90DE95A6 /* ReadingLessonSections.swift */; };
 		C548CA170BD6D77C71ADA525 /* GoProgramArtifactsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C71BD6CFE208A7DC6F0357D9 /* GoProgramArtifactsTests.swift */; };
 		C54E8F3C1AA748CD1220E1D4 /* GoPackageSearchClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C44D1B6FF174E0839CFA6E0 /* GoPackageSearchClient.swift */; };
@@ -685,6 +688,7 @@
 		23B4D68B6FB4C8C8DFD60B8A /* 10-debugger.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "10-debugger.png"; sourceTree = "<group>"; };
 		24656F10B94D1DCFE2D69BF9 /* iphone61-named-cursor-portrait-build52.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "iphone61-named-cursor-portrait-build52.png"; sourceTree = "<group>"; };
 		24EBF925E5140E021DCEBBDC /* 10-unit.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "10-unit.png"; sourceTree = "<group>"; };
+		2508E2E915EC4FF344866FE0 /* TerminalLabCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLabCatalog.swift; sourceTree = "<group>"; };
 		2565817AADFE736447599CC0 /* ConcurrencyDiagnosis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConcurrencyDiagnosis.swift; sourceTree = "<group>"; };
 		25DDDB0972123E4EDE57A10F /* GopherForgeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GopherForgeApp.swift; sourceTree = "<group>"; };
 		25E29641B878EBD0049F310F /* QuizView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuizView.swift; sourceTree = "<group>"; };
@@ -1140,6 +1144,7 @@
 		C3B98C196CDED0C793A26DEC /* root43-learn.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "root43-learn.png"; sourceTree = "<group>"; };
 		C3F327A8CD85293A84152D00 /* DevOpsLabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevOpsLabView.swift; sourceTree = "<group>"; };
 		C468F7764D13E1A4024A518F /* qa-ipad13-landscape-cursor.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "qa-ipad13-landscape-cursor.png"; sourceTree = "<group>"; };
+		C5C0181EF6F3ABC9EB5F37EF /* TerminalLabs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = TerminalLabs.json; sourceTree = "<group>"; };
 		C671D293D8D1790DAF0CC950 /* GoSourceSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoSourceSnapshotTests.swift; sourceTree = "<group>"; };
 		C6E7E18898585F2C1AFB6D95 /* release36-website.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "release36-website.png"; sourceTree = "<group>"; };
 		C6EC10ECEE633EB60F7018D0 /* 04-lesson.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "04-lesson.png"; sourceTree = "<group>"; };
@@ -1178,6 +1183,7 @@
 		D28E305EE456CF29B9E363B9 /* SitePreviewFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SitePreviewFlowUITests.swift; sourceTree = "<group>"; };
 		D34ABD90C88B9C2B1716BE0A /* CourseCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseCatalogTests.swift; sourceTree = "<group>"; };
 		D3AA380AA28E196E308D4FC7 /* GoPackageInstallTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoPackageInstallTests.swift; sourceTree = "<group>"; };
+		D45ED726667D459CE688AA62 /* TerminalLabCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLabCatalogTests.swift; sourceTree = "<group>"; };
 		D4A17D6997FAD71BE6AA1538 /* CourseUnitGenerics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseUnitGenerics.swift; sourceTree = "<group>"; };
 		D4C80B890501331526FF61BB /* ProjectLibraryRestorationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectLibraryRestorationTests.swift; sourceTree = "<group>"; };
 		D50588A3365FB29B8638BA63 /* 07-graphics.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "07-graphics.png"; sourceTree = "<group>"; };
@@ -1714,6 +1720,7 @@
 				4F2B5CF313829C43754E1D06 /* PlaygroundCRDT-LICENSES.txt */,
 				87EA5B36DBA7DAF69D12BB72 /* PlaygroundCRDT.js */,
 				CA2A4F91643F8D9353A46B39 /* PrivacyInfo.xcprivacy */,
+				C5C0181EF6F3ABC9EB5F37EF /* TerminalLabs.json */,
 				8BA2E3C45B03EE5A6E311132 /* ThirdPartyNotices.md */,
 				0F61232AACF5A3CE96012E57 /* VendoredModules */,
 			);
@@ -2360,6 +2367,7 @@
 				84CD736C931A0F78CC52334C /* PracticeCatalogTests.swift */,
 				6A285D7E837939C9A6FD1E07 /* QuizTests.swift */,
 				B3CE9344D6BE7612FA7AFA36 /* ReviewSchedulerTests.swift */,
+				D45ED726667D459CE688AA62 /* TerminalLabCatalogTests.swift */,
 				A495C12C228087A012DDF803 /* Catalog */,
 				6286804B44BE0D15AB2B241A /* Knowledge */,
 				A3E614BB9E66DCCD1281158B /* Mistakes */,
@@ -2916,6 +2924,7 @@
 			isa = PBXGroup;
 			children = (
 				8FBD602EEDFFB7DAB1774367 /* DevOpsLabSession.swift */,
+				2508E2E915EC4FF344866FE0 /* TerminalLabCatalog.swift */,
 			);
 			path = DevOps;
 			sourceTree = "<group>";
@@ -3261,6 +3270,7 @@
 				4C69B5CFD5C348DDEA44FA70 /* PlaygroundCRDT-LICENSES.txt in Resources */,
 				5148F6853ECE04C379A3BEE2 /* PlaygroundCRDT.js in Resources */,
 				7DD90731ABEF07B639D05498 /* PrivacyInfo.xcprivacy in Resources */,
+				AEAE96B8D814B4E886395E78 /* TerminalLabs.json in Resources */,
 				22AB9FDAE644A54DCBB980B6 /* ThirdPartyNotices.md in Resources */,
 				77CDE82482427F8CC9117D85 /* Toolchain in Resources */,
 				3BA261D70768894A7EFA3214 /* VendoredModules in Resources */,
@@ -3746,6 +3756,7 @@
 				5B91AEB42D6CEA2555F92822 /* TableQuery.swift in Sources */,
 				59AA537F05C6B2F97A41167D /* TableStructureView.swift in Sources */,
 				9D906292498D6720AA12F7C3 /* TerminalCommand.swift in Sources */,
+				2E13D57D9CA5CB58B0BD0005 /* TerminalLabCatalog.swift in Sources */,
 				115EC16B52ED025C16DC648E /* TerminalLineStyle.swift in Sources */,
 				96A878D817C44771B6E779E3 /* TerminalPaneView.swift in Sources */,
 				D2DBAA2FA007D32B7B46EC34 /* TestResultListView.swift in Sources */,
@@ -3907,6 +3918,7 @@
 				6290E9B2D251FFBDA64F0370 /* SourceFileLimitTests.swift in Sources */,
 				FAA9FE14BD12896C9535C9B1 /* TarLongNameTests.swift in Sources */,
 				17B2DB6D4B1D15D7E63FDF4E /* TerminalCommandTests.swift in Sources */,
+				C3B719D4C0C27255B96B4AE1 /* TerminalLabCatalogTests.swift in Sources */,
 				341AC7992ECB6B47E58CFF85 /* TestRepoRoot.swift in Sources */,
 				E834FBB76AE9E767578B691B /* ThirdPartyNoticesTests.swift in Sources */,
 				131C3F7BA4810903A1BFDA33 /* WasmGoCompilerFailureTests.swift in Sources */,
@@ -4014,7 +4026,7 @@
 				CODE_SIGN_ENTITLEMENTS = GopherForge/GopherForge.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GopherForge/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_DISPLAY_NAME)";
@@ -4028,7 +4040,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForge;
 				PRODUCT_NAME = GopherForge;
 				SDKROOT = iphoneos;
@@ -4126,14 +4138,14 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = GopherForge/AuditQA.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				INFOPLIST_FILE = GopherForgeShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForgeAuditQA.Share;
 				PRODUCT_NAME = GopherForgeShare;
 				SDKROOT = iphoneos;
@@ -4148,14 +4160,14 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = GopherForgeShare/GopherForgeShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				INFOPLIST_FILE = GopherForgeShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForge.Share;
 				PRODUCT_NAME = GopherForgeShare;
 				SDKROOT = iphoneos;
@@ -4207,7 +4219,7 @@
 				CODE_SIGN_ENTITLEMENTS = GopherForge/AuditQA.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = build/AuditQA/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_DISPLAY_NAME)";
@@ -4221,7 +4233,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForgeAuditQA;
 				PRODUCT_NAME = GopherForge;
 				SDKROOT = iphoneos;
@@ -4298,7 +4310,7 @@
 				CODE_SIGN_ENTITLEMENTS = GopherForge/GopherForge.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GopherForge/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_DISPLAY_NAME)";
@@ -4312,7 +4324,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForge;
 				PRODUCT_NAME = GopherForge;
 				SDKROOT = iphoneos;
@@ -4346,7 +4358,7 @@
 				CODE_SIGN_ENTITLEMENTS = GopherForge/GopherForge.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = GopherForge/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "$(APP_DISPLAY_NAME)";
@@ -4360,7 +4372,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForge;
 				PRODUCT_NAME = GopherForge;
 				SDKROOT = iphoneos;
@@ -4374,14 +4386,14 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = GopherForgeShare/GopherForgeShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				INFOPLIST_FILE = GopherForgeShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForge.Share;
 				PRODUCT_NAME = GopherForgeShare;
 				SDKROOT = iphoneos;
@@ -4413,14 +4425,14 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = GopherForgeShare/GopherForgeShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 73;
+				CURRENT_PROJECT_VERSION = 74;
 				INFOPLIST_FILE = GopherForgeShare/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.3.10;
+				MARKETING_VERSION = 1.3.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiiziborov.GopherForge.Share;
 				PRODUCT_NAME = GopherForgeShare;
 				SDKROOT = iphoneos;

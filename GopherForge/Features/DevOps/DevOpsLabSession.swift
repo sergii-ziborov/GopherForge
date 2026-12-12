@@ -156,6 +156,10 @@ final class DevOpsLabSession {
     private(set) var probeResults: [String] = []
     /// The lab's setup script still has to run on a fresh state.
     private var setupPending = false
+    /// Every check passed after one of the learner's commands in this visit.
+    private(set) var completedNow = false
+    /// Completion was already reported (or recorded before this visit).
+    private var announced = false
     private var cancellation: WasiCancellation?
     private let storage: URL
     private var draftSaveTask: Task<Void, Never>?
@@ -197,6 +201,7 @@ final class DevOpsLabSession {
         } else if lab.setup != nil {
             setupPending = true
         }
+        announced = DevOpsLabProgress.shared.isDone(lab.id)
         welcome()
     }
 
@@ -310,6 +315,19 @@ final class DevOpsLabSession {
         remember(command)
         let head = trimmed.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
         if let result { show(result, listing: ["ls", "tree"].contains(head) && !trimmed.contains("|")) }
+        noteCompletion()
+    }
+
+    /// Records the lab as finished the first time every check passes after
+    /// something the learner ran, and says so in the terminal.
+    private func noteCompletion() {
+        let checks = self.checks
+        guard !checks.isEmpty, checks.allSatisfy(\.passed) else { return }
+        DevOpsLabProgress.shared.markDone(lab.id)
+        guard !announced else { return }
+        announced = true
+        completedNow = true
+        append(.notice, checks.count == 1 ? "✓ Lab complete: the check passes." : "✓ Lab complete: all \(checks.count) checks pass.")
     }
 
     /// Prepares a lab's starting point (for example a cluster with a broken
@@ -326,14 +344,19 @@ final class DevOpsLabSession {
     }
 
     /// Runs the guided lab's script as one command.
-    func run() async {
+    func run() async { await run(script: source) }
+
+    /// Runs a script as one command, shown line by line at the prompt: the
+    /// lab script, or the solution when the learner asks for it.
+    func run(script: String) async {
         guard !isRunning, !draining, !needsReset else { return }
         continuation = nil
-        let lines = source.components(separatedBy: "\n")
+        let lines = script.components(separatedBy: "\n")
         for (index, line) in lines.enumerated() where !(index == lines.count - 1 && line.isEmpty) {
             append(.command, line, continuation: index > 0)
         }
-        if let result = await execute(source, interactive: false) { show(result) }
+        if let result = await execute(script, interactive: false) { show(result) }
+        noteCompletion()
     }
 
     /// Ctrl-C: stops a running command and anything typed ahead of it, or
@@ -564,6 +587,7 @@ final class DevOpsLabSession {
             let fresh = DevOpsLabState.initial(lab); try fresh.validate(); try persist(fresh)
             state = fresh; needsReset = false; status = nil; continuation = nil
             probeResults = []
+            announced = false; completedNow = false
             entries.removeAll()
             welcome()
             append(.notice, lab.checks.isEmpty ? "The playground was reset to its starting files." : "This lab was reset to its starting files.")

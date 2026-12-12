@@ -1,0 +1,930 @@
+{
+ "tracks": [
+  {
+   "id": "linux",
+   "title": "Linux and text",
+   "symbol": "terminal",
+   "summary": "Find files, read logs, edit configs and script safely."
+  },
+  {
+   "id": "git",
+   "title": "Git",
+   "symbol": "arrow.triangle.branch",
+   "summary": "Commit, branch, merge, resolve conflicts and undo."
+  },
+  {
+   "id": "docker",
+   "title": "Docker",
+   "symbol": "shippingbox",
+   "summary": "Build images, debug containers, networks and Compose."
+  },
+  {
+   "id": "services",
+   "title": "Linux services",
+   "symbol": "gearshape.2",
+   "summary": "systemd units, journals and ports."
+  },
+  {
+   "id": "kubernetes",
+   "title": "Kubernetes",
+   "symbol": "server.rack",
+   "summary": "Deploy, break and repair a simulated cluster."
+  },
+  {
+   "id": "helm",
+   "title": "Helm",
+   "symbol": "helm",
+   "summary": "Charts, values, upgrades and rollbacks."
+  },
+  {
+   "id": "delivery",
+   "title": "Delivery",
+   "symbol": "checkmark.shield",
+   "summary": "Artifacts, readiness gates and CI evidence."
+  }
+ ],
+ "labs": [
+  {
+   "id": "linux-find-logs",
+   "title": "Find every log on a server",
+   "objective": "List all .log files under /lab, sorted, in logs.txt.",
+   "instructions": "A server keeps logs in several places. Use find to locate every file whose name ends in .log anywhere under /lab, sort the paths, and save them to /lab/logs.txt (one path per line). Start with tree or ls -R to look around.",
+   "initialFiles": {
+    "var/log/nginx/access.log": "10.0.0.7 - - [30/Nov/2026:09:00:01 +0000] \"GET / HTTP/1.1\" 200 512\n10.0.0.3 - - [30/Nov/2026:09:00:02 +0000] \"GET /api/orders HTTP/1.1\" 200 1290\n10.0.0.7 - - [30/Nov/2026:09:00:04 +0000] \"POST /api/login HTTP/1.1\" 500 87\n10.0.0.9 - - [30/Nov/2026:09:00:05 +0000] \"GET /health HTTP/1.1\" 200 2\n10.0.0.7 - - [30/Nov/2026:09:00:07 +0000] \"GET /api/orders HTTP/1.1\" 502 0\n10.0.0.3 - - [30/Nov/2026:09:00:08 +0000] \"GET /static/app.js HTTP/1.1\" 200 40211\n10.0.0.7 - - [30/Nov/2026:09:00:09 +0000] \"POST /api/login HTTP/1.1\" 500 87\n10.0.0.5 - - [30/Nov/2026:09:00:11 +0000] \"GET /api/orders/42 HTTP/1.1\" 404 19\n10.0.0.3 - - [30/Nov/2026:09:00:12 +0000] \"GET /api/orders HTTP/1.1\" 200 1301\n10.0.0.9 - - [30/Nov/2026:09:00:15 +0000] \"GET /health HTTP/1.1\" 200 2\n",
+    "var/log/app/app.log": "INFO start\n",
+    "var/log/app/worker.log": "INFO idle\n",
+    "etc/app/config.ini": "port=8080\n",
+    "home/deploy/notes.txt": "rotate logs weekly\n"
+   },
+   "starter": "tree\nfind . -name \"*.log\"\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "logs.txt lists 3 log files",
+     "command": "wc -l < /lab/logs.txt",
+     "equals": "3"
+    },
+    {
+     "path": null,
+     "description": "The nginx access log is in the list",
+     "command": "grep -c \"nginx/access.log\" /lab/logs.txt",
+     "equals": "1"
+    },
+    {
+     "path": null,
+     "description": "Config files are not in the list",
+     "command": "grep -c \"\\.ini\" /lab/logs.txt || true",
+     "equals": "0"
+    }
+   ],
+   "track": "linux",
+   "level": "Beginner",
+   "minutes": 5,
+   "hints": [
+    "find PATH -name \"*.log\" matches file names with a glob; quote the glob so the shell does not expand it.",
+    "Pipe the result into sort and redirect with > to write the file: find … | sort > logs.txt"
+   ],
+   "solution": "cd /lab\nfind . -name \"*.log\" | sort > logs.txt\ncat logs.txt"
+  },
+  {
+   "id": "linux-count-errors",
+   "title": "Count server errors in an access log",
+   "objective": "Write the number of 5xx responses in access.log to errors.txt.",
+   "instructions": "access.log is in the nginx combined format: the status code is the 9th field. Count the requests that answered with a 5xx status and write only the number to /lab/errors.txt. Then list which paths failed.",
+   "initialFiles": {
+    "access.log": "10.0.0.7 - - [30/Nov/2026:09:00:01 +0000] \"GET / HTTP/1.1\" 200 512\n10.0.0.3 - - [30/Nov/2026:09:00:02 +0000] \"GET /api/orders HTTP/1.1\" 200 1290\n10.0.0.7 - - [30/Nov/2026:09:00:04 +0000] \"POST /api/login HTTP/1.1\" 500 87\n10.0.0.9 - - [30/Nov/2026:09:00:05 +0000] \"GET /health HTTP/1.1\" 200 2\n10.0.0.7 - - [30/Nov/2026:09:00:07 +0000] \"GET /api/orders HTTP/1.1\" 502 0\n10.0.0.3 - - [30/Nov/2026:09:00:08 +0000] \"GET /static/app.js HTTP/1.1\" 200 40211\n10.0.0.7 - - [30/Nov/2026:09:00:09 +0000] \"POST /api/login HTTP/1.1\" 500 87\n10.0.0.5 - - [30/Nov/2026:09:00:11 +0000] \"GET /api/orders/42 HTTP/1.1\" 404 19\n10.0.0.3 - - [30/Nov/2026:09:00:12 +0000] \"GET /api/orders HTTP/1.1\" 200 1301\n10.0.0.9 - - [30/Nov/2026:09:00:15 +0000] \"GET /health HTTP/1.1\" 200 2\n"
+   },
+   "starter": "head -3 access.log\nawk '{print $9}' access.log\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "errors.txt holds the number of 5xx responses",
+     "command": "cat /lab/errors.txt",
+     "equals": "3"
+    }
+   ],
+   "track": "linux",
+   "level": "Beginner",
+   "minutes": 5,
+   "hints": [
+    "awk '{print $9}' prints the status column; grep \"^5\" keeps the 5xx ones.",
+    "grep -c counts matching lines, and wc -l counts lines from a pipe.",
+    "awk '$9 >= 500' access.log | wc -l > errors.txt"
+   ],
+   "solution": "cd /lab\nawk '$9 >= 500' access.log | wc -l > errors.txt\ncat errors.txt"
+  },
+  {
+   "id": "linux-top-clients",
+   "title": "Find the noisiest client",
+   "objective": "Rank client IPs by request count and save the top 3 to top.txt.",
+   "instructions": "Someone is hammering the login endpoint. From access.log, count requests per client IP (the first field), sort from most to fewest, and save the top three lines to /lab/top.txt. The classic pipeline is cut or awk, then sort, uniq -c, sort -rn and head.",
+   "initialFiles": {
+    "access.log": "10.0.0.7 - - [30/Nov/2026:09:00:01 +0000] \"GET / HTTP/1.1\" 200 512\n10.0.0.3 - - [30/Nov/2026:09:00:02 +0000] \"GET /api/orders HTTP/1.1\" 200 1290\n10.0.0.7 - - [30/Nov/2026:09:00:04 +0000] \"POST /api/login HTTP/1.1\" 500 87\n10.0.0.9 - - [30/Nov/2026:09:00:05 +0000] \"GET /health HTTP/1.1\" 200 2\n10.0.0.7 - - [30/Nov/2026:09:00:07 +0000] \"GET /api/orders HTTP/1.1\" 502 0\n10.0.0.3 - - [30/Nov/2026:09:00:08 +0000] \"GET /static/app.js HTTP/1.1\" 200 40211\n10.0.0.7 - - [30/Nov/2026:09:00:09 +0000] \"POST /api/login HTTP/1.1\" 500 87\n10.0.0.5 - - [30/Nov/2026:09:00:11 +0000] \"GET /api/orders/42 HTTP/1.1\" 404 19\n10.0.0.3 - - [30/Nov/2026:09:00:12 +0000] \"GET /api/orders HTTP/1.1\" 200 1301\n10.0.0.9 - - [30/Nov/2026:09:00:15 +0000] \"GET /health HTTP/1.1\" 200 2\n"
+   },
+   "starter": "awk '{print $1}' access.log | sort\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "top.txt has three lines",
+     "command": "wc -l < /lab/top.txt",
+     "equals": "3"
+    },
+    {
+     "path": null,
+     "description": "10.0.0.7 is the noisiest client",
+     "command": "head -1 /lab/top.txt",
+     "contains": "10.0.0.7"
+    },
+    {
+     "path": null,
+     "description": "Each line starts with a count",
+     "command": "head -1 /lab/top.txt",
+     "contains": "4"
+    }
+   ],
+   "track": "linux",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "uniq only collapses adjacent duplicates, so sort before uniq -c.",
+    "sort -rn sorts numbers from largest to smallest; head -3 keeps three lines."
+   ],
+   "solution": "cd /lab\nawk '{print $1}' access.log | sort | uniq -c | sort -rn | head -3 > top.txt\ncat top.txt"
+  },
+  {
+   "id": "linux-sed-config",
+   "title": "Edit a config without an editor",
+   "objective": "Switch app.env to production values with sed -i.",
+   "instructions": "Automation cannot open nano. Using sed -i, change /lab/app.env so that LOG_LEVEL is info and PORT is 9090. Leave the other lines as they are. Check the result with cat or diff against app.env.example.",
+   "initialFiles": {
+    "app.env": "PORT=8080\nLOG_LEVEL=debug\nDATABASE_URL=postgres://orders@db/orders\n",
+    "app.env.example": "PORT=9090\nLOG_LEVEL=info\nDATABASE_URL=postgres://orders@db/orders\n"
+   },
+   "starter": "cat app.env\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "LOG_LEVEL is info",
+     "command": "grep \"^LOG_LEVEL=\" /lab/app.env",
+     "equals": "LOG_LEVEL=info"
+    },
+    {
+     "path": null,
+     "description": "PORT is 9090",
+     "command": "grep \"^PORT=\" /lab/app.env",
+     "equals": "PORT=9090"
+    },
+    {
+     "path": null,
+     "description": "The other settings are untouched",
+     "command": "grep -c \"^DATABASE_URL=postgres://orders@db/orders$\" /lab/app.env",
+     "equals": "1"
+    }
+   ],
+   "track": "linux",
+   "level": "Beginner",
+   "minutes": 5,
+   "hints": [
+    "sed -i 's/OLD/NEW/' FILE rewrites the file in place.",
+    "Anchor the match to the start of the line: sed -i 's/^PORT=.*/PORT=9090/' app.env"
+   ],
+   "solution": "cd /lab\nsed -i 's/^LOG_LEVEL=.*/LOG_LEVEL=info/' app.env\nsed -i 's/^PORT=.*/PORT=9090/' app.env\ncat app.env"
+  },
+  {
+   "id": "linux-safe-script",
+   "title": "Write a script that fails safely",
+   "objective": "Finish rotate.sh: usage error without an argument, otherwise rotate the file.",
+   "instructions": "rotate.sh should take one argument, a file name. Without it, print a usage line to stderr and exit with status 2. With it, move FILE to FILE.1 and create an empty FILE. Start the script with set -euo pipefail. Open it with nano rotate.sh, then test it with sh rotate.sh and sh rotate.sh app.log.",
+   "initialFiles": {
+    "rotate.sh": "#!/bin/sh\n# usage: rotate.sh FILE\n# TODO: strict mode, usage check, rotate FILE to FILE.1\n",
+    "app.log": "INFO one\nINFO two\n"
+   },
+   "starter": "cat rotate.sh\nnano rotate.sh\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "Without an argument it exits with status 2",
+     "command": "sh /lab/rotate.sh >/dev/null 2>&1; echo $?",
+     "equals": "2"
+    },
+    {
+     "path": null,
+     "description": "With a file it creates FILE.1 and an empty FILE",
+     "command": "cd /lab && echo x > probe.txt && sh rotate.sh probe.txt >/dev/null 2>&1 && test -s probe.txt.1 && test ! -s probe.txt && echo rotated",
+     "equals": "rotated"
+    },
+    {
+     "path": null,
+     "description": "The script uses strict mode",
+     "command": "grep -c \"set -euo pipefail\" /lab/rotate.sh",
+     "equals": "1"
+    }
+   ],
+   "track": "linux",
+   "level": "Intermediate",
+   "minutes": 10,
+   "hints": [
+    "if [ $# -ne 1 ]; then … fi checks the number of arguments; >&2 sends a message to stderr.",
+    "exit 2 ends the script with status 2; mv \"$1\" \"$1.1\" and : > \"$1\" rotate the file."
+   ],
+   "solution": "cd /lab\ncat > rotate.sh <<'SH'\n#!/bin/sh\nset -euo pipefail\nif [ $# -ne 1 ]; then\n  echo \"usage: rotate.sh FILE\" >&2\n  exit 2\nfi\nmv \"$1\" \"$1.1\"\n: > \"$1\"\necho \"rotated $1\"\nSH\nsh rotate.sh app.log"
+  },
+  {
+   "id": "linux-jq-health",
+   "title": "Query JSON with jq",
+   "objective": "From deployments.json, list deployments that are not fully ready.",
+   "instructions": "deployments.json is the output of kubectl get deploy -o json. Write the names of deployments whose readyReplicas is lower than replicas to /lab/unhealthy.txt, one per line. jq -r prints raw strings without quotes.",
+   "initialFiles": {
+    "deployments.json": "{\n  \"kind\": \"List\",\n  \"items\": [\n    {\n      \"metadata\": {\n        \"name\": \"web\"\n      },\n      \"spec\": {\n        \"replicas\": 3\n      },\n      \"status\": {\n        \"readyReplicas\": 3\n      }\n    },\n    {\n      \"metadata\": {\n        \"name\": \"payments\"\n      },\n      \"spec\": {\n        \"replicas\": 3\n      },\n      \"status\": {\n        \"readyReplicas\": 1\n      }\n    },\n    {\n      \"metadata\": {\n        \"name\": \"search\"\n      },\n      \"spec\": {\n        \"replicas\": 2\n      },\n      \"status\": {\n        \"readyReplicas\": 0\n      }\n    },\n    {\n      \"metadata\": {\n        \"name\": \"worker\"\n      },\n      \"spec\": {\n        \"replicas\": 1\n      },\n      \"status\": {\n        \"readyReplicas\": 1\n      }\n    }\n  ]\n}\n"
+   },
+   "starter": "jq '.items[0]' deployments.json\njq -r '.items[].metadata.name' deployments.json\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "unhealthy.txt names payments and search",
+     "command": "tr \"\\n\" \" \" < /lab/unhealthy.txt",
+     "equals": "payments search"
+    }
+   ],
+   "track": "linux",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "select(COND) keeps only the items where COND is true.",
+    "jq -r '.items[] | select(.status.readyReplicas < .spec.replicas) | .metadata.name' deployments.json"
+   ],
+   "solution": "cd /lab\njq -r '.items[] | select(.status.readyReplicas < .spec.replicas) | .metadata.name' deployments.json > unhealthy.txt\ncat unhealthy.txt"
+  },
+  {
+   "id": "git-first-repo",
+   "title": "Start a repository",
+   "objective": "Put the app under Git with a .gitignore and a first commit.",
+   "instructions": "In /lab/app, create a repository, add a .gitignore that keeps *.log files and the bin/ folder out, and make the first commit with the source files. git status should be clean afterwards.",
+   "initialFiles": {
+    "app/main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n)\n\nfunc main() {\n\thttp.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprintln(w, \"orders ok\")\n\t})\n\thttp.ListenAndServe(\":8080\", nil)\n}\n",
+    "app/go.mod": "module orders\n\ngo 1.23\n",
+    "app/README.md": "# orders\n",
+    "app/debug.log": "panic: nil map\n",
+    "app/bin/orders": "ELF\n"
+   },
+   "starter": "cd app\nls -a\ngit init\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "There is exactly one commit",
+     "command": "cd /lab/app && git log --oneline | wc -l",
+     "equals": "1"
+    },
+    {
+     "path": null,
+     "description": "main.go and .gitignore are committed",
+     "command": "cd /lab/app && git ls-files | tr \"\\n\" \" \"",
+     "contains": ".gitignore"
+    },
+    {
+     "path": null,
+     "description": "No log file or binary is tracked",
+     "command": "cd /lab/app && git ls-files | grep -c -E \"log|bin/\" || true",
+     "equals": "0"
+    },
+    {
+     "path": null,
+     "description": "The working tree is clean",
+     "command": "cd /lab/app && git status --porcelain | wc -l",
+     "equals": "0"
+    }
+   ],
+   "track": "git",
+   "level": "Beginner",
+   "minutes": 5,
+   "hints": [
+    "printf \"*.log\\nbin/\\n\" > .gitignore writes both patterns.",
+    "git add . respects .gitignore; git status shows what would be committed."
+   ],
+   "solution": "cd /lab/app\ngit init\nprintf \"*.log\\nbin/\\n\" > .gitignore\ngit add .\ngit commit -m \"Initial commit\"\ngit status"
+  },
+  {
+   "id": "git-feature-branch",
+   "title": "Ship a feature branch",
+   "objective": "Add a health endpoint on a branch and merge it into main.",
+   "instructions": "The repository in /lab/app is on main. Create a branch feature/health, add a file health.go, commit it there, then switch back to main and merge the branch. Check the result with git log --oneline --graph.",
+   "initialFiles": {
+    "app/main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n)\n\nfunc main() {\n\thttp.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprintln(w, \"orders ok\")\n\t})\n\thttp.ListenAndServe(\":8080\", nil)\n}\n"
+   },
+   "starter": "cd /lab/app\ngit log --oneline\ngit switch -c feature/health\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "main contains health.go",
+     "command": "cd /lab/app && git show main:health.go >/dev/null && echo yes",
+     "equals": "yes"
+    },
+    {
+     "path": null,
+     "description": "feature/health is merged into main",
+     "command": "cd /lab/app && git branch --merged main",
+     "contains": "feature/health"
+    },
+    {
+     "path": null,
+     "description": "main is checked out",
+     "command": "cd /lab/app && git branch --show-current",
+     "equals": "main"
+    }
+   ],
+   "track": "git",
+   "level": "Beginner",
+   "minutes": 8,
+   "hints": [
+    "git switch -c NAME creates a branch and moves to it.",
+    "After committing, git switch main, then git merge feature/health."
+   ],
+   "solution": "cd /lab/app\ngit switch -c feature/health\nprintf \"package main\\n\\n// health answers load balancer checks.\\n\" > health.go\ngit add health.go\ngit commit -m \"Add health endpoint\"\ngit switch main\ngit merge feature/health\ngit log --oneline --graph",
+   "setup": "cd /lab/app && git init -q && git add . && git commit -qm \"Initial commit\" && cd /lab"
+  },
+  {
+   "id": "git-merge-conflict",
+   "title": "Resolve a merge conflict",
+   "objective": "Merge feature/timeouts into main and keep both changes.",
+   "instructions": "Both branches changed config.yaml. Merge feature/timeouts into main. The file will contain conflict markers: keep port 9090 from main and the timeout line from the branch, remove the markers, then git add and git commit to finish the merge.",
+   "initialFiles": {
+    "app/config.yaml": "name: orders\nport: 8080\n"
+   },
+   "starter": "cd /lab/app\ngit status\ngit merge feature/timeouts\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "The merge is committed (two parents)",
+     "command": "cd /lab/app && git log -1 --format=%p | wc -w | tr -d \" \"",
+     "equals": "2"
+    },
+    {
+     "path": null,
+     "description": "No conflict markers remain",
+     "command": "cd /lab/app && grep -c -E \"^(<<<<<<<|=======|>>>>>>>)\" config.yaml || true",
+     "equals": "0"
+    },
+    {
+     "path": null,
+     "description": "port is 9090",
+     "command": "cd /lab/app && grep \"^port:\" config.yaml",
+     "equals": "port: 9090"
+    },
+    {
+     "path": null,
+     "description": "The timeout from the branch is kept",
+     "command": "cd /lab/app && grep -c \"^timeout: 5s\" config.yaml",
+     "equals": "1"
+    }
+   ],
+   "track": "git",
+   "level": "Intermediate",
+   "minutes": 10,
+   "hints": [
+    "cat config.yaml shows both sides between <<<<<<< and >>>>>>>.",
+    "Write the resolved file (nano config.yaml or cat > config.yaml), then git add config.yaml and git commit."
+   ],
+   "solution": "cd /lab/app\ngit merge feature/timeouts\nprintf 'name: orders\\nport: 9090\\ntimeout: 5s\\n' > config.yaml\ngit add config.yaml\ngit commit -m \"Merge feature/timeouts\"\ngit log --oneline --graph",
+   "setup": "cd /lab/app && git init -q && git add . && git commit -qm 'Initial config' && git switch -q -c feature/timeouts && printf 'name: orders\\nport: 8080\\ntimeout: 5s\\n' > config.yaml && git commit -qam 'Add request timeout' && git switch -q main && printf 'name: orders\\nport: 9090\\n' > config.yaml && git commit -qam 'Move to port 9090' && cd /lab"
+  },
+  {
+   "id": "git-revert",
+   "title": "Undo a bad commit on a shared branch",
+   "objective": "Take back the commit that logs passwords, without rewriting history.",
+   "instructions": "main has already been pushed, so the history must not change. Find the commit \"Log login requests\" with git log, and undo it with a new commit. The password logging line must be gone from login.go while the commits after it stay.",
+   "initialFiles": {
+    "app/login.go": "package main\n\nfunc login(user, pass string) {\n}\n"
+   },
+   "starter": "cd /lab/app\ngit log --oneline\ngit show HEAD~1\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "login.go no longer logs passwords",
+     "command": "cd /lab/app && grep -c password login.go || true",
+     "equals": "0"
+    },
+    {
+     "path": null,
+     "description": "History was kept: four commits",
+     "command": "cd /lab/app && git log --oneline | wc -l",
+     "equals": "4"
+    },
+    {
+     "path": null,
+     "description": "The last commit is a revert",
+     "command": "cd /lab/app && git log -1 --format=%s",
+     "contains": "Revert"
+    }
+   ],
+   "track": "git",
+   "level": "Intermediate",
+   "minutes": 6,
+   "hints": [
+    "git revert COMMIT makes a new commit that does the opposite of COMMIT.",
+    "Use the hash from git log --oneline, or HEAD~1 for the commit before the last."
+   ],
+   "solution": "cd /lab/app\ngit revert --no-edit HEAD~1\ngit log --oneline",
+   "setup": "cd /lab/app && git init -q && git add . && git commit -qm 'Add login' && printf 'package main\\n\\nimport \"log\"\\n\\nfunc login(user, pass string) {\\n\\tlog.Println(\"login\", user, \"password\", pass)\\n}\\n' > login.go && git commit -qam 'Log login requests' && echo '# orders' > README.md && git add README.md && git commit -qm 'Add README' && cd /lab"
+  },
+  {
+   "id": "git-reflog",
+   "title": "Recover a lost commit",
+   "objective": "Bring back the metrics commit that a hard reset threw away.",
+   "instructions": "Someone ran git reset --hard HEAD~1 and the commit \"Add metrics\" vanished from git log. Git still remembers where HEAD has been: find the commit in git reflog and move main back to it.",
+   "initialFiles": {
+    "app/main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n)\n\nfunc main() {\n\thttp.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprintln(w, \"orders ok\")\n\t})\n\thttp.ListenAndServe(\":8080\", nil)\n}\n"
+   },
+   "starter": "cd /lab/app\ngit log --oneline\ngit reflog\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "\"Add metrics\" is back on main",
+     "command": "cd /lab/app && git log --oneline main | grep -c \"Add metrics\"",
+     "equals": "1"
+    },
+    {
+     "path": null,
+     "description": "metrics.go exists again",
+     "command": "test -f /lab/app/metrics.go && echo yes",
+     "equals": "yes"
+    }
+   ],
+   "track": "git",
+   "level": "Advanced",
+   "minutes": 8,
+   "hints": [
+    "git reflog lists every position of HEAD, newest first, as HEAD@{N}.",
+    "git reset --hard HEAD@{1} (or the commit hash) moves the branch back."
+   ],
+   "solution": "cd /lab/app\ngit reflog\ngit reset --hard HEAD@{1}\ngit log --oneline",
+   "setup": "cd /lab/app && git init -q && git add . && git commit -qm 'Initial commit' && echo 'package main' > metrics.go && git add metrics.go && git commit -qm 'Add metrics' && git reset -q --hard HEAD~1 && cd /lab"
+  },
+  {
+   "id": "docker-first-image",
+   "title": "Containerise a Go service",
+   "objective": "Build orders:1.0 from a Dockerfile and run it on port 8080.",
+   "instructions": "The Go service in /lab/app listens on :8080. Write app/Dockerfile with a multi-stage build (golang:1.23 to compile, gcr.io/distroless/static-debian12 to run), build it as orders:1.0, and run a container named orders that publishes port 8080. curl localhost:8080 should answer.",
+   "initialFiles": {
+    "app/main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n)\n\nfunc main() {\n\thttp.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprintln(w, \"orders ok\")\n\t})\n\thttp.ListenAndServe(\":8080\", nil)\n}\n",
+    "app/go.mod": "module orders\n\ngo 1.23\n"
+   },
+   "starter": "cd /lab/app\ncat main.go\nnano Dockerfile\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "Image orders:1.0 exists",
+     "command": "docker images orders:1.0 --format '{{.Repository}}:{{.Tag}}'",
+     "equals": "orders:1.0"
+    },
+    {
+     "path": null,
+     "description": "Container orders is running",
+     "command": "docker inspect orders --format '{{.State.Status}}'",
+     "equals": "running"
+    },
+    {
+     "path": null,
+     "description": "localhost:8080 answers 200",
+     "command": "curl -s -o /dev/null -w '%{http_code}' localhost:8080",
+     "equals": "200"
+    }
+   ],
+   "track": "docker",
+   "level": "Beginner",
+   "minutes": 10,
+   "hints": [
+    "A build stage: FROM golang:1.23 AS build, WORKDIR /src, COPY . ., RUN CGO_ENABLED=0 go build -o /app .",
+    "The final stage: FROM gcr.io/distroless/static-debian12, COPY --from=build /app /app, EXPOSE 8080, ENTRYPOINT [\"/app\"].",
+    "docker build -t orders:1.0 . then docker run -d --name orders -p 8080:8080 orders:1.0"
+   ],
+   "solution": "cd /lab/app\ncat > Dockerfile <<'EOF'\nFROM golang:1.23 AS build\nWORKDIR /src\nCOPY . .\nRUN CGO_ENABLED=0 go build -o /app .\n\nFROM gcr.io/distroless/static-debian12\nCOPY --from=build /app /app\nEXPOSE 8080\nENTRYPOINT [\"/app\"]\nEOF\ndocker build -t orders:1.0 .\ndocker run -d --name orders -p 8080:8080 orders:1.0\ncurl -s localhost:8080"
+  },
+  {
+   "id": "docker-slim-image",
+   "title": "Shrink an 800 MB image",
+   "objective": "Rebuild orders as orders:slim under 20 MB with a multi-stage build.",
+   "instructions": "app/Dockerfile ships the whole Go toolchain in the final image. Look at docker images and docker history to see why it is large, then change the Dockerfile so the final stage holds only the binary, and build it as orders:slim.",
+   "initialFiles": {
+    "app/main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"net/http\"\n)\n\nfunc main() {\n\thttp.HandleFunc(\"/\", func(w http.ResponseWriter, r *http.Request) {\n\t\tfmt.Fprintln(w, \"orders ok\")\n\t})\n\thttp.ListenAndServe(\":8080\", nil)\n}\n",
+    "app/go.mod": "module orders\n\ngo 1.23\n",
+    "app/Dockerfile": "FROM golang:1.23\nWORKDIR /src\nCOPY . .\nRUN go build -o /app .\nCMD [\"/app\"]\n"
+   },
+   "starter": "cd /lab/app\ncat Dockerfile\ndocker build -t orders:fat .\ndocker images orders\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "orders:slim is 9.8MB",
+     "command": "docker images orders:slim --format '{{.Size}}'",
+     "equals": "9.8MB"
+    },
+    {
+     "path": null,
+     "description": "The Dockerfile has two stages",
+     "command": "grep -c \"^FROM\" /lab/app/Dockerfile",
+     "equals": "2"
+    }
+   ],
+   "track": "docker",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "Name the first stage: FROM golang:1.23 AS build.",
+    "Start the second stage FROM scratch or a distroless image and COPY --from=build only the binary; build it with CGO_ENABLED=0."
+   ],
+   "solution": "cd /lab/app\ncat > Dockerfile <<'EOF'\nFROM golang:1.23 AS build\nWORKDIR /src\nCOPY . .\nRUN CGO_ENABLED=0 go build -o /app .\n\nFROM scratch\nCOPY --from=build /app /app\nENTRYPOINT [\"/app\"]\nEOF\ndocker build -t orders:slim .\ndocker images orders"
+  },
+  {
+   "id": "docker-crash-env",
+   "title": "A database container keeps exiting",
+   "objective": "Find why db exited and run it again with a password and a named volume.",
+   "instructions": "A teammate started Postgres as a container named db and it stopped at once. Read its logs to find out why. Then remove it and start db again from postgres:16 with the missing setting, and keep its data in a volume named pgdata mounted at /var/lib/postgresql/data.",
+   "initialFiles": {},
+   "starter": "docker ps -a\ndocker logs db\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "db is running",
+     "command": "docker inspect db --format '{{.State.Status}}'",
+     "equals": "running"
+    },
+    {
+     "path": null,
+     "description": "db stores its data in the pgdata volume",
+     "command": "docker inspect db --format '{{range .Mounts}}{{.Name}}{{end}}'",
+     "equals": "pgdata"
+    }
+   ],
+   "track": "docker",
+   "level": "Beginner",
+   "minutes": 6,
+   "hints": [
+    "The log says which environment variable is missing; pass it with -e NAME=value.",
+    "docker rm db frees the name. -v pgdata:/var/lib/postgresql/data creates and mounts the volume."
+   ],
+   "solution": "docker logs db\ndocker rm db\ndocker run -d --name db -e POSTGRES_PASSWORD=s3cret -v pgdata:/var/lib/postgresql/data postgres:16\ndocker ps",
+   "setup": "docker run -d --name db postgres:16 >/dev/null && sleep 2"
+  },
+  {
+   "id": "docker-network",
+   "title": "Connect containers by name",
+   "objective": "Put web and cache on one network so web reaches cache by name.",
+   "instructions": "Containers on the default bridge cannot find each other by name. Create a network called shop, run redis:7 as cache and nginx:1.27 as web on it, and confirm from inside web that the name cache resolves (docker exec web sh -c \"getent hosts cache\").",
+   "initialFiles": {},
+   "starter": "docker network ls\ndocker network create shop\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "cache is on the shop network",
+     "command": "docker inspect cache --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'",
+     "contains": "shop"
+    },
+    {
+     "path": null,
+     "description": "web is on the shop network",
+     "command": "docker inspect web --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'",
+     "contains": "shop"
+    },
+    {
+     "path": null,
+     "description": "web resolves cache by name",
+     "command": "docker exec web sh -c 'getent hosts cache'",
+     "contains": "cache"
+    }
+   ],
+   "track": "docker",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "docker run --network shop puts a container on the network at start.",
+    "docker network connect shop web adds a running container to it."
+   ],
+   "solution": "docker network create shop\ndocker run -d --name cache --network shop redis:7\ndocker run -d --name web --network shop nginx:1.27\ndocker exec web sh -c 'getent hosts cache'"
+  },
+  {
+   "id": "docker-compose",
+   "title": "Run a stack with Compose",
+   "objective": "Describe web and cache in compose.yaml and start both with one command.",
+   "instructions": "In /lab/stack, write compose.yaml with two services: web from nginx:1.27 publishing port 8080 to 80, and cache from redis:7, with web depending on cache. Start it with docker compose up -d and check it with docker compose ps and curl localhost:8080.",
+   "initialFiles": {
+    "stack/README.md": "Write compose.yaml here.\n"
+   },
+   "starter": "cd /lab/stack\nnano compose.yaml\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "Both services are running",
+     "command": "cd /lab/stack && docker compose ps --format '{{.Service}} {{.State}}' | sort | tr '\\n' ' '",
+     "equals": "cache running web running"
+    },
+    {
+     "path": null,
+     "description": "localhost:8080 answers 200",
+     "command": "curl -s -o /dev/null -w '%{http_code}' localhost:8080",
+     "equals": "200"
+    }
+   ],
+   "track": "docker",
+   "level": "Intermediate",
+   "minutes": 10,
+   "hints": [
+    "Top level key services:, then one key per service with image: and, for web, ports: [\"8080:80\"].",
+    "depends_on: [cache] starts cache first; docker compose up -d runs everything in the background."
+   ],
+   "solution": "cd /lab/stack\ncat > compose.yaml <<'EOF'\nservices:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    depends_on: [cache]\n  cache:\n    image: redis:7\nEOF\ndocker compose up -d\ndocker compose ps"
+  },
+  {
+   "id": "systemd-fix-unit",
+   "title": "Fix a service that will not start",
+   "objective": "orders.service fails with 203/EXEC: fix it, start it and enable it at boot.",
+   "instructions": "The orders service fails right after boot. Use systemctl status orders and journalctl -u orders to find the cause. The binary was installed to /lab/bin/orders. Fix the unit file, reload systemd, restart the service and enable it so it starts at boot.",
+   "initialFiles": {
+    "bin/orders": "#!/bin/sh\n# the orders binary\n",
+    "orders.service": "[Unit]\nDescription=Orders API\nAfter=network.target\n\n[Service]\nExecStart=/usr/local/bin/orders --port 9090\nRestart=on-failure\n\n[Install]\nWantedBy=multi-user.target\n"
+   },
+   "starter": "systemctl status orders\njournalctl -u orders -n 10\ncat orders.service\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "orders is active",
+     "command": "systemctl is-active orders",
+     "equals": "active"
+    },
+    {
+     "path": null,
+     "description": "orders starts at boot",
+     "command": "systemctl is-enabled orders",
+     "equals": "enabled"
+    },
+    {
+     "path": null,
+     "description": "It listens on port 9090",
+     "command": "lsof -nP -iTCP:9090 -sTCP:LISTEN",
+     "contains": "orders"
+    }
+   ],
+   "track": "services",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "status=203/EXEC means systemd could not find or run the ExecStart program.",
+    "Fix ExecStart in orders.service (sed -i or nano), then systemctl daemon-reload.",
+    "systemctl enable --now orders enables and starts in one go."
+   ],
+   "solution": "sed -i 's#/usr/local/bin/orders#/lab/bin/orders#' /lab/orders.service\nsystemctl daemon-reload\nsystemctl enable --now orders\nsystemctl status orders",
+   "setup": "systemctl start orders >/dev/null 2>&1 || true"
+  },
+  {
+   "id": "systemd-new-unit",
+   "title": "Run a worker as a service",
+   "objective": "Write reports.service so the worker restarts on failure and starts at boot.",
+   "instructions": "The report worker is installed at /lab/bin/reports and listens on port 7070. Write /lab/reports.service with a Description, ExecStart running the binary with --port 7070, Restart=on-failure, and an [Install] section for multi-user.target. Then enable and start it.",
+   "initialFiles": {
+    "bin/reports": "#!/bin/sh\n# the report worker\n"
+   },
+   "starter": "ls bin\ncat /lab/bin/reports\nnano reports.service\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "reports is active",
+     "command": "systemctl is-active reports",
+     "equals": "active"
+    },
+    {
+     "path": null,
+     "description": "reports starts at boot",
+     "command": "systemctl is-enabled reports",
+     "equals": "enabled"
+    },
+    {
+     "path": null,
+     "description": "It restarts on failure",
+     "command": "systemctl show reports -p Restart",
+     "equals": "Restart=on-failure"
+    },
+    {
+     "path": null,
+     "description": "It listens on port 7070",
+     "command": "lsof -nP -iTCP:7070 -sTCP:LISTEN",
+     "contains": "reports"
+    }
+   ],
+   "track": "services",
+   "level": "Intermediate",
+   "minutes": 10,
+   "hints": [
+    "A unit has three sections: [Unit], [Service] and [Install].",
+    "WantedBy=multi-user.target in [Install] is what enable hooks into."
+   ],
+   "solution": "cat > /lab/reports.service <<'EOF'\n[Unit]\nDescription=Report worker\n\n[Service]\nExecStart=/lab/bin/reports --port 7070\nRestart=on-failure\n\n[Install]\nWantedBy=multi-user.target\nEOF\nsystemctl daemon-reload\nsystemctl enable --now reports\nsystemctl status reports"
+  },
+  {
+   "id": "helm-install",
+   "title": "Install a chart with your own values",
+   "objective": "Create a chart and install it as release web with 3 replicas from prod.yaml.",
+   "instructions": "A cluster is running. Create a chart named web with helm create, write prod.yaml that sets replicaCount to 3, and install the release web with -f prod.yaml. Check it with helm list and kubectl get deploy web.",
+   "initialFiles": {},
+   "starter": "helm create web\ncat web/values.yaml\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "Release web is deployed",
+     "command": "helm list -q",
+     "contains": "web"
+    },
+    {
+     "path": null,
+     "description": "Deployment web has 3 ready replicas",
+     "command": "kubectl get deploy web -o jsonpath='{.status.readyReplicas}'",
+     "equals": "3"
+    },
+    {
+     "path": null,
+     "description": "The values came from a file",
+     "command": "helm get values web",
+     "contains": "replicaCount: 3"
+    }
+   ],
+   "track": "helm",
+   "level": "Intermediate",
+   "minutes": 10,
+   "hints": [
+    "A values file only needs the keys you change: echo \"replicaCount: 3\" > prod.yaml",
+    "helm install web ./web -f prod.yaml, then kubectl rollout status deploy/web."
+   ],
+   "solution": "helm create web\necho \"replicaCount: 3\" > prod.yaml\nhelm install web ./web -f prod.yaml\nkubectl rollout status deploy/web\nhelm list",
+   "setup": "kind create cluster >/dev/null"
+  },
+  {
+   "id": "helm-rollback",
+   "title": "Roll back a bad release",
+   "objective": "Upgrade 2 of release web broke it: roll back to the working revision.",
+   "instructions": "Release web was upgraded with an image tag that does not exist and its pods cannot start. Use helm history web to find the last good revision and roll back to it. Then confirm the Deployment runs nginx:1.27.3 again.",
+   "initialFiles": {},
+   "starter": "helm history web\nkubectl get pods\n",
+   "checks": [
+    {
+     "path": null,
+     "description": "Deployment web runs nginx:1.27.3",
+     "command": "kubectl get deploy web -o jsonpath='{.spec.template.spec.containers[0].image}'",
+     "equals": "nginx:1.27.3"
+    },
+    {
+     "path": null,
+     "description": "The latest revision is a rollback to 1",
+     "command": "helm history web",
+     "contains": "Rollback to 1"
+    }
+   ],
+   "track": "helm",
+   "level": "Advanced",
+   "minutes": 8,
+   "hints": [
+    "helm history shows every revision and its status.",
+    "helm rollback web 1 creates a new revision with revision 1's values."
+   ],
+   "solution": "helm history web\nhelm rollback web 1\nhelm history web\nkubectl rollout status deploy/web",
+   "setup": "kind create cluster >/dev/null && helm create web >/dev/null && helm install web ./web --set replicaCount=2 >/dev/null && helm upgrade web ./web --set replicaCount=2 --set image.tag=1.99-broken >/dev/null"
+  }
+ ],
+ "extras": {
+  "files-contract": {
+   "track": "delivery",
+   "level": "Beginner",
+   "minutes": 5
+  },
+  "logs-pipeline": {
+   "track": "delivery",
+   "level": "Beginner",
+   "minutes": 5,
+   "hints": [
+    "grep ERROR keeps the error lines; sort | uniq removes duplicates."
+   ]
+  },
+  "artifact-digest": {
+   "track": "delivery",
+   "level": "Intermediate",
+   "minutes": 8
+  },
+  "readiness-gate": {
+   "track": "delivery",
+   "level": "Intermediate",
+   "minutes": 6,
+   "hints": [
+    "test -f FILE succeeds when the file exists; touch creates it."
+   ],
+   "solution": "touch health/ready.flag && if test -f health/ready.flag; then echo healthy > rollout.txt; else echo blocked > rollout.txt; fi"
+  },
+  "restore-with-writes": {
+   "track": "delivery",
+   "level": "Intermediate",
+   "minutes": 6,
+   "solution": "cp backups/settings.conf live/settings.conf"
+  },
+  "ci-evidence": {
+   "track": "delivery",
+   "level": "Intermediate",
+   "minutes": 8,
+   "solution": "cp src/app.conf release/app.conf && sh verify.sh"
+  },
+  "k8s-playground": {
+   "track": "kubernetes",
+   "level": "Beginner",
+   "minutes": 5
+  },
+  "k8s-first-deployment": {
+   "track": "kubernetes",
+   "level": "Beginner",
+   "minutes": 8,
+   "hints": [
+    "kubectl expose deployment web --port=80 --target-port=8080 creates the Service."
+   ],
+   "solution": "kubectl create deployment web --image=gopherforge/web:v1 --replicas=3 --port=8080\nkubectl expose deployment web --port=80 --target-port=8080\nkubectl rollout status deployment/web"
+  },
+  "k8s-imagepull": {
+   "track": "kubernetes",
+   "level": "Beginner",
+   "minutes": 6,
+   "hints": [
+    "kubectl describe pod shows the image it failed to pull.",
+    "kubectl set image deployment/shop nginx=nginx:1.27 fixes the tag."
+   ],
+   "solution": "kubectl set image deployment/shop nginx=nginx:1.27\nkubectl rollout status deployment/shop"
+  },
+  "k8s-crashloop": {
+   "track": "kubernetes",
+   "level": "Intermediate",
+   "minutes": 10,
+   "hints": [
+    "kubectl logs deploy/db --previous shows why the last run crashed.",
+    "Store the password in a Secret, then kubectl set env deployment/db --from=secret/db."
+   ],
+   "solution": "kubectl create secret generic db --from-literal=POSTGRES_PASSWORD=s3cret\nkubectl set env deployment/db --from=secret/db\nkubectl rollout status deployment/db --timeout=3m"
+  },
+  "k8s-rollback": {
+   "track": "kubernetes",
+   "level": "Beginner",
+   "minutes": 5,
+   "hints": [
+    "kubectl rollout history deployment/web lists revisions.",
+    "kubectl rollout undo goes back one revision."
+   ],
+   "solution": "kubectl rollout undo deployment/web\nkubectl rollout status deployment/web"
+  },
+  "k8s-service-port": {
+   "track": "kubernetes",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "kubectl get endpoints web and the pod's containerPort tell you where traffic should go.",
+    "The Service's targetPort must match the port the container listens on."
+   ],
+   "solution": "kubectl patch service web -p '{\"spec\":{\"ports\":[{\"port\":80,\"targetPort\":8080,\"protocol\":\"TCP\"}]}}'"
+  },
+  "k8s-ingress": {
+   "track": "kubernetes",
+   "level": "Intermediate",
+   "minutes": 12,
+   "hints": [
+    "One Ingress, host shop.local, two paths: /api to Service api and / to Service web.",
+    "kubectl explain ingress.spec.rules shows the fields."
+   ]
+  },
+  "k8s-network-policy": {
+   "track": "kubernetes",
+   "level": "Advanced",
+   "minutes": 12,
+   "hints": [
+    "podSelector chooses the pods the policy protects (app: api).",
+    "ingress.from.podSelector with role: frontend allows only the frontend."
+   ]
+  },
+  "k8s-autoscaling": {
+   "track": "kubernetes",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "kubectl autoscale deployment web --min=1 --max=8 --cpu-percent=50",
+    "cluster tick 2m lets virtual time pass so the autoscaler reacts."
+   ],
+   "solution": "kubectl autoscale deployment web --min=1 --max=8 --cpu-percent=50\ncluster tick 2m"
+  },
+  "k8s-drain": {
+   "track": "kubernetes",
+   "level": "Intermediate",
+   "minutes": 8,
+   "hints": [
+    "kubectl drain NODE --ignore-daemonsets evicts the pods and cordons the node."
+   ],
+   "solution": "kubectl drain kind-worker2 --ignore-daemonsets\nkubectl rollout status deployment/web"
+  },
+  "k8s-config": {
+   "track": "kubernetes",
+   "level": "Intermediate",
+   "minutes": 10,
+   "hints": [
+    "kubectl create configmap api-config --from-literal=LOG_LEVEL=info",
+    "kubectl set env deployment/api --from=configmap/api-config (and --from=secret/api-db)."
+   ]
+  }
+ }
+}

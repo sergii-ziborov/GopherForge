@@ -356,6 +356,8 @@ func (s *Shell) gitCmd(cmd string, args []string, in *stream) (outcome, error) {
 		return s.gitGrep(g, r, rest)
 	case "rev-parse":
 		return s.gitRevParse(r, rest)
+	case "rev-list":
+		return s.gitRevList(g, r, rest)
 	case "ls-files":
 		return s.gitLsFiles(g, r, rest)
 	case "bisect", "worktree", "submodule", "filter-branch", "gc", "fsck", "am", "format-patch", "send-email", "notes", "lfs", "sparse-checkout":
@@ -492,6 +494,7 @@ const gitHelp = `git over the files in /lab (simulated: remotes are servers insi
   tag [-l PATTERN] [-a NAME -m MSG] [-d NAME] · describe [--tags] · shortlog -sn
   remote add NAME URL · fetch · pull [--rebase] · push [-u] [--tags] REMOTE BRANCH
   grep [-n] PATTERN · check-ignore -v PATH · ls-files · rev-parse [--short] REV
+  rev-list [--count] [-n N] REV|A..B|--all
 `
 
 func (s *Shell) relPath(r *GitRepo, p string) string {
@@ -1455,7 +1458,9 @@ func (r *GitRepo) decorations(id string) string {
 // ---- branches
 
 func (s *Shell) gitBranch(g *GitWorld, r *GitRepo, args []string) (outcome, error) {
-	flags, pos := gitFlagsWith(args, "u", "set-upstream-to", "contains", "sort", "format")
+	// --merged and --no-merged take the next word as their commit unless
+	// they come last (then HEAD), as git's parse-options does
+	flags, pos := gitFlagsWith(args, "u", "set-upstream-to", "contains", "merged", "no-merged", "sort", "format")
 	switch {
 	case flags["d"] == "true" || flags["D"] == "true" || flags["delete"] == "true":
 		if len(pos) == 0 {
