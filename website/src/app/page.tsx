@@ -363,9 +363,10 @@ export default function Home() {
             {
               "@type": "SoftwareApplication",
               "@id": "https://gopherforge.app/#native-app",
-              name: "GopherForge: Go Compiler",
+              name: "GopherForge: Golang Compiler",
+              alternateName: ["GopherForge", "GopherForge: Go Compiler"],
               description:
-                "On-device Go compiler and editor for iPhone and iPad, with tests, vet, formatting, a practical course and interview preparation.",
+                "On-device Golang compiler and Go IDE for iPhone and iPad, with tests, vet, formatting, a practical course and interview preparation.",
               image: "https://gopherforge.app/images/app-icon.png",
               screenshot: "https://gopherforge.app/images/workbench.png",
               featureList: [

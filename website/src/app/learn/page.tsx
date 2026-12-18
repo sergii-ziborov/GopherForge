@@ -13,8 +13,8 @@ import { specializedCourses } from "@/lib/specialized-courses";
 import { knowledge } from "@/lib/knowledge";
 export const metadata: Metadata = pageMetadata(
   "/learn",
-  `Learn Go — ${teachingCount} practical lessons`,
-  `Learn Go with ${teachingCount} lessons across ${units.length} units: concurrency, architecture, DevOps, databases, Gin, security, blockchain and game development. Worked code and self-checks; no account.`,
+  `Learn Go (Golang) — ${teachingCount} practical lessons`,
+  `Learn Go (Golang) with ${teachingCount} lessons across ${units.length} units: concurrency, architecture, DevOps, databases, Gin, security, blockchain and game development. Worked code and self-checks; no account.`,
 );
 export default function Learn() {
   return (

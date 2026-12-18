@@ -1,9 +1,10 @@
-# GopherForge
+# GopherForge: Golang Compiler & Go IDE
 
 <img src="GopherForge/Resources/Assets.xcassets/AppIcon.appiconset/GopherForgeIcon-1024.png" width="112" alt="GopherForge turquoise gopher with copper goggles on dark teal">
 
-A native Go workspace for iPhone and iPad. Write, compile, run, test and learn
-with a bundled Go 1.27.1 toolchain.
+A native Go (Golang) compiler and IDE for iPhone and iPad. Write, compile, run,
+test, debug and learn Go with a bundled Go 1.27.1 toolchain, fully offline. The
+website adds a free online Go playground.
 
 [App Store](https://apps.apple.com/app/id6809702319) ·
 [Website](https://gopherforge.app) ·

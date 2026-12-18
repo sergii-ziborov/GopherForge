@@ -6,8 +6,8 @@ import { StructuredData } from "@/components/StructuredData";
 import { pageMetadata } from "@/lib/page-metadata";
 export const metadata: Metadata = pageMetadata(
   "/playground",
-  "Online Go Playground — Run, Debug & Collaborate",
-  "Run, test, debug and format Go in your browser. Start from Gin, chi, Cobra, SQLite or drone templates, use Go modules, and code together in encrypted rooms.",
+  "Online Go Playground & Golang Compiler — Run, Debug & Collaborate",
+  "Run, test, debug and format Go (Golang) in your browser. Start from Gin, chi, Cobra, SQLite or drone templates, use Go modules, and code together in encrypted rooms.",
 );
 export default function PlaygroundPage() {
   return (

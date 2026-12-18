@@ -6,18 +6,18 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://gopherforge.app"),
   title: {
-    default: "GopherForge — Go Compiler for iPhone, iPad & Web",
+    default: "GopherForge — Golang Compiler & Go IDE for iPhone, iPad & Web",
     template: "%s — GopherForge",
   },
-  description: `Run Go in your browser or offline on iPhone and iPad. Learn with ${teachingCount} Go lessons, practice interviews and collaborate through encrypted rooms and GopherForge MCP.`,
+  description: `Golang compiler and Go IDE: run Go in your browser or offline on iPhone and iPad. Learn with ${teachingCount} Go lessons, practice interviews and collaborate through encrypted rooms and GopherForge MCP.`,
   alternates: {
     canonical: "/",
     types: { "application/rss+xml": "/news/rss.xml" },
   },
   openGraph: {
-    title: "GopherForge — Go Compiler for iPhone, iPad & Web",
+    title: "GopherForge — Golang Compiler & Go IDE for iPhone, iPad & Web",
     description:
-      "A local Go compiler, free browser Playground, practical Go lessons and encrypted collaboration with your AI agent.",
+      "A local Golang compiler and Go IDE, free online Go playground, practical Go lessons and encrypted collaboration with your AI agent.",
     url: "/",
     siteName: "GopherForge",
     type: "website",
