@@ -1,3 +1,4 @@
+import { HolidayControls } from "./holiday";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -50,12 +51,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html suppressHydrationWarning lang="en" data-scroll-behavior="smooth">
+      <head>
+        <link rel="stylesheet" href="/seasonal/season-2027.css" />
+        <script src="/seasonal/season-2027.js" />
+      </head>
       <body>
         <a className="skip" href="#main">
           Skip to content
         </a>
-        <header className="site-header">
+        <header className="site-header season-header">
           <Link href="/" className="brand">
             <Image
               className="brand-mark"
@@ -83,6 +88,7 @@ export default function RootLayout({
               Get the app <span aria-hidden="true">↗</span>
             </a>
           </nav>
+          <HolidayControls />
         </header>
         <main id="main">{children}</main>
         <footer className="footer">
@@ -125,6 +131,7 @@ export default function RootLayout({
             © {new Date().getFullYear()} Serhii Ziborov. Native app: one-time
             paid purchase. Web lessons: freely readable without an account.
           </p>
+          <div><HolidayControls /><a href={appStore}>App Store</a></div>
         </footer>
       </body>
     </html>

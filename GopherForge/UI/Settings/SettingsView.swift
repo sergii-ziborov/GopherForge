@@ -3,6 +3,7 @@ import SwiftUI
 /// Settings, and the honest statement of what the app can and cannot do.
 struct SettingsView: View {
     @Environment(WorkspaceModel.self) private var workspace
+    @AppStorage("gopherforge.holidayOff") private var holidayOff = false
     @AppStorage("editorFontSize") private var fontSize: Double = 14
     @AppStorage("keepAwakeDuringBuilds") private var keepAwake = false
     @AppStorage(AppLock.storageKey) private var requireFaceID = false
@@ -21,6 +22,10 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Holiday Decorations") {
+                Toggle("No holiday decorations", isOn: $holidayOff)
+                HolidayOptions(showsThemes: false)
+            }
             Section {
                 Picker("Theme", selection: $appearance) {
                     ForEach(AppearanceMode.allCases) { mode in
@@ -28,7 +33,7 @@ struct SettingsView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .disabled(ThemePalette.stored(palette).forcesDark)
+                .disabled(ThemePalette.stored(palette).forcesDark || ThemePalette.stored(palette).forcesLight)
                 .accessibilityIdentifier(AccessibilityID.settingsAppearance)
 
                 ForEach(ThemePalette.allCases) { option in

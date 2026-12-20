@@ -206,6 +206,7 @@ targets:
         CURRENT_PROJECT_VERSION: 75
         CODE_SIGN_ENTITLEMENTS: GopherForge/GopherForge.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: NewYearLights
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "$(APP_DISPLAY_NAME)"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools

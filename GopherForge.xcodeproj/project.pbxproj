@@ -316,6 +316,7 @@
 		8FAD66CE8D58D06289B66A40 /* KnowledgeFixtureGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4204F6E6435EF622F84E4D4A /* KnowledgeFixtureGateTests.swift */; };
 		902A4ADC722BC174BEF3C45D /* LessonHintCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C3987E99D274363DC18576 /* LessonHintCatalogTests.swift */; };
 		90AC5DF3FBB1FAD1BE7B0959 /* QuizTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A285D7E837939C9A6FD1E07 /* QuizTests.swift */; };
+		90EBA372F7C4B1624D56289F /* HolidayAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 853F8266BD82ECF32826BFD9 /* HolidayAppearance.swift */; };
 		9254309210F0971BA302EEB5 /* ProjectLibraryRestorationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C80B890501331526FF61BB /* ProjectLibraryRestorationTests.swift */; };
 		925E04E2058F33A2CF95F604 /* MistakeProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0547D9D66CDA7E41F608A8C /* MistakeProgressTests.swift */; };
 		936702E25A6319765271A7F9 /* GoSourceSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B8ECB9A0279E8530D497FED /* GoSourceSnapshot.swift */; };
@@ -931,6 +932,7 @@
 		83501A9D1141D7446F7EB6F9 /* 04-lesson.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "04-lesson.png"; sourceTree = "<group>"; };
 		83F91E8DEC69DB36064B9E5A /* CourseUnitInterfaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseUnitInterfaces.swift; sourceTree = "<group>"; };
 		84CD736C931A0F78CC52334C /* PracticeCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeCatalogTests.swift; sourceTree = "<group>"; };
+		853F8266BD82ECF32826BFD9 /* HolidayAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HolidayAppearance.swift; sourceTree = "<group>"; };
 		858781A01DD9C70AAC7EDAE3 /* ProjectLibraryLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectLibraryLocationTests.swift; sourceTree = "<group>"; };
 		85A63EE8793FED312A50C240 /* GameCenterAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenterAvailability.swift; sourceTree = "<group>"; };
 		85BDB006C22B38BDB35F3112 /* ConcurrencyLabScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConcurrencyLabScenario.swift; sourceTree = "<group>"; };
@@ -2888,6 +2890,7 @@
 			children = (
 				3261B789B659AC0570B7B6C6 /* AppearanceMode.swift */,
 				4DC127867C13F1012DB7FC28 /* GopherForgeTheme.swift */,
+				853F8266BD82ECF32826BFD9 /* HolidayAppearance.swift */,
 				431E782593233B297EC5DFC1 /* ThemePalette.swift */,
 			);
 			path = Appearance;
@@ -3591,6 +3594,7 @@
 				49A4355CECE8FDE9EBDE4EB7 /* GzipStream.swift in Sources */,
 				83997F482D0EC75A7F316AC8 /* HTMLSyntaxHighlighter.swift in Sources */,
 				31F0D3343824ED19E7D584D2 /* HighlightedText.swift in Sources */,
+				90EBA372F7C4B1624D56289F /* HolidayAppearance.swift in Sources */,
 				26651F088A0B78C9FC437494 /* IdiomAnalyzer.swift in Sources */,
 				CC2D43955893D5881C643E24 /* IdiomFinding.swift in Sources */,
 				0E61F36D9B54BDF9CCC58796 /* IdiomFindingListView.swift in Sources */,
@@ -4022,6 +4026,7 @@
 			buildSettings = {
 				APP_DISPLAY_NAME = GopherForge;
 				APP_URL_SCHEME = gopherforge;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = NewYearLights;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = GopherForge/GopherForge.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -4215,6 +4220,7 @@
 			buildSettings = {
 				APP_DISPLAY_NAME = "GopherForge Audit QA";
 				APP_URL_SCHEME = "gopherforge-auditqa";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = NewYearLights;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = GopherForge/AuditQA.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -4306,6 +4312,7 @@
 			buildSettings = {
 				APP_DISPLAY_NAME = GopherForge;
 				APP_URL_SCHEME = gopherforge;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = NewYearLights;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = GopherForge/GopherForge.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -4354,6 +4361,7 @@
 			buildSettings = {
 				APP_DISPLAY_NAME = GopherForge;
 				APP_URL_SCHEME = gopherforge;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = NewYearLights;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = GopherForge/GopherForge.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";

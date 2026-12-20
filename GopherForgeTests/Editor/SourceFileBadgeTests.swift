@@ -89,12 +89,16 @@ final class ThemePaletteTests: XCTestCase {
     }
 
     func testNeonPalettesAreDarkOnly() {
-        for palette in ThemePalette.allCases where palette != .go {
+        for palette in [ThemePalette.neonEmber, .sodiumHaze, .newYearNight] {
             XCTAssertTrue(palette.forcesDark)
             for mode in AppearanceMode.allCases {
                 XCTAssertEqual(palette.interfaceStyle(for: mode), .dark)
             }
         }
+    }
+
+    func testFirstSnowHasALightSurface() {
+        XCTAssertEqual(ThemePalette.firstSnow.interfaceStyle(for: .dark), .light)
     }
 
     func testAnUnknownStoredPaletteFallsBackToGo() {

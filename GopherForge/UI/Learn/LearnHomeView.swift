@@ -13,6 +13,19 @@ struct LearnHomeView: View {
     /// meant a lesson marked complete changed nothing anybody could see until
     /// the app was relaunched.
     @Environment(LearnProgress.self) private var progress
+    @AppStorage("gopherforge.holidayOff") private var holidayOff = false
+    @AppStorage(AppearanceMode.storageKey) private var appearance = AppearanceMode.system.rawValue
+    @AppStorage(ThemePalette.storageKey) private var palette = ThemePalette.go.rawValue
+
+    private var holiday: HolidayAppearance {
+        if holidayOff { return .off }
+        switch ThemePalette.stored(palette) {
+        case .firstSnow: return .snow
+        case .newYearNight: return .night
+        default: return .calendar
+        }
+    }
+
     @AppStorage("learning.lastArea.v1") private var learningTab = 0
     @State private var downloads = CourseDownloadsModel.shared
     @State private var openedScreen: LaunchOptions.Screen?
@@ -204,6 +217,7 @@ struct LearnHomeView: View {
         }
 
         return VStack(alignment: .leading, spacing: 10) {
+                    HolidayLights(appearance: holiday, baseIsAutomatic: appearance == AppearanceMode.system.rawValue && palette == ThemePalette.go.rawValue)
             Text("The course")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)

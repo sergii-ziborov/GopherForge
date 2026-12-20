@@ -14,6 +14,8 @@ enum ThemePalette: String, CaseIterable, Identifiable, Sendable {
     case go
     case neonEmber
     case sodiumHaze
+    case firstSnow
+    case newYearNight
 
     static let storageKey = "themePalette"
 
@@ -24,6 +26,8 @@ enum ThemePalette: String, CaseIterable, Identifiable, Sendable {
         case .go: "Go"
         case .neonEmber: "Neon Ember"
         case .sodiumHaze: "Sodium Haze"
+        case .firstSnow: "First Snow"
+        case .newYearNight: "New Year Night"
         }
     }
 
@@ -32,12 +36,15 @@ enum ThemePalette: String, CaseIterable, Identifiable, Sendable {
         case .go: "Go's own blues, light or dark."
         case .neonEmber: "Signal red and cold cyan on black."
         case .sodiumHaze: "Streetlight yellow and magenta on black."
+        case .firstSnow: "Winter paper, deep teal and warm lights."
+        case .newYearNight: "Midnight blue, mint and warm lights."
         }
     }
 
     /// The palettes that only exist in the dark. Light/Auto are overridden
     /// while one of them is chosen, and Settings says so.
-    var forcesDark: Bool { self != .go }
+    var forcesDark: Bool { self == .neonEmber || self == .sodiumHaze || self == .newYearNight }
+    var forcesLight: Bool { self == .firstSnow }
 
     /// The colours shown on the swatch in Settings.
     var swatch: [Color] { [Color(hex: primary.fill), Color(hex: secondary)] }
@@ -62,6 +69,8 @@ enum ThemePalette: String, CaseIterable, Identifiable, Sendable {
         // Yellow carries text on black at over 14:1. The fill is amber so a
         // glyph on it is not lost.
         case .sodiumHaze: Ink(onLight: 0x8A6D00, onDark: 0xFFE14D, fill: 0xC79A00)
+        case .firstSnow: Ink(onLight: 0x12605C, onDark: 0x77DFCC, fill: 0x12605C)
+        case .newYearNight: Ink(onLight: 0x12605C, onDark: 0x77DFCC, fill: 0x12605C)
         }
     }
 
@@ -71,6 +80,8 @@ enum ThemePalette: String, CaseIterable, Identifiable, Sendable {
         case .go: 0x5DC9E2
         case .neonEmber: 0x2DE2E6
         case .sodiumHaze: 0xFF3D9A
+        case .firstSnow: 0x92510C
+        case .newYearNight: 0xFFD18D
         }
     }
 
@@ -88,6 +99,7 @@ enum ThemePalette: String, CaseIterable, Identifiable, Sendable {
 
     /// The interface style a window should carry for this palette and mode.
     func interfaceStyle(for mode: AppearanceMode) -> UIUserInterfaceStyle {
+        if forcesLight { return .light }
         if forcesDark { return .dark }
         switch mode {
         case .system: return .unspecified

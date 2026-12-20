@@ -1,3 +1,4 @@
+import { HolidayArt } from "./holiday";
 import { AppPrice } from "@/components/AppPrice";
 import { releases } from "@/lib/releases";
 import { news, newsURL } from "@/lib/news";
@@ -23,6 +24,7 @@ export default function Home() {
             <span className="status-dot" />
             GO BEYOND THE TUTORIAL
           </p>
+          <p className="season-kicker">New Year. New Skills.</p>
           <h1>
             Write Go.
             <br />
@@ -43,10 +45,11 @@ export default function Home() {
               Get the iOS app ↗
             </a>
           </div>
-          <p className="small-note">
+          <p className="small-note season-outside">
             Free web lessons. iOS app: <AppPrice /> · one-time U.S. purchase.
             Regional prices vary.
           </p>
+          <p className="season-during"><a href={appStore}>View price on the App Store</a></p>
           <p className="small-note">
             Browser Playground: encrypted collaboration and GopherForge MCP.
             Native encrypted rooms: App Store {releases.public.version}.{" "}
@@ -58,7 +61,8 @@ export default function Home() {
             <a href="/playground/telemetry">Gin + SQLite telemetry</a>.
           </p>
         </div>
-        <div className="hero-workbench">
+        <HolidayArt />
+        <div className="hero-workbench season-standard-hero">
           <div className="window-bar">
             <span>
               <i />
