@@ -26,6 +26,10 @@ struct LearnHomeView: View {
         }
     }
 
+    private var followsSystem: Bool {
+        appearance == AppearanceMode.system.rawValue && palette == ThemePalette.go.rawValue
+    }
+
     @AppStorage("learning.lastArea.v1") private var learningTab = 0
     @State private var downloads = CourseDownloadsModel.shared
     @State private var openedScreen: LaunchOptions.Screen?
@@ -104,6 +108,7 @@ struct LearnHomeView: View {
                 }
             } else if units.isEmpty { withoutGoCourse } else { course }
         }
+        .overlay { HolidaySnowfall(appearance: holiday, baseIsAutomatic: followsSystem) }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             // An explicit lesson/tool deep link takes precedence over the last tab.
@@ -121,6 +126,7 @@ struct LearnHomeView: View {
             // to report a size, then pays to negotiate that size again. See
             // `CourseJourneyView`.
             VStack(spacing: 26) {
+                HolidayLights(appearance: holiday, baseIsAutomatic: followsSystem)
                 CourseHeroCard(
                     doneCount: doneCount,
                     totalCount: teachingLessons.count,
@@ -217,7 +223,6 @@ struct LearnHomeView: View {
         }
 
         return VStack(alignment: .leading, spacing: 10) {
-                    HolidayLights(appearance: holiday, baseIsAutomatic: appearance == AppearanceMode.system.rawValue && palette == ThemePalette.go.rawValue)
             Text("The course")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)

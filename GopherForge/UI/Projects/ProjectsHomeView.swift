@@ -151,6 +151,8 @@ struct ProjectsHomeView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { HolidayDecoration(part: .lights) }
+        .overlay { HolidayDecoration(part: .snow) }
         .toolbar(.hidden, for: .navigationBar)
         .fileImporter(
             isPresented: $isFilePickerPresented,
